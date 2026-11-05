@@ -1,0 +1,13 @@
+const fs=require('node:fs'),vm=require('node:vm'),assert=require('node:assert/strict');
+const s=fs.readFileSync('web/settlement-core.js','utf8');
+const context=vm.createContext({base:[{product:'A',distributor:'甲',count:3}],Number});
+vm.runInContext(s.slice(s.indexOf('function costQuantity('),s.indexOf('function costValue(')),context);
+const missing={product:'B',channel:'甲',mode:'unit',amount:'5'};
+assert.equal(context.costQuantity(missing),null);
+assert.equal(context.costPending(missing),true);
+assert.equal(context.costPending({...missing,quantity:0}),false);
+assert.equal(context.costQuantity({...missing,product:'A'}),3);
+assert.equal(context.costPending({...missing,product:'A'},false),true,'another month cannot borrow current source quantities');
+assert.equal(context.costPending({...missing,mode:'fixed'}),false);
+assert.equal(context.costPending({...missing,channel:'其他'}),false);
+console.log('Cost completeness: missing vs zero, distributor matching and month isolation passed.');

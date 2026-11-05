@@ -1,0 +1,9 @@
+/* Shared UI metrics. System fonts keep the local platform usable offline. */
+:root{
+ --font-sans:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei","Noto Sans CJK SC",sans-serif;
+ --text-meta:12px;--text-body:14px;--text-card:16px;--text-section:18px;--text-title:24px;--text-kpi:32px;
+ --line-meta:18px;--line-body:20px;--line-section:26px;--line-title:32px;
+ --weight-regular:400;--weight-medium:500;--weight-strong:600;
+ --control-height:40px;--control-compact:32px;--control-touch:44px;--control-radius:8px;--control-gap:8px;
+ --ui-muted-light:#626271;--ui-muted-dark:#b2b2bf;
+}

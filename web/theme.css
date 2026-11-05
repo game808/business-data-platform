@@ -1,0 +1,146 @@
+@import url("/ui-tokens.css");
+/* Single source of site-wide design tokens. Trend colors preserve red-up / green-down. */
+:root {
+  color-scheme: light dark;
+  --embedded-viewport-height:100dvh;
+  --bg-glow:radial-gradient(ellipse at 85% 0%,rgba(209,221,244,.3),transparent 60%);
+  accent-color:var(--brand);
+  --brand:#17191f;
+  --brand-strong:#30333e;
+  --brand-soft:#eeeef7;
+  --danger:#b03d48;
+  --danger-strong:#922e3a;
+  --danger-soft:#fff0f1;
+  --warning:#b27c31;
+  --warning-strong:#825b29;
+  --warning-soft:#faf3e7;
+  --success:#397661;
+  --success-soft:#e9f2ee;
+  --ink:#202128;
+  --muted:var(--ui-muted-light);
+  --line:#e2e3ed;
+  --control-line:#d7d7e3;
+  --paper:#ffffff;
+  --canvas:#f7f7fb;
+  --canvas-gradient:linear-gradient(135deg,#ffffff 0%,#fafafe 65%,#f1f1fa 100%);
+  --sidebar-paper:rgba(255,255,255,.64);
+  --header-paper:rgba(255,255,255,.6);
+  --chart-line:#7775c9;
+  --on-chart:#ffffff;
+  --ai-surface:linear-gradient(118deg,#faedf2 0%,#eff0fc 56%,#e8f2fc 100%);
+  --ai-line:#e4dfee;
+  --ai-ink:#514d69;
+  --ai-orb:conic-gradient(from 30deg,#b8cbee,#e3c6d9,#eee6f5,#aac8eb,#b8cbee);
+  --subtle:#f4f3f9;
+  --table-row-alt:#fafafe;
+  --table-row-hover:var(--brand-soft);
+  --nav-paper:#f8f9fc;
+  --nav-ink:#343b4a;
+  --nav-muted:#7d8797;
+  --backdrop:rgba(27,34,48,.44);
+  --brand-rgb:23,25,31;
+  --heat-ink:#535095;
+  --document-paper:#ffffff;
+  --on-brand:#ffffff;
+  --radius-sm:8px;
+  --radius-md:12px;
+  --radius-lg:18px;
+  --radius-pill:999px;
+  --shadow-1:0 4px 18px rgba(47,60,83,.035),0 1px 3px rgba(47,60,83,.02);
+  --shadow-2:0 12px 30px rgba(15,23,42,.09),0 2px 8px rgba(15,23,42,.05);
+  --trend-up:var(--danger);
+  --trend-down:var(--success);
+  --panel:var(--paper);
+  --panel-2:var(--paper);
+  --panel-3:var(--subtle);
+  --glass:var(--paper);
+  --glass-strong:var(--paper);
+  --hairline:var(--line);
+  --chart-grid:var(--line);
+  --chart-fill:rgba(5,102,250,.12);
+  --chart-fill-clear:rgba(5,102,250,0);
+  --glass-card:rgba(255,255,255,.7);
+  --glass-line:rgba(255,255,255,.8);
+  --glass-lilac:rgba(175,152,227,.13);
+  --glass-peach:rgba(229,172,137,.15);
+  --glass-blue:rgba(5,102,250,.07);
+  --chart-track:#eae9f4;
+  --metric-lilac:#f1effb;
+  --metric-mint:#eaf7f6;
+  --chart-accent:#76c6c9;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --brand:#e5e5f0;
+    --brand-strong:#ffffff;
+    --brand-soft:#303044;
+    --danger:#f3a5a5;
+    --danger-strong:#ffd0d0;
+    --danger-soft:#3d252a;
+    --warning:#e4bf85;
+    --warning-strong:#f0d4a7;
+    --warning-soft:#3b3125;
+    --success:#9ccebb;
+    --success-soft:#20372f;
+    --ink:#e8ecf4;
+    --muted:var(--ui-muted-dark);
+    --line:#303b4d;
+    --control-line:#465165;
+    --paper:#1b2230;
+    --canvas:#111722;
+    --canvas-gradient:linear-gradient(135deg,#171c25 0%,#141c2a 60%,#192235 100%);
+    --sidebar-paper:rgba(24,31,43,.96);
+    --header-paper:rgba(22,29,41,.9);
+    --chart-line:#8ab8ff;
+    --on-chart:#172133;
+    --glass-card:rgba(27,34,48,.82);
+    --glass-line:rgba(161,181,215,.18);
+    --glass-lilac:rgba(175,152,227,.12);
+    --glass-peach:rgba(229,172,137,.1);
+    --glass-blue:rgba(138,184,255,.1);
+    --chart-track:#26334a;
+    --metric-lilac:#2a2840;
+    --metric-mint:#203639;
+    --chart-accent:#88d2d2;
+    --ai-surface:linear-gradient(118deg,#302433 0%,#252b43 56%,#20334a 100%);
+    --ai-line:#424057;
+    --ai-ink:#d9d5e9;
+    --ai-orb:conic-gradient(from 30deg,#7f9cc8,#aa789e,#b2a0c5,#6c96c0,#7f9cc8);
+    --bg-glow:radial-gradient(ellipse at 85% 0%,rgba(49,67,104,.18),transparent 60%);
+    --subtle:#222c3b;
+    --table-row-alt:#202938;
+    --table-row-hover:#2b3547;
+    --on-brand:#1c1c25;
+    --nav-paper:#171f2c;
+    --nav-ink:#e8ecf4;
+    --nav-muted:#a5afc0;
+    --backdrop:rgba(4,8,16,.72);
+    --brand-rgb:138,184,255;
+    --heat-ink:#dce4f6;
+    --shadow-1:0 1px 4px rgba(0,0,0,.32);
+    --shadow-2:0 12px 30px rgba(0,0,0,.45);
+    --chart-fill:rgba(162,181,216,.15);
+    --chart-fill-clear:rgba(162,181,216,0);
+  }
+}
+[hidden] {display:none!important}
+body {font-family:var(--font-sans)}
+.icon-sprite {position:absolute;width:0;height:0;overflow:hidden;pointer-events:none}
+.ui-icon {display:inline-block;width:18px;height:18px;flex:0 0 auto;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;vertical-align:middle}
+.header-action,.nav-btn {display:inline-flex;align-items:center;justify-content:center;gap:8px}
+.empty-mark .ui-icon {width:32px;height:32px}
+.upload-icon .ui-icon {width:22px;height:22px}
+.channel-chevron {color:var(--brand);transition:transform .16s ease}
+.channel-menu[open]>summary>.channel-chevron {transform:rotate(90deg)}
+@media (prefers-reduced-motion:reduce) {.channel-chevron {transition:none}}
+.header-action.is-loading>.ui-icon {display:none}
+#settlementFrame {display:block;width:100%;height:max(600px,calc(100vh - 240px));border:1px solid var(--line);border-radius:var(--radius-md);background:var(--canvas)}
+
+/* Glass material is applied to surfaces, never to text or chart contents. */
+body{background:var(--canvas-gradient);background-attachment:fixed}
+.card,dialog,.command-dialog{background:var(--glass-card);border-color:var(--glass-line);box-shadow:0 8px 28px rgba(30,48,88,.045),inset 0 1px 0 var(--glass-line);-webkit-backdrop-filter:blur(18px) saturate(125%);backdrop-filter:blur(18px) saturate(125%)}
+@media(prefers-reduced-transparency:reduce){.card,dialog,.command-dialog{background:var(--paper);-webkit-backdrop-filter:none;backdrop-filter:none}}
+@supports not ((backdrop-filter:blur(1px)) or (-webkit-backdrop-filter:blur(1px))){.card,dialog,.command-dialog{background:var(--paper)}}
+/* Keep embedded configuration and settlement surfaces on the same material. */
+html .card,html dialog,html .command-dialog{background-color:var(--glass-card);border-color:var(--glass-line)}
+@media(prefers-reduced-transparency:reduce){html .card,html dialog,html .command-dialog{background:var(--paper)}}

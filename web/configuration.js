@@ -1,0 +1,77 @@
+'use strict';
+const $=id=>document.getElementById(id);
+const esc=value=>String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const sources=[['face_value','充值面值'],['sales_price','销售价'],['raw_amount','原始充值金额 / 实付金额']];
+let loaded=null,pending=null,dirty=false,busy=false;
+const definitions={
+  upstream:[['name','产品名称 / 省份','text'],['amount','结算单价','number']],
+  amounts:[['distributor','分销商标准名称','text'],['source','金额来源','select'],['multiplier','金额倍数','number']],
+  exclusions:[['name','客户经理姓名','text'],['effective','排除生效日期','date']]
+};
+function row(kind,value={}){
+  const tr=document.createElement('tr');
+  tr.innerHTML=definitions[kind].map(([key,label,type])=>'<td>'+(type==='select'?'<select data-field="'+key+'" aria-label="'+label+'">'+sources.map(([v,n])=>'<option value="'+v+'" '+(value[key]===v?'selected':'')+'>'+n+'</option>').join('')+'</select>':'<input data-field="'+key+'" aria-label="'+label+'" type="'+type+'" '+(type==='number'?'min="0" step="'+(key==='multiplier'?'0.0001':'0.01')+'"':'')+' required value="'+esc(value[key]??(key==='multiplier'?'1':''))+'">')+'</td>').join('')+'<td><button type="button" class="remove" data-remove>移除</button></td>';
+  $(kind).append(tr);
+}
+function readRows(kind){return [...$(kind).children].map(tr=>Object.fromEntries([...tr.querySelectorAll('[data-field]')].map(input=>[input.dataset.field,input.value.trim()])));}
+function lines(value){const values=value.split(/\r?\n/).map(s=>s.trim()).filter(Boolean);if(new Set(values).size!==values.length)throw Error('名单中存在重复名称，请检查');return values;}
+function aliases(value){const result={};for(const line of value.split(/\r?\n/).map(s=>s.trim()).filter(Boolean)){const i=line.indexOf('=');if(i<1||!line.slice(i+1).trim())throw Error('名称映射请按“原名称 = 标准名称”填写');const from=line.slice(0,i).trim(),to=line.slice(i+1).trim();if(Object.prototype.hasOwnProperty.call(result,from))throw Error('名称映射存在重复原名称');Object.defineProperty(result,from,{value:to,enumerable:true});}return result;}
+function aliasText(value){return Object.entries(value||{}).map(([a,b])=>a+' = '+b).join('\n');}
+function status(text,error=false){$('status').textContent=text;$('status').classList.toggle('error',error);}
+async function api(url,options={}){const response=await fetch(url,{...options,headers:{'Content-Type':'application/json','X-Dashboard-Request':'1',...(options.headers||{})}});const data=await response.json();if(!response.ok)throw Error(data.error||'请求失败');if(options.method==='POST')window.dispatchEvent(new Event('platform:data-changed'));return data;}
+const allocationLabels={distributor:'待拆分的分销商',directChannels:'直接识别渠道（每行一个）',phoneChannels:'按号码匹配的渠道（每行一个）',managerChannel:'客户经理渠道名称',leafManager:'特殊客户经理姓名',leafChannel:'特殊客户经理归属渠道',matchToleranceSeconds:'时间匹配容差（秒，0–60）'};
+function render(){
+ const {rules:r,whitelist:w}=loaded.settings;
+ for(const kind of Object.keys(definitions))$(kind).replaceChildren();
+ Object.entries(r.upstreamPrices).forEach(([name,amount])=>row('upstream',{name,amount}));
+ r.qinghaiAmounts.distributors.forEach(v=>row('amounts',v));r.managerExclusions.forEach(v=>row('exclusions',v));
+ $('excludedChannels').value=(w.excludedChannels||[]).join('\n');
+ $('microNames').value=w.micro_topup.join('\n');$('microAliases').value=aliasText(w.aliases.micro_topup);
+ $('managerCities').value=w.manager_topup.join('\n');$('managerNames').value=r.managerWhitelist.join('\n');$('managerAliases').value=aliasText(w.aliases.manager_topup);
+ $('qinghaiAliases').value=aliasText(w.aliases.qinghai_topup);$('purchaseKeywords').value=r.purchaseChannelKeywords.qinghai_topup.join('\n');$('defaultSource').value=r.qinghaiAmounts.defaultSource;
+ $('deduction').value=Number((Number(r.profitRules.deductionRate)*100).toFixed(8));$('directDistributors').value=r.profitRules.directDistributors.join('\n');$('directKeywords').value=r.profitRules.directChannelKeywords.join('\n');$('qinghaiExempt').checked=r.profitRules.qinghaiExempt;
+ $('allocationFields').innerHTML=Object.entries(allocationLabels).map(([key,label])=>'<label>'+label+(Array.isArray(r.changchuan[key])?'<textarea data-allocation="'+key+'" rows="4">'+esc(r.changchuan[key].join('\n'))+'</textarea>':'<input data-allocation="'+key+'" value="'+esc(r.changchuan[key])+'" '+(key==='matchToleranceSeconds'?'type="number" min="0" max="60" step="1"':'')+'>')+'</label>').join('');
+ $('history').innerHTML=loaded.history.map(h=>'<tr><td>v'+esc(h.version)+'</td><td>'+esc(h.effective_from?.slice(0,7)||'历史基线')+'</td><td>'+esc(h.created_at)+'</td><td>'+esc(h.note)+'</td></tr>').join('')||'<tr><td colspan="4">尚无修改，正在使用原有配置。</td></tr>';
+ const currentMonth=new Date().toLocaleDateString('sv-SE',{timeZone:'Asia/Shanghai'}).slice(0,7);$('effectiveFrom').value=loaded.editingMonth||currentMonth;
+ $('version').textContent='编辑版本 v'+loaded.version+(loaded.effectiveFrom?' · 生效月份 '+loaded.effectiveFrom.slice(0,7):' · 历史基线'); $('note').value='';dirty=false;$('save').disabled=false;
+}
+function settings(){
+ const result=JSON.parse(JSON.stringify(loaded.settings)),r=result.rules,w=result.whitelist;
+ r.upstreamPrices={};for(const v of readRows('upstream')){if(!v.name||Object.prototype.hasOwnProperty.call(r.upstreamPrices,v.name))throw Error('产品或省份名称不能为空或重复');Object.defineProperty(r.upstreamPrices,v.name,{value:v.amount,enumerable:true});}
+ if(!Object.keys(r.upstreamPrices).length)throw Error('至少保留一个权益产品价格');
+ r.qinghaiAmounts={defaultSource:$('defaultSource').value,distributors:readRows('amounts')};r.managerExclusions=readRows('exclusions');r.managerWhitelist=lines($('managerNames').value);
+ w.excludedChannels=lines($('excludedChannels').value);
+ w.micro_topup=lines($('microNames').value);w.manager_topup=lines($('managerCities').value);
+ w.aliases={...w.aliases,micro_topup:aliases($('microAliases').value),manager_topup:aliases($('managerAliases').value),qinghai_topup:aliases($('qinghaiAliases').value)};
+ // Qinghai includes all distributors; this list only supplies canonical alias targets.
+ w.qinghai_topup=[...new Set([...w.qinghai_topup,...Object.values(w.aliases.qinghai_topup)])];
+ r.purchaseChannelKeywords.qinghai_topup=lines($('purchaseKeywords').value);
+ r.profitRules={deductionRate:String(Number($('deduction').value)/100),directDistributors:lines($('directDistributors').value),directChannelKeywords:lines($('directKeywords').value),qinghaiExempt:$('qinghaiExempt').checked};
+ for(const input of document.querySelectorAll('[data-allocation]')){const key=input.dataset.allocation;r.changchuan[key]=Array.isArray(r.changchuan[key])?lines(input.value):key==='matchToleranceSeconds'?Number(input.value):input.value.trim();}
+ return result;
+}
+const changeLabels={excludedChannels:'排除统计渠道',upstreamPrices:'权益产品价格',managerWhitelist:'客户经理姓名白名单',managerExclusions:'客户经理排除规则',profitRules:'话费利润规则',qinghaiAmounts:'青海金额统计规则',purchaseChannelKeywords:'青海进货渠道关键字',changchuan:'渠道分配规则',micro_topup:'小额话费白名单',manager_topup:'客户经理地市白名单',qinghai_topup:'青海名称目录',aliases:'渠道名称映射'};
+const fieldLabels={deductionRate:'销售价扣费比例',directDistributors:'免扣费分销商',directChannelKeywords:'免扣费进货渠道关键字',qinghaiExempt:'青海渠道免扣费',defaultSource:'默认金额来源',distributors:'分销商单独金额规则',name:'名称',amount:'单价',effective:'生效日期',distributor:'分销商',source:'金额来源',multiplier:'倍数',qinghai_topup:'青海话费',micro_topup:'小额话费',manager_topup:'客户经理话费',rights_product:'权益产品',...allocationLabels};
+function describe(value,key=''){if(key==='deductionRate')return Number(value)*100+'%';if(typeof value==='boolean')return value?'是':'否';if(value==null)return '未设置';if(Array.isArray(value))return value.length?value.map(v=>describe(v)).join('；'):'未设置';if(typeof value==='object')return Object.entries(value).map(([k,v])=>(fieldLabels[k]||k)+'：'+describe(v,k)).join('；');return sources.find(([code])=>code===value)?.[1]||String(value);}
+function changes(before,after){const result=[];for(const group of ['rules','whitelist'])for(const [key,value] of Object.entries(after[group])){if(JSON.stringify(value)!==JSON.stringify(before[group][key]))result.push((changeLabels[key]||key)+'：'+describe(before[group][key])+' → '+describe(value));}return result;}
+async function load(confirmed=false){if(busy)return;if(dirty&&confirmed!==true&&!confirm('有未保存的配置，重新载入将丢弃这些修改，是否继续？'))return;busy=true;try{const month=$('effectiveFrom').value||new Date().toLocaleDateString('sv-SE',{timeZone:'Asia/Shanghai'}).slice(0,7);loaded=await api('/api/configuration?month='+encodeURIComponent(month));render();status('');}catch(e){status(e.message,true);}finally{busy=false;}}
+document.querySelector('main').addEventListener('input',e=>{if(e.target.id==='note'||e.target.closest('#panels'))dirty=true;});
+document.querySelector('main').addEventListener('change',e=>{if(e.target.closest('#panels'))dirty=true;});
+$('panels').addEventListener('click',e=>{const add=e.target.closest('[data-add]'),remove=e.target.closest('[data-remove]');if(add){row(add.dataset.add);dirty=true;}if(remove){remove.closest('tr').remove();dirty=true;}});
+$('tabs').addEventListener('click',e=>{const button=e.target.closest('[data-tab]');if(!button)return;for(const b of $('tabs').querySelectorAll('button')){const active=b===button;b.classList.toggle('active',active);b.setAttribute('aria-pressed',String(active));}for(const panel of document.querySelectorAll('[data-panel]'))panel.hidden=panel.dataset.panel!==button.dataset.tab;if(button.dataset.tab==='penalties'&&!$('penaltiesFrame').getAttribute('src'))$('penaltiesFrame').src='/settlement-penalties';if(button.dataset.tab==='downstream'&&!$('prices').getAttribute('src')){const month=new URLSearchParams(location.search).get('month');$('prices').src='/settlement-prices?center=1'+(/^\d{4}-(0[1-9]|1[0-2])$/.test(month||'')?'&month='+encodeURIComponent(month):'');}});
+$('reload').addEventListener('click',load);
+$('effectiveFrom').addEventListener('change',async()=>{if(dirty&&!confirm('切换月份将丢弃未保存的配置，是否继续？')){$('effectiveFrom').value=loaded.editingMonth;return;}await load(true);if(loaded)$('effectiveFrom').value=loaded.editingMonth;});
+$('save').addEventListener('click',()=>{try{if(!loaded||busy)return;const invalid=[...$('panels').querySelectorAll('input,select,textarea')].find(e=>!e.checkValidity());if(invalid)throw Error('请检查价格、日期、倍数等字段是否填写完整且范围有效');if(!$('deduction').value.trim())throw Error('请填写普通渠道扣费比例');const next=settings(),list=changes(loaded.settings,next);if(!list.length){status('没有配置变更，无需保存。');return;}if(!$('note').value.trim())throw Error('请先填写本次修改说明');if(!$('effectiveFrom').checkValidity()||!$('effectiveFrom').value)throw Error('请选择规则生效月份');list.unshift('本次规则自 '+$('effectiveFrom').value+' 起生效，之前月份保留历史口径');pending=next;$('changes').replaceChildren(...list.map(text=>{const li=document.createElement('li');li.textContent=text;return li;}));$('review').showModal();}catch(e){status(e.message,true);}});
+$('cancel').addEventListener('click',()=>$('review').close());
+$('confirm').addEventListener('click',async()=>{if(busy||!pending)return;busy=true;$('confirm').disabled=true;try{loaded=await api('/api/configuration',{method:'POST',body:JSON.stringify({version:loaded.version,baseVersion:loaded.baseVersion,editingMonth:loaded.editingMonth,settings:pending,note:$('note').value,effectiveFrom:$('effectiveFrom').value})});render();pending=null;$('review').close();status('已保存。从所选生效月份起使用新口径，之前月份保留历史口径；已保存结算账本保持原快照。');}catch(e){$('review').close();status(e.message,true);}finally{busy=false;$('confirm').disabled=false;}});
+window.addEventListener('beforeunload',e=>{if(dirty){e.preventDefault();e.returnValue='';}});
+const initialTab=new URLSearchParams(location.search).get('tab');
+const initialButton=[...$('tabs').querySelectorAll('[data-tab]')].find(b=>b.dataset.tab===initialTab);if(initialButton)initialButton.click();
+if(new URLSearchParams(location.search).get('embed')==='1'&&window.parent!==window){
+ document.querySelector('header a').addEventListener('click',event=>{event.preventDefault();window.parent.postMessage({kind:'workspace:configuration-close'},location.origin);});
+ window.addEventListener('message',event=>{if(event.origin!==location.origin||event.source!==window.parent||event.data?.kind!=='workspace:configuration-tab')return;const button=[...$('tabs').querySelectorAll('[data-tab]')].find(b=>b.dataset.tab===event.data.tab);if(button)button.click();});
+}
+load();
+
+// The embedded workspace already obtained confirmation; keep one confirmation per reload.
+if(new URLSearchParams(location.search).get('next')==='1')window.addEventListener('platform:reload-confirmed',()=>load(true));
