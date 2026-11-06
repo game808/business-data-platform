@@ -31,6 +31,7 @@ function renderSettlementView(){
  ]:downstream?[
   ['本月已知应付费用',knownCosts],['下游已来票',invoices],['本月已核销付款',paid],['已知未付费用',knownCosts-paid]
  ]:[['上游净结算收入',totals.net],['已知费用合计',knownCosts],[confirmed?'核算利润':'预估利润 · 待核算',totals.profit-commonCosts]];
+ $('metrics').dataset.count=String(cards.length);
  $('metrics').innerHTML=cards.map(([label,value])=>`<div class="card"><span class="muted">${label}</span><strong>${fmt(value)}</strong><span class="muted">元</span></div>`).join('');
  $('products').closest('section').querySelector('h2').textContent=upstream?'上游产品结算与回款':'各产品利润核算';
  const productTable=$('products').querySelector('table');

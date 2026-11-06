@@ -19,6 +19,8 @@ export async function getDashboard(type:TopupType,year:string,signal?:AbortSigna
 export const getQinghai=(year:string,signal?:AbortSignal)=>getDashboard('qinghai_topup',year,signal)
 export async function exportSummary(type:'micro_topup'|'manager_topup',year:string,month=''){const response=await fetch('/api/export-summary?businessType='+type+'&year='+encodeURIComponent(year)+(month?'&month='+encodeURIComponent(month):''),{headers:{'X-Dashboard-Request':'1'}});if(!response.ok){let message='导出失败，请重试';try{message=(await response.json()).error||message}catch{}throw Error(message)}const blob=await response.blob();if(!blob.size)throw Error('导出文件为空');const url=URL.createObjectURL(blob),link=document.createElement('a');link.href=url;link.download=labels[type]+'_'+(month||year)+'_月度摘要.xlsx';document.body.append(link);link.click();link.remove();setTimeout(()=>URL.revokeObjectURL(url),60000)}
 const numbers=new Intl.NumberFormat('zh-CN',{maximumFractionDigits:2}),counts=new Intl.NumberFormat('zh-CN',{maximumFractionDigits:0}),percent=new Intl.NumberFormat('zh-CN',{style:'percent',maximumFractionDigits:2})
+const currency=new Intl.NumberFormat('zh-CN',{minimumFractionDigits:2,maximumFractionDigits:2})
+export const money=(value:number|null|undefined)=>value==null?'—':currency.format(value)
 export const num=(value:number|null|undefined,count=false)=>value==null?'—':(count?counts:numbers).format(value)
 export const pct=(value:number|null|undefined)=>value==null?'暂无数据':percent.format(Math.abs(value))
 export const directedPct=(value:number|null|undefined)=>value==null?'暂无数据':`${value>0?'↑ ':value<0?'↓ ':''}${pct(value)}`
