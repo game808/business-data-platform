@@ -1,9 +1,23 @@
-<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>结算中心</title><link rel="stylesheet" href="/theme.css"><link rel="stylesheet" href="/finance-center.css"><script defer src="/finance-center.js"></script>
-<main><header><div><h1>结算中心</h1><p>按业务月份核对应收应付，关联发票、收付款与凭证。</p></div><div class="toolbar"><label>业务月份<input id="financeMonth" type="month"></label><button id="refresh">刷新待办</button></div></header>
-<nav id="financeTabs" aria-label="财务操作"><button data-tab="todo">财务待办</button><button data-tab="upstream">上游应收</button><button data-tab="downstream">下游应付</button><button data-tab="statements">对账单</button><button data-tab="documents">凭证中心</button><button data-tab="versions">版本记录</button></nav>
-<p id="financeMessage" role="status"></p><section id="todo" class="card"><h2>待处理事项</h2><p>以下金额和待办来自已保存的核算。新导入的数据请进入对应月份核对，保存草稿后列入待办。</p><div id="financeCounts" class="counts"></div><div id="financeTasks" class="scroll"></div><button data-open="downstream">核对所选月应付</button></section>
-<section id="ledgerPanel" hidden><p class="hint">上游、下游共用同一份月度草稿，切换视图保留编辑。发票与付款分别登记，支持先付款后来票。</p><iframe id="ledgerFrame" title="月度结算核算" hidden></iframe></section>
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="icon" type="image/svg+xml" href="/next/platform-icon.svg">
+<title>结算中心</title>
+<link rel="stylesheet" href="/theme.css">
+<link rel="stylesheet" href="/finance-center.css">
+<script defer src="/finance-center.js"></script>
+</head>
+<body>
+<main>
+<button id="refresh" type="button" hidden>刷新</button>
+<p id="financeMessage" role="status"></p>
+<section id="ledgerPanel" hidden>
+<p class="hint">上游、下游共用同一份月度草稿，切换视图保留编辑。发票与付款分别登记，支持先付款后来票。</p>
+<iframe id="ledgerFrame" title="月度结算核算" hidden></iframe>
+</section>
 <section id="statementPanel" hidden><iframe id="statementFrame" title="渠道对账单" hidden></iframe></section>
-<section id="documents" class="card" hidden><div class="toolbar"><div><h2>凭证中心</h2><p>上传文件后仍需关联到发票或收付款记录。文件上传不等于已收付款。</p></div><label class="upload">上传凭证<input id="financeFiles" type="file" multiple accept="application/pdf,image/png,image/jpeg"></label></div><div class="toolbar"><input id="documentSearch" aria-label="搜索凭证" placeholder="搜索文件名或关联单位"><label><input id="onlyUnlinked" type="checkbox">仅未关联凭证</label></div><div id="documentRows" class="scroll"></div><div class="toolbar"><button data-open="upstream">关联上游发票 / 回款</button><button data-open="downstream">关联渠道来票 / 付款</button></div></section>
-<section id="versions" class="card" hidden><h2>核算版本记录</h2><p>每次保存均保留版本。确认后再修改，会另存新草稿；历史版本只读。</p><div id="versionRows" class="scroll"></div></section></main>
-<dialog id="versionDialog"><div class="toolbar"><h2 id="versionTitle">历史版本</h2><button id="closeVersion">关闭</button></div><p id="versionMeta"></p><div id="versionContent" class="scroll"></div></dialog></html>
+</main>
+</body>
+</html>

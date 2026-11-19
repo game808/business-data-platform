@@ -1,5 +1,4 @@
 'use strict';
-// Named phases replace function reassignment. Priority is explicit, independent of registration order.
 const settlementHooks = (() => {
   const phases = new Map();
   return Object.freeze({

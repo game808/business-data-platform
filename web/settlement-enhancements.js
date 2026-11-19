@@ -1,5 +1,4 @@
 'use strict';
-// Extend the existing ledger UI while keeping stored month payloads compatible.
 let payoutData = {costs: [], payouts: []};
 let currentPayout = null;
 const recognitionRequests={};
@@ -21,7 +20,6 @@ settlementHooks.register("afterRender", "cost-controls", 10, () => {
   });
   document.querySelectorAll('[data-mode]').forEach(el => el.onchange = () => {
     const cost=ledger.costs[Number(el.dataset.mode)]; cost.mode=el.value;
-    // Unit price and fixed total have different meanings; require re-entry.
     cost.amount=null; touch(); render();
   });
   document.querySelectorAll('[data-price]').forEach(el => el.onchange = () => {
@@ -36,13 +34,9 @@ settlementHooks.register("afterRender", "cost-controls", 10, () => {
 
 
 function previewVoucher(id, context=null){
-  // Use the outer browser viewport, rather than the 1500px settlement iframe.
   const host=window.top.document, url=new URL('/api/settlement/voucher?id='+encodeURIComponent(id),location.href).href;
   let dialog=host.getElementById('rightsDocumentPreview');
   if(!dialog){
-    const style=host.createElement('style');
-    style.textContent='#rightsDocumentPreview{position:fixed;inset:0;margin:auto;box-sizing:border-box;width:min(1100px,94vw);height:min(86vh,960px);height:min(86dvh,960px);max-width:96vw;max-height:94vh;max-height:94dvh;padding:0;border:1px solid var(--control-line);border-radius:var(--radius-lg);background:var(--paper);color:var(--ink);overflow:hidden;font:var(--text-body)/var(--line-body) var(--font-sans);box-shadow:0 20px 70px #0f172a55}#rightsDocumentPreview[open]{display:grid;grid-template-rows:auto minmax(0,1fr) auto}#rightsDocumentPreview::backdrop{background:var(--backdrop)}#rightsDocumentPreview .rdp-header{display:flex;align-items:center;flex-wrap:wrap;gap:8px;padding:12px 16px;border-bottom:1px solid var(--line)}#rightsDocumentPreview .rdp-title{flex:1;min-width:100px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:600}#rightsDocumentPreview button{font:inherit;height:var(--control-height);min-height:var(--control-height);padding:0 12px;border:1px solid var(--control-line);border-radius:var(--radius-sm);background:var(--paper);color:var(--ink);cursor:pointer}#rightsDocumentPreview .rdp-media{min-width:0;min-height:0;overflow:auto;background:var(--subtle);position:relative}#rightsDocumentPreview .rdp-picture{display:block;width:100%;height:100%;max-width:none;max-height:none;object-fit:contain}#rightsDocumentPreview .rdp-pdf{width:100%;height:100%;display:block;border:0;background:var(--document-paper)}#rightsDocumentPreview .rdp-footer{padding:10px 16px;border-top:1px solid var(--line);display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}#rightsDocumentPreview .rdp-footer a{color:var(--brand)}#rightsDocumentPreview .rdp-hint{color:var(--muted);font-size:12px}';
-    host.head.append(style);
     dialog=host.createElement('dialog');dialog.id='rightsDocumentPreview';
     dialog.innerHTML='<div class="rdp-header"><span class="rdp-title"></span><button type="button" data-rdp-fit>适应窗口</button><button type="button" data-rdp-minus aria-label="缩小图片"><svg class="ui-icon" aria-hidden="true" focusable="false"><use href="/icons.svg#icon-minus"/></svg></button><button type="button" data-rdp-plus aria-label="放大图片"><svg class="ui-icon" aria-hidden="true" focusable="false"><use href="/icons.svg#icon-plus"/></svg></button><button type="button" data-rdp-close>关闭</button></div><div class="rdp-media"></div><div class="rdp-footer"><span class="rdp-hint">图片默认完整显示，可放大查看细节</span><a target="_blank" rel="noopener">在新窗口查看 / 下载</a></div>';
     host.body.append(dialog);
@@ -152,7 +146,6 @@ settlementHooks.register('afterEditor','recognition',10,(kind,index)=>{if(kind==
  $('existing').onchange=()=>{const id=$('existing').value;if(id&&!editing.vouchers.includes(id))editing.vouchers.push(id);renderAttachments();if(id)recognizeInto(id,'event');};
 }});
 
-// Keep modal drafts explicit; attachments may already exist even when a record is not saved.
 for(const [dialogId,cancelId] of [['editor','cancel'],['payoutDialog','cancelPayout']]){
  const dialog=$(dialogId);
  dialog.addEventListener('input',()=>dialog.dataset.changed='1');

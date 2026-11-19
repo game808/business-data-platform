@@ -1,24 +1,78 @@
 'use strict';
-const $=id=>document.getElementById(id),esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-const format=new Intl.NumberFormat('zh-CN',{minimumFractionDigits:2,maximumFractionDigits:2}),fmt=v=>v==null?'待核对':format.format(Number(v));
-const statusLabel=s=>({draft:'草稿',confirmed:'已确认',saved:'历史已保存'}[s]||'历史已保存');
-const tabs=['todo','upstream','downstream','statements','documents','versions'];let active='todo',data={months:[],vouchers:[],attention:{}},historySequence=0;
-const q=new URLSearchParams(location.search),validMonth=m=>/^\d{4}-(0[1-9]|1[0-2])$/.test(m||'');
-$('financeMonth').value=validMonth(q.get('month'))?q.get('month'):new Date().toLocaleDateString('sv-SE',{timeZone:'Asia/Shanghai'}).slice(0,7);
-function message(text){$('financeMessage').textContent=text;}
-async function api(url,options={}){const response=await fetch(url,{...options,headers:{'X-Dashboard-Request':'1',...(options.headers||{})}}),result=await response.json();if(!response.ok)throw Error(result.error||'请求失败');return result;}
-function open(tab){if(!tabs.includes(tab))tab='todo';active=tab;$('financeTabs').querySelectorAll('[data-tab]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.tab===tab)));for(const id of ['todo','ledgerPanel','statementPanel','documents','versions'])$(id).hidden=id!==(tab==='upstream'||tab==='downstream'?'ledgerPanel':tab==='statements'?'statementPanel':tab);
- if(tab==='upstream'||tab==='downstream'){const frame=$('ledgerFrame');if(!frame.getAttribute('src')){frame.src='/settlement?next='+(window.parent===window?'0':'1')+'&center=1&month='+encodeURIComponent($('financeMonth').value)+'&view='+tab;frame.onload=()=>{frame.hidden=false;frame.contentWindow.postMessage({kind:'finance:open',month:$('financeMonth').value,view:active,vouchers:data.vouchers},location.origin);};}else{frame.hidden=false;frame.contentWindow.postMessage({kind:'finance:open',month:$('financeMonth').value,view:tab,vouchers:data.vouchers},location.origin);}}
- if(tab==='statements'){const frame=$('statementFrame');if(!frame.getAttribute('src')){frame.src='/settlement-statements?next='+(window.parent===window?'0':'1')+'&center=1&month='+encodeURIComponent($('financeMonth').value);frame.onload=()=>frame.hidden=false;}else frame.contentWindow.postMessage({kind:'finance:month',month:$('financeMonth').value},location.origin);}
- if(tab==='versions')loadHistory();
+const ledger = document.getElementById('ledgerFrame');
+const statement = document.getElementById('statementFrame');
+const ledgerPanel = document.getElementById('ledgerPanel');
+const statementPanel = document.getElementById('statementPanel');
+const statusMessage = document.getElementById('financeMessage');
+const parameters = new URLSearchParams(location.search);
+const validMonth = value => /^\d{4}-(0[1-9]|1[0-2])$/.test(value || '');
+const ledgerViews = new Set(['upstream', 'downstream']);
+let month = validMonth(parameters.get('month')) ? parameters.get('month') :
+  new Date().toLocaleDateString('sv-SE', {timeZone:'Asia/Shanghai'}).slice(0, 7);
+let active = 'upstream';
+let vouchers = [];
+
+function openLedger() {
+  ledger.contentWindow.postMessage({kind:'finance:open', month, view:active, vouchers}, location.origin);
 }
-function renderOverview(){const a=data.attention;$('financeCounts').innerHTML=[['pendingCosts','待完善费用','downstream'],['draftMonths','未确认月份','downstream'],['receivableMonths','有未回款月份','upstream'],['payableMonths','有未付款月份','downstream'],['unlinkedVouchers','未关联凭证','documents']].map(([key,label,tab])=>'<button data-open="'+tab+'">'+label+'<strong>'+Number(a[key]||0)+'</strong></button>').join('');$('financeTasks').innerHTML=data.months.length?'<table><thead><tr><th>月份</th><th>核算状态</th><th>待完善费用</th><th class="num">应收未回款（元）</th><th class="num">已知应付未付（元）</th><th>下一步</th></tr></thead><tbody>'+data.months.map(r=>'<tr><td>'+esc(r.month)+'</td><td>'+statusLabel(r.status)+' V'+r.version+'</td><td>'+r.pendingCosts+'</td><td class="num">'+fmt(r.receivable)+(r.estimatedIncome?'<br><small class="muted">含预估收入</small>':'')+'</td><td class="num">'+fmt(r.payable)+(r.pendingCosts?'<br><small class="warning">待补齐费用</small>':'')+'</td><td><button data-month="'+r.month+'" data-open="'+(r.pendingCosts||r.status==='draft'?'downstream':Number(r.receivable)>0?'upstream':'downstream')+'">'+(r.pendingCosts?'完善费用':r.status==='draft'?'核对并确认':Number(r.receivable)>0?'登记回款':'查看结算')+'</button></td></tr>').join('')+'</tbody></table>':'<p>尚未保存月度核算。请选择业务月份，进入上游或下游核对并保存草稿。</p>';renderDocuments();}
-function renderDocuments(){const search=$('documentSearch').value.trim(),unlinked=$('onlyUnlinked').checked,rows=data.vouchers.filter(v=>(!unlinked||!v.links.length)&&(!search||(v.name+' '+v.links.join(' ')).includes(search)));$('documentRows').innerHTML='<table><thead><tr><th>凭证名称</th><th>上传日期</th><th>关联单据</th><th>查看</th></tr></thead><tbody>'+rows.map(v=>'<tr><td>'+esc(v.name)+'</td><td>'+esc(v.created_at)+'</td><td>'+esc(v.links.join('；')||'未关联，待登记')+'</td><td><a href="/api/settlement/voucher?id='+encodeURIComponent(v.id)+'" target="_blank" rel="noopener">查看凭证</a></td></tr>').join('')+(rows.length?'':'<tr><td colspan="4">没有符合条件的凭证。</td></tr>')+'</tbody></table>';}
-async function refresh(){const b=$('refresh');b.disabled=true;try{data=await api('/api/finance/overview');renderOverview();if(active==='versions')await loadHistory();}catch(error){message('财务数据读取失败：'+error.message);}finally{b.disabled=false;}}
-async function loadHistory(){const token=++historySequence,month=$('financeMonth').value;$('versionRows').textContent='正在读取版本…';try{const result=await api('/api/finance/history?month='+encodeURIComponent(month));if(token!==historySequence)return;$('versionRows').innerHTML=result.rows.length?'<table><thead><tr><th>版本</th><th>状态</th><th>保存时间</th><th>操作</th></tr></thead><tbody>'+result.rows.map(r=>'<tr><td>V'+r.version+'</td><td>'+statusLabel(r.status)+'</td><td>'+esc(r.savedAt)+'</td><td><button data-version="'+r.version+'" data-month="'+month+'">查看快照</button></td></tr>').join('')+'</tbody></table>':'<p>该月暂无保存版本。</p>';}catch(error){if(token===historySequence)$('versionRows').textContent=error.message;}}
-async function showVersion(month,version){try{const result=await api('/api/finance/version?month='+encodeURIComponent(month)+'&version='+encodeURIComponent(version));$('versionTitle').textContent=month+' · V'+version+' · 只读快照';$('versionMeta').textContent=statusLabel(result.data.workflowStatus)+' · '+result.savedAt;$('versionContent').innerHTML='<h3>上游产品</h3><table><tr><th>产品</th><th class="num">办理量</th><th class="num">单价</th><th class="num">确认收入</th></tr>'+result.data.products.map(p=>'<tr><td>'+esc(p.product)+'</td><td class="num">'+esc(p.bookingCount??'未填写')+'</td><td class="num">'+esc(p.unitPrice)+'</td><td class="num">'+esc(p.actualIncome??'未确认')+'</td></tr>').join('')+'</table><h3>下游费用</h3><table><tr><th>渠道 / 产品</th><th>计费方式</th><th class="num">价格 / 固定额</th><th class="num">计费笔数</th></tr>'+result.data.costs.map(c=>'<tr><td>'+esc(c.channel||'公共')+' / '+esc(c.product||c.label)+'</td><td>'+esc(c.mode==='unit'?'按单计费':'固定费用')+'</td><td class="num">'+esc(c.amount??'待定价')+'</td><td class="num">'+esc(c.quantity??c.sourceQuantity??'未填写')+'</td></tr>').join('')+'</table>';$('versionDialog').showModal();}catch(error){message(error.message);}}
-document.addEventListener('click',event=>{const version=event.target.closest('[data-version]');if(version){showVersion(version.dataset.month,version.dataset.version);return;}const button=event.target.closest('[data-open],[data-tab]');if(!button)return;if(button.dataset.month)$('financeMonth').value=button.dataset.month;open(button.dataset.open||button.dataset.tab);});
-$('refresh').onclick=refresh;$('documentSearch').oninput=renderDocuments;$('onlyUnlinked').onchange=renderDocuments;$('closeVersion').onclick=()=>$('versionDialog').close();$('financeMonth').onchange=()=>{if(!validMonth($('financeMonth').value)){message('请选择业务月份');return;}open(active);};
-$('financeFiles').onchange=async()=>{const input=$('financeFiles'),files=[...input.files];input.disabled=true;let count=0;try{for(const file of files){if(file.size>20*1024*1024)throw Error(file.name+' 超过20MB');message('正在上传 '+file.name+'…');await api('/api/settlement/voucher',{method:'POST',headers:{'X-Filename':encodeURIComponent(file.name),'Content-Type':'application/octet-stream'},body:file});count++;}message(count+' 份凭证已上传，请进入对应收付款窗口选择已有凭证并保存记录。');window.dispatchEvent(new Event('platform:data-changed'));}catch(error){message('已上传 '+count+' 份；'+error.message);}finally{input.disabled=false;input.value='';await refresh();}};
-window.addEventListener('message',event=>{if(event.origin!==location.origin)return;if(event.source===window.parent&&event.data?.kind==='finance:navigate'){if(validMonth(event.data.month))$('financeMonth').value=event.data.month;open(event.data.tab||'todo');}if([$('ledgerFrame').contentWindow,$('statementFrame').contentWindow].includes(event.source)&&event.data?.kind==='finance:tab'){if(validMonth(event.data.month))$('financeMonth').value=event.data.month;open(event.data.tab);}if(event.source===$('ledgerFrame').contentWindow&&event.data?.kind==='finance:blocked'){$('financeMonth').value=event.data.month;message('当前月份有未保存修改，请先保存草稿再切换月份。');}if(event.source===$('ledgerFrame').contentWindow&&event.data?.kind==='finance:loaded')$('financeMonth').value=event.data.month;if([$('ledgerFrame').contentWindow,$('statementFrame').contentWindow].includes(event.source)&&['next:changed','finance:updated'].includes(event.data?.kind))refresh();});
-refresh();open(q.get('tab')||'todo');
+
+function open(tab) {
+  if (!ledgerViews.has(tab) && tab !== 'statements') return;
+  active = tab;
+  const showLedger = ledgerViews.has(tab);
+  ledgerPanel.hidden = !showLedger;
+  statementPanel.hidden = showLedger;
+  const params = new URLSearchParams({next:'1', center:'1', month});
+  if (showLedger) {
+    if (!ledger.getAttribute('src')) {
+      ledger.onload = () => {
+        ledger.hidden = false;
+        if (ledgerViews.has(active)) openLedger();
+      };
+      params.set('view', tab);
+      ledger.src = '/settlement?' + params;
+    } else {
+      openLedger();
+    }
+  } else if (!statement.getAttribute('src')) {
+    statement.onload = () => {statement.hidden = false;};
+    statement.src = '/settlement-statements?' + params;
+  } else {
+    statement.contentWindow.postMessage({kind:'finance:month', month}, location.origin);
+  }
+}
+
+async function refresh() {
+  try {
+    const response = await fetch('/api/finance/overview');
+    const result = await response.json();
+    if (!response.ok) throw Error(result.error || '请求失败');
+    vouchers = result.vouchers;
+  } catch (error) {
+    statusMessage.textContent = '财务数据读取失败：' + error.message;
+  }
+}
+
+document.getElementById('refresh').onclick = refresh;
+window.addEventListener('message', event => {
+  if (event.origin !== location.origin) return;
+  const message = event.data;
+  if (event.source === window.parent && message?.kind === 'finance:navigate') {
+    if (validMonth(message.month)) month = message.month;
+    open(message.tab);
+    return;
+  }
+  if (![ledger.contentWindow, statement.contentWindow].includes(event.source) || !message) return;
+  if (message.kind === 'finance:tab' || message.kind === 'finance:blocked') {
+    if (validMonth(message.month)) month = message.month;
+    window.parent.postMessage({kind:message.kind, tab:message.tab, month}, location.origin);
+    if (message.kind === 'finance:tab') open(message.tab);
+    else statusMessage.textContent = '当前月份有未保存修改，请先保存草稿再切换月份。';
+  } else if (message.kind === 'finance:loaded' && event.source === ledger.contentWindow) {
+    if (validMonth(message.month)) month = message.month;
+  } else if (message.kind === 'next:changed' || message.kind === 'finance:updated') {
+    void refresh();
+  }
+});
+void refresh();
+open(parameters.get('tab'));

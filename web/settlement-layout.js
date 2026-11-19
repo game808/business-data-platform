@@ -1,11 +1,5 @@
 'use strict';
-// Upstream belongs to products; downstream belongs to channels.
 const openChannels = new Set();
-const layoutStyle = document.createElement('style');
-layoutStyle.textContent = '.channel-menu{border:1px solid var(--line);border-radius:var(--radius-md);margin:12px 0;overflow:hidden}.channel-menu>summary{cursor:pointer;background:var(--subtle);padding:16px;font-weight:650;display:flex;align-items:center;gap:12px;flex-wrap:wrap}.channel-menu>summary{list-style:none}.channel-menu>summary::-webkit-details-marker{display:none}.channel-content{padding:16px}.channel-summary{margin-left:auto;color:var(--muted);font-size:12px;font-weight:400}.voucher-block{white-space:normal;min-width:290px;max-width:460px}.voucher-entry{margin:7px 0;padding:8px;background:var(--subtle);border-radius:var(--radius-sm)}.voucher-entry button{font-size:12px;margin:3px}.channel-documents{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-top:18px}.channel-documents h3{font-size:15px}.channel-documents .voucher-entry{white-space:normal}.upstream-buttons{display:flex;gap:6px;margin-bottom:8px}.channel-cost-table{min-width:760px}@media(max-width:700px){.channel-documents{grid-template-columns:1fr}}';
-document.head.append(layoutStyle);
-layoutStyle.textContent += '[hidden]{display:none!important}.upstream-view-cell{text-align:center;min-width:90px}.upstream-view-cell button{padding:5px 10px;border:0;background:transparent;color:var(--brand)}.record-list{min-width:0;white-space:normal}';
-layoutStyle.textContent += '.channel-summary{display:flex;gap:8px 14px;align-items:center;justify-content:flex-end;flex-wrap:wrap;line-height:1.7}.channel-summary .tag{white-space:nowrap}.channel-unsettled{font-weight:650;color:var(--warning-strong)}.channel-unsettled.settled{color:var(--success)}@media(max-width:760px){.channel-summary{margin-left:0;width:100%;justify-content:flex-start}}';
 
 function channelSettlementSummary(subtotal,pending,invoiced,payments,month){
  const paid=payments.filter(({p})=>p.confirmed).reduce((sum,{p})=>sum+p.allocations.filter(a=>a.month===month).reduce((s,a)=>s+cents(a.amount),0),0);
@@ -21,7 +15,6 @@ function payoutEntry(p,index){return `<div class="voucher-entry"><span class="ta
 
 function renderBusinessLayout(){
   if(!loadedMonth)return;
-  // Keep the existing editors, move their entry points next to the owning product.
   const productTable=$('products').querySelector('table');
   if(productTable&&!productTable.querySelector('[data-upstream-head]')){
     for(const title of ['付款凭证','发票']){const th=document.createElement('th');th.textContent=title;th.dataset.upstreamHead='';productTable.querySelector('thead tr').append(th);}
@@ -83,7 +76,6 @@ function renderBusinessLayout(){
     });
     $('costs').replaceChildren(fragment);
   }
-  // Global payout totals remain a compact summary; documents now live in channel menus.
   $('payoutSection').querySelector('h2').textContent='下游应付与付款汇总';
   $('addPayout').hidden=true;$('payoutList').hidden=true;
   const oldTitle=$('payoutSection').querySelector('h3');if(oldTitle)oldTitle.hidden=true;

@@ -1,5 +1,4 @@
 'use strict';
-// Separate views share one ledger and one save/version boundary; switching never recalculates it.
 let settlementView='upstream';
 const settlementViewLabels={upstream:'上游结算',downstream:'下游结算',profit:'利润核算'};
 const requestedSettlementView=new URLSearchParams(location.search).get('view');
