@@ -1,0 +1,14 @@
+const fs=require('node:fs'),vm=require('node:vm'),assert=require('node:assert/strict');
+const source=fs.readFileSync('web/dashboard.js','utf8');
+let callback,frame,disconnects=0,cancelled=0;
+const ctx=vm.createContext({Set,JSON,Math,window:{matchMedia:()=>({matches:false})},requestAnimationFrame:fn=>{frame=fn;return 1},cancelAnimationFrame:()=>cancelled++,IntersectionObserver:function(fn){callback=fn;this.observe=()=>{};this.disconnect=()=>disconnects++}});
+vm.runInContext(source.slice(source.indexOf('    var canvasMotionPending='),source.indexOf('    function drawLine(')),ctx);
+const canvas={isConnected:true,dataset:{metric:'count'}},values=[];
+ctx.queueCanvasMotion(canvas,[{value:1}],p=>values.push(p));assert.deepEqual(values,[0]);
+callback([{isIntersecting:false}]);assert.equal(frame,undefined);
+callback([{isIntersecting:true}]);frame(0);frame(600);assert.ok(values.at(-1)>0&&values.at(-1)<1);frame(1200);assert.equal(values.at(-1),1);
+values.length=0;ctx.queueCanvasMotion(canvas,[{value:1}],p=>values.push(p));assert.deepEqual(values,[1],'resize/redraw does not replay');
+ctx.queueCanvasMotion(canvas,[{value:2}],p=>values.push(p));callback([{isIntersecting:true}]);frame(0);frame(800);assert.equal(values.at(-1),1,'changed data completes in 800ms');
+ctx.window.matchMedia=()=>({matches:true});values.length=0;ctx.queueCanvasMotion(canvas,[{value:3}],p=>values.push(p));assert.deepEqual(values,[1]);
+assert.equal((source.match(/ctx\.clip\(\)/g)||[]).length,2,'single and comparison plots clip data only');
+console.log('Trend motion: visible entry, 1200/800ms timing, redraw reuse and reduced motion passed.');

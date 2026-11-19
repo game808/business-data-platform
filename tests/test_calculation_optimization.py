@@ -34,12 +34,12 @@ class CalculationOptimizationTests(unittest.TestCase):
         self.assertEqual(load_rules('2026-09-01')['profitRules']['deductionRate'],'0.10')
         rows=self.rows();m=infer_business_mapping(rows,'micro_topup');points=prepare_business_measures(rows,'micro_topup',m['dateColumn'],m['fields'])
         self.assertEqual([p['profit'] for p in points],[Decimal('0.084'),Decimal('0.080'),Decimal('0.080')])
-    def test_scheduled_whitelist_uses_business_date_and_keeps_sources(self):
+    def test_micro_includes_unlisted_channels_across_months(self):
         settings=configuration.view()['settings'];settings['whitelist']['micro_topup'].append('新渠道')
         configuration.save({'version':0,'settings':settings,'note':'9月新增渠道','effectiveFrom':'2026-09'})
         rows=[{'日期':d,'分销商':'新渠道'} for d in ['2026-08-01','2026-09-01']];before=copy.deepcopy(rows)
         kept,_=filter_channels(rows,{'businessType':'micro_topup','dateColumn':'日期','fields':{'distributor':'分销商'}})
-        self.assertEqual(kept,[rows[1]]);self.assertEqual(rows,before)
+        self.assertEqual(kept,rows);self.assertEqual(rows,before)
     def test_month_artifacts_reuse_unchanged_month_and_rebuild_corruption(self):
         calls=[]
         def build(): calls.append(1);return {'amount':'0.30'}

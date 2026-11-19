@@ -1,46 +1,40 @@
 const fs=require('node:fs'),vm=require('node:vm'),assert=require('node:assert/strict');
-const source=fs.readFileSync('web/dashboard.js','utf8'),workspace=fs.readFileSync('web/workspace.js','utf8');
-const state={fixedType:'rights_product',fixedYear:'',fixedSection:'overview',fixedDashboards:{},managerSearch:'',monthlyMonthRange:3,rightsDailyProductFilter:'',rightsExpandedDistributors:{}};
-const nodes={};let frameLoads=0,refreshes=0;
-const frame={_src:'',getAttribute(){return this._src;},set src(value){this._src=value;frameLoads++;}};
-const context=vm.createContext({state,window:{platformWorkspace:{capture(){}}},document:{body:{dataset:{view:'analysis'}},querySelectorAll:()=>[]},
- $:id=>id==='configurationFrame'?frame:(nodes[id]??={classList:{toggle(){} }}),
- renderHistoryDatasets(){},renderHistoryAnalyses(){},refreshDatasets(){},refreshHistory(){},renderFixedDashboard(){},refreshBusinessAnalysis(){},notifyWorkspace(){},
- refreshFixedDashboards:async()=>{refreshes++;},fixedSectionItems:type=>['overview','month','year',...(type==='rights_product'?['refund','retention','settlement']:[])].map(value=>({value}))});
-vm.runInContext(source.slice(source.indexOf('    function switchView('),source.indexOf('    async function analyzeData()')),context);
-(async()=>{
- state.fixedSection='refund';state.fixedYear='2026';state.managerSearch='保持筛选';state.monthlyMonthRange=6;
- await context.navigateWorkspace({view:'analysis',type:'qinghai_topup',section:'month'});
- assert.equal(state.fixedSection,'month');assert.equal(state.monthlyMonthRange,3);
- state.monthlyMonthRange=12;
- await context.navigateWorkspace({view:'analysis',type:'rights_product'});
- assert.equal(state.fixedSection,'refund');assert.equal(state.managerSearch,'保持筛选');assert.equal(state.monthlyMonthRange,6);
- await context.navigateWorkspace({view:'analysis',type:'qinghai_topup'});
- assert.equal(state.fixedSection,'month');assert.equal(state.monthlyMonthRange,12);
- context.switchView('history');context.switchView('analysis');assert.equal(state.fixedSection,'month','returning to dashboard must not reset the selected view');
- context.switchView('configuration');context.switchView('history');context.switchView('configuration');
- assert.equal(frameLoads,1,'configuration iframe and its unsaved state must survive navigation');
- assert.equal(refreshes,3);
- const commands=vm.createContext({});vm.runInContext(workspace.slice(workspace.indexOf(' function resolve(query)'),workspace.indexOf(' async function runCommand')),commands);
- assert.equal(commands.resolve('权益产品退费').section,'refund');
- assert.equal(commands.resolve('下游调价').tab,'downstream');
- assert.equal(commands.resolve('客户经理白名单').tab,'manager');
- assert.equal(commands.resolve('青海话费整月明细').type,'qinghai_topup');
- assert.equal(commands.resolve('随意执行未知操作'),null);
- assert.equal(commands.resolve('青海退款'),null);
- const routes=vm.createContext({});vm.runInContext(workspace.slice(workspace.indexOf(' const types='),workspace.indexOf(' function capture()')),routes);
- assert.equal(routes.parseRoute('').view,'home');
- assert.equal(routes.parseRoute('#/home').view,'home','home links should open the monthly overview');
- assert.doesNotMatch(workspace,/workspaceRecentRoutes|renderRecents/,'recent navigation should no longer be stored or rendered');
- const overviewNodes={homeOverviewBody:{setAttribute(){},innerHTML:''}};
- const overview=vm.createContext({$:id=>overviewNodes[id],api:async()=>({dashboards:{rights_product:{monthly:{count:5590,latestPeriod:'2026-09',countPeriodRate:0.1},daily:{latestPeriod:'2026-09-30'}},micro_topup:{monthly:{amount:1234.5,count:20,profit:45.6,latestPeriod:'2026-09'}}}}),businessLabel:t=>t,number:v=>String(v??0),escapeHtml:v=>String(v),businessAnalysisTag:(label,v)=>label+':'+(v??'—'),fixedYoyRate:(m,t)=>t==='rights_product'?m.countYoyRate:m.amountYoyRate,fixedPeriodRate:(m,t)=>t==='rights_product'?m.countPeriodRate:m.amountPeriodRate,showsProfit:t=>t==='micro_topup'});
- vm.runInContext(source.slice(source.indexOf('    var homeOverviewRequest='),source.indexOf('    async function refreshBusinessAnalysis()')),overview);
- await overview.refreshHomeOverview();
- const overviewHTML=overviewNodes.homeOverviewBody.innerHTML;
- assert.equal((overviewHTML.match(/data-home-business=/g)||[]).length,4);
- assert.match(overviewHTML,/5590 <small>笔/);
- assert.match(overviewHTML,/1234.5 <small>元/);
- assert.match(overviewHTML,/当月利润[\s\S]*45.6/);
- assert.match(overviewHTML,/尚未导入数据/);
- console.log('Workspace: business preferences, view return, persistent configuration iframe and safe command routing passed.');
-})().catch(e=>{console.error(e);process.exitCode=1;});
+const handlers={},scrolls=[],positions={};let bound,last;
+const window={top:{},addEventListener:(k,f)=>handlers[k]=f,scrollTo:v=>scrolls.push(v)};
+const context=vm.createContext({window,location:{search:'?next=1',hash:'#/analysis/rights_product/refund/2026'},history:{replaceState:(_a,_b,hash)=>context.location.hash=hash},URLSearchParams,Set,Map,scrollY:100,requestAnimationFrame:fn=>fn()});
+vm.runInContext(fs.readFileSync('web/workspace.js','utf8'),context);
+window.platformWorkspace.bind({navigate:async target=>last=target});assert.equal(last.section,'refund');assert.equal(last.year,'2026');assert.equal(last.type,'rights_product');
+window.platformWorkspace.sync({section:'refund',year:'2026',ready:true});assert.equal(context.location.hash,'#/analysis/rights_product/refund/2026');
+context.location.hash='#/analysis/rights_product/retention/2025';handlers.popstate();assert.equal(last.section,'retention');assert.equal(last.year,'2025');
+assert.doesNotMatch(fs.readFileSync('web/workspace.js','utf8'),/fetch\(|\/api\/profile|workspaceRecentRoutes|homeOverviewBody/);
+console.log('Embedded rights navigation, section restoration and web-shell ownership passed.');
+
+const bridgeSource=fs.readFileSync('web/next-module.js','utf8');
+function openModule({embedded=false,preference=null,systemDark=true,parentTheme='light'}={}){
+ const events={},writes=[],media={matches:systemDark,addEventListener:(_name,callback)=>events.system=callback};
+ const root={dataset:embedded?{nextEmbedded:'1'}:{},style:{setProperty(){}}};
+ const parent={document:{documentElement:{dataset:{theme:parentTheme}}},postMessage:message=>writes.push(message)};
+ const origin='http://127.0.0.1:8766';
+ const win={parent,matchMedia:()=>media,innerHeight:900,
+  addEventListener:(name,callback)=>(events[name]??=[]).push(callback),dispatchEvent(){}};
+ vm.runInNewContext(bridgeSource,{window:win,document:{documentElement:root,body:{},querySelectorAll:()=>[],querySelector:()=>null,addEventListener(){}},
+  localStorage:{getItem:()=>preference},location:{origin},requestAnimationFrame(){},Event:class{},
+  MutationObserver:class{observe(){}},ResizeObserver:class{observe(){}}});
+ return {root,writes,events,media,relay:(theme,source=parent)=>events.message.forEach(callback=>callback({source,origin,data:{kind:'next:state',theme,readOnly:false}}))};
+}
+const standalone=openModule();
+assert.equal(standalone.root.dataset.theme,'dark');
+assert.equal(standalone.writes.length,0,'ordinary nested pages do not enter the readonly bridge');
+standalone.media.matches=false;
+standalone.events.system();
+assert.equal(standalone.root.dataset.theme,'light');
+assert.equal(openModule({preference:'light'}).root.dataset.theme,'light');
+const embedded=openModule({embedded:true});
+assert.equal(embedded.root.dataset.theme,'light');
+assert.equal(embedded.writes[0].kind,'next:ready');
+embedded.relay('dark',{});
+assert.equal(embedded.root.dataset.theme,'light','ignore messages from unrelated frames');
+embedded.relay('dark');
+assert.equal(embedded.root.dataset.theme,'dark');
+assert.equal('nextTheme' in embedded.root.dataset,false);
+console.log('Standalone and embedded modules share data-theme without enabling standalone write locks.');

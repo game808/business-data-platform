@@ -12,6 +12,7 @@ from unittest.mock import patch
 from app import (DashboardHandler, _detect_upload_business_type, _latest_dashboard,
                  _split_qinghai_changchuan, _statistics_records, _topup_distribution)
 from storage import init_storage, save_dataset, delete_dataset
+from auth_helpers import authenticated
 
 
 def row(channel, amount, order, day="2026-09-01"):
@@ -38,16 +39,16 @@ class TopupDistributionTests(unittest.TestCase):
         data = dataset(self.rows)
         original = copy.deepcopy(data)
         self.assertEqual(_topup_distribution(data), {
-            "micro_topup": 2, "qinghai_topup": 5, "sharedRows": 2, "includedRows": 5, "excludedRows": 0})
+            "micro_topup": 4, "qinghai_topup": 5, "sharedRows": 4, "includedRows": 5, "excludedRows": 0})
         union, scope = _statistics_records(data)
         self.assertEqual(len(union), 3)
         self.assertEqual(scope["channelCount"], 48)
-        self.assertEqual(len(_statistics_records(data, "micro_topup")[0]), 2)
+        self.assertEqual(len(_statistics_records(data, "micro_topup")[0]), 4)
         self.assertEqual(len(_statistics_records(data, "qinghai_topup")[0]), 5)
         with self.assertRaises(ValueError):
             _statistics_records(data, "rights_product")
         dashboards = self.dashboards([data])
-        self.assertEqual(dashboards["micro_topup"]["monthly"]["amount"], 130)
+        self.assertEqual(dashboards["micro_topup"]["monthly"]["amount"], 999)
         self.assertEqual(dashboards["qinghai_topup"]["monthly"]["amount"], 2328)
         self.assertIsNone(dashboards["rights_product"])
         self.assertIsNone(dashboards["manager_topup"])
@@ -60,12 +61,12 @@ class TopupDistributionTests(unittest.TestCase):
         data = dataset(rows)
         original = copy.deepcopy(data)
         self.assertEqual(_topup_distribution(data), {
-            "micro_topup": 1, "qinghai_topup": 6, "sharedRows": 1, "includedRows": 6, "excludedRows": 0})
+            "micro_topup": 6, "qinghai_topup": 6, "sharedRows": 6, "includedRows": 6, "excludedRows": 0})
         kept, _ = _statistics_records(data, "qinghai_topup")
         self.assertEqual([r["分销商"] for r in kept],
                          ["快快收", "快快收", "四川千行", "青海享瑞杰", "四川千行你我A", "四川千行你我C"])
         dashboards = self.dashboards([data])
-        self.assertEqual(dashboards["micro_topup"]["monthly"]["amount"], 50)
+        self.assertIsNone(dashboards["micro_topup"])
         self.assertEqual(dashboards["qinghai_topup"]["monthly"]["amount"], 210)
         self.assertEqual(data, original)
 
@@ -86,7 +87,7 @@ class TopupDistributionTests(unittest.TestCase):
         qinghai_rows, _ = _statistics_records(data, "qinghai_topup")
         micro_rows, _ = _statistics_records(data, "micro_topup")
         self.assertEqual(len(qinghai_rows), len(qinghai_names))
-        self.assertEqual(len(micro_rows), 0)
+        self.assertEqual(len(micro_rows), len(qinghai_names) - 1)
         self.assertEqual([item["分销商"] for item in qinghai_rows[:3]], ["河北美成"] * 3)
         self.assertEqual(qinghai_rows[5]["分销商"], "广州翼游")
         self.assertEqual(qinghai_rows[-2]["分销商"], "河北美成")
@@ -197,7 +198,9 @@ class TopupDistributionTests(unittest.TestCase):
         shared = row("江苏中核英科", 40, "shared", "2026-09-02")
         new = dataset([shared, copy.deepcopy(shared), row("江苏中核英科", 20, "next", "2026-09-02")])
         dashboards = self.dashboards([new, old])
-        for kind, amount in [("micro_topup", 160), ("qinghai_topup", 2358)]:
+        self.assertEqual(dashboards["micro_topup"]["monthly"]["amount"], 999)
+        self.assertEqual(dashboards["micro_topup"]["daily"]["latestPeriod"], "2026-09-01")
+        for kind, amount in [("qinghai_topup", 2358)]:
             dashboard = dashboards[kind]
             self.assertEqual(dashboard["daily"]["amount"], 60)
             self.assertEqual(dashboard["monthly"]["amount"], amount)
@@ -212,7 +215,7 @@ class TopupDistributionTests(unittest.TestCase):
         only = self.dashboards([single])
         self.assertIsNone(only["qinghai_topup"])
         mixed = self.dashboards([single, dataset(self.rows)])
-        self.assertEqual(mixed["micro_topup"]["monthly"]["amount"], 150)
+        self.assertEqual(mixed["micro_topup"]["monthly"]["amount"], 999)
         self.assertEqual(mixed["qinghai_topup"]["monthly"]["amount"], 2328)
 
     def test_deleting_original_removes_contributions_from_both_dashboards(self):
@@ -237,14 +240,38 @@ class TopupDistributionTests(unittest.TestCase):
         handler._error = lambda status, message: replies.append((status, message))
         return handler, replies
 
+    def test_micro_excludes_only_distributors_exclusively_using_qinghai_wenhang(self):
+        qinghai_only = row("青海专营", 10, "qh-only")
+        mixed_qinghai = row("混合渠道", 20, "mixed-qh")
+        mixed_other = row("混合渠道", 30, "mixed-other", "2026-08-01")
+        mixed_other["进货渠道"] = "全国移动小额"
+        other = row("普通渠道", 40, "other")
+        other["进货渠道"] = "全国移动小额"
+        source = [dataset([qinghai_only, mixed_qinghai, other]), dataset([mixed_other])]
+        before = copy.deepcopy(source)
+        data = self.dashboards(source)["micro_topup"]
+        self.assertEqual(data["monthly"]["amount"], 60)
+        self.assertEqual(data["yearly"]["amount"], 90)
+        self.assertEqual(data["channelScope"]["qinghaiOnlyDistributors"], ["青海专营"])
+        self.assertEqual(data["channelScope"]["qinghaiOnlyExcludedRows"], 1)
+        self.assertEqual(source, before)
+
+    def test_micro_missing_purchase_channel_is_kept_for_review(self):
+        known = row("资料不完整", 10, "known")
+        missing = row("资料不完整", 20, "missing")
+        missing["进货渠道"] = ""
+        data = self.dashboards([dataset([known, missing])])["micro_topup"]
+        self.assertEqual(data["monthly"]["amount"], 30)
+        self.assertEqual(data["channelScope"]["qinghaiOnlyDistributors"], [])
+
     def test_upload_saves_total_once_and_reports_distribution(self):
         payload = b"test"
         handler, replies = self.handler("/api/upload", payload, {"X-Filename": "total.csv", "X-Business-Type": "topup_total"})
-        with patch("app.find_dataset_by_hash", return_value=None), patch("app.list_datasets", return_value=[]), patch("app.read_table", return_value=self.rows), patch("app.save_dataset") as save:
+        with patch("app.find_dataset_by_hash", return_value=None), patch("app.list_datasets", return_value=[]), patch("app.read_table", return_value=self.rows), patch("app.save_dataset") as save, authenticated():
             handler.do_POST()
         self.assertEqual(replies[0][0], 200, replies)
         self.assertEqual(replies[0][1]["businessType"], "topup_total")
-        self.assertEqual(replies[0][1]["distribution"]["sharedRows"], 2)
+        self.assertEqual(replies[0][1]["distribution"]["sharedRows"], 4)
         save.assert_called_once()
         self.assertEqual(save.call_args.args[2], self.rows)
         self.assertEqual(save.call_args.args[3]["businessType"], "topup_total")
@@ -252,7 +279,7 @@ class TopupDistributionTests(unittest.TestCase):
     def test_upload_without_category_auto_detects_and_saves_topup_total(self):
         payload = b"test"
         handler, replies = self.handler("/api/upload", payload, {"X-Filename": "每日总数据.csv"})
-        with patch("app.find_dataset_by_hash", return_value=None), patch("app.list_datasets", return_value=[]), patch("app.read_table", return_value=self.rows), patch("app.save_dataset") as save:
+        with patch("app.find_dataset_by_hash", return_value=None), patch("app.list_datasets", return_value=[]), patch("app.read_table", return_value=self.rows), patch("app.save_dataset") as save, authenticated():
             handler.do_POST()
         self.assertEqual(replies[0][0], 200, replies)
         self.assertEqual(replies[0][1]["businessType"], "topup_total")
@@ -264,7 +291,7 @@ class TopupDistributionTests(unittest.TestCase):
         payload = b"same-file-content"
         handler, replies = self.handler("/api/upload", payload, {"X-Filename": "重复.xlsx"})
         existing = {"datasetId": "old", "fileName": "原文件.xlsx", "contentHash": hashlib.sha256(payload).hexdigest()}
-        with patch("app.find_dataset_by_hash", return_value=existing), patch("app.read_table") as read:
+        with patch("app.find_dataset_by_hash", return_value=existing), patch("app.read_table") as read, authenticated():
             handler.do_POST()
         self.assertEqual(replies[0][0], 409)
         self.assertIn("文件已存在", replies[0][1]["error"])

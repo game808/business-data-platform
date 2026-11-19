@@ -1,14 +1,4 @@
 const vm=require('node:vm'),fs=require('node:fs'),assert=require('node:assert/strict');
-const source=fs.readFileSync('web/desktop-bridge.js','utf8');
-function setup(save){let saved=0,clicked=0;const top={location:{origin:'http://localhost'},pywebview:{api:{save_download:async(name,data)=>{saved++;return save(name,data);}}}};top.parent=top;
- const window={location:{origin:'http://localhost'},parent:top};
- function Anchor(){}Anchor.prototype.click=function(){clicked++;};
- class Reader{readAsArrayBuffer(){this.result=new Uint8Array([80,75]).buffer;this.onload();}}
- const context=vm.createContext({window,URL:{createObjectURL:()=>'',revokeObjectURL(){}},HTMLAnchorElement:Anchor,document:{addEventListener(){}},FileReader:Reader,Uint8Array,console,btoa:s=>Buffer.from(s,'binary').toString('base64'),setTimeout,fetch:()=>{throw Error('native iframe must find parent without fallback');}});
- vm.runInContext(source,context);return {window,saved:()=>saved,clicked:()=>clicked};}
-(async()=>{
- const state=setup((name,data)=>({ok:true,name,path:'/Downloads/'+name}));
- const result=await state.window.platformDownloadBlob({},'账单.xlsx');assert.equal(result.path,'/Downloads/账单.xlsx');assert.equal(state.saved(),1);assert.equal(state.clicked(),0);
- const bad=setup(()=>({ok:false,error:'磁盘无法写入'}));await assert.rejects(bad.window.platformDownloadBlob({},'账单.xlsx'),/磁盘无法写入/);
- console.log('Download bridge: same-origin iframe host discovery, awaited native save, no fake anchor success and error propagation passed.');
-})().catch(e=>{console.error(e);process.exitCode=1;});
+const source=fs.readFileSync('web/download.js','utf8');
+function setup(embedded){const handlers={};let sent,clicked=0;const parent={postMessage:m=>sent=m};const window={parent,location:{origin:'http://localhost',search:embedded?'?next=1':''},addEventListener:(k,f)=>handlers[k]=f,removeEventListener:k=>delete handlers[k]};if(!embedded)window.parent=window;const context=vm.createContext({window,location:window.location,URLSearchParams,Date,Math,Error,Promise,setTimeout:()=>1,clearTimeout(){},URL:{createObjectURL:()=> 'blob:test',revokeObjectURL(){}},document:{createElement:()=>({click(){clicked++},remove(){}}),body:{appendChild(){}}}});vm.runInContext(source,context);return {window,parent,handlers,sent:()=>sent,clicked:()=>clicked};}
+(async()=>{const browser=setup(false);await browser.window.platformDownloadBlob({},'账单.xlsx');assert.equal(browser.clicked(),1);for(const ok of [true,false]){const frame=setup(true),promise=frame.window.platformDownloadBlob({},'账单.xlsx'),id=frame.sent().id;frame.handlers.message({origin:'http://evil',source:frame.parent,data:{kind:'next:download-result',id,ok:true}});assert.ok(frame.handlers.message);frame.handlers.message({origin:'http://localhost',source:frame.parent,data:{kind:'next:download-result',id,ok,error:'下载失败'}});if(ok)assert.equal((await promise).browser,true);else await assert.rejects(promise,/下载失败/);assert.equal(frame.clicked(),0);}console.log('Browser and embedded download acknowledgement passed.');})().catch(e=>{console.error(e);process.exitCode=1;});

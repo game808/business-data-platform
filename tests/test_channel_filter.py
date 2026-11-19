@@ -4,7 +4,7 @@ import unittest
 from datetime import date
 from unittest.mock import patch
 
-from channel_filter import WHITELIST_PATH, filter_channels
+from channel_filter import WHITELIST_PATH, MICRO_EXCLUDED_DISTRIBUTORS, filter_channels
 from app import _latest_dashboard, _statistics_records
 
 
@@ -25,7 +25,19 @@ class ChannelFilterTests(unittest.TestCase):
         self.assertEqual(scope['excludedRows'],0)
         self.assertTrue(scope['includesAllChannels'])
         micro,_=filter_channels(rows,{'businessType':'micro_topup','fields':{'distributor':'分销商'}})
-        self.assertEqual(micro,[])
+        self.assertEqual(micro,rows)
+
+    def test_micro_named_exclusions_match_exactly_and_preserve_other_businesses(self):
+        names = list(MICRO_EXCLUDED_DISTRIBUTORS)
+        rows = [{'分销商': name} for name in [*names, '北京中益分公司', '普通渠道']]
+        before = copy.deepcopy(rows)
+        mapping = {'businessType': 'micro_topup', 'fields': {'distributor': '分销商'}}
+        kept, scope = filter_channels(rows, mapping)
+        self.assertEqual([r['分销商'] for r in kept], ['北京中益分公司', '普通渠道'])
+        self.assertEqual(scope['excludedRows'], len(names))
+        other, _ = filter_channels(rows, {**mapping, 'businessType': 'qinghai_topup'})
+        self.assertEqual(len(other), len(rows))
+        self.assertEqual(rows, before)
 
     def test_confirmed_snapshot_and_special_names(self):
         config = json.loads(WHITELIST_PATH.read_text(encoding="utf-8"))
@@ -47,15 +59,15 @@ class ChannelFilterTests(unittest.TestCase):
         rows = [{"分 销 商": name} for name in [" 广州白驹话费 ", "广州白驹", "新渠道", "", None]]
         before = copy.deepcopy(rows)
         kept, scope = filter_channels(rows, {"businessType": "micro_topup", "fields": {"distributor": "分 销 商"}})
-        self.assertEqual(kept, [{"分 销 商": "广州白驹"}, {"分 销 商": "广州白驹"}])
-        self.assertEqual(scope["excludedRows"], 3)
+        self.assertEqual(kept, [{"分 销 商": "广州白驹"}, *rows[1:]])
+        self.assertEqual(scope["excludedRows"], 0)
         self.assertEqual(rows, before)
         manager_rows = [{"地市": name} for name in ["海西", " 海东市 ", "张旭腾", "西宁", ""]]
         manager_before = copy.deepcopy(manager_rows)
         kept, scope = filter_channels(manager_rows, {"businessType": "manager_topup", "fields": {"city": "地市"}})
-        self.assertEqual(kept, [manager_rows[0], {"地市": "海东"}, manager_rows[2]])
-        self.assertEqual(scope["scopeLabel"], "固定统计范围")
-        self.assertEqual(scope["excludedRows"], 2)
+        self.assertEqual(kept, [manager_rows[0], {"地市": "海东"}, *manager_rows[2:]])
+        self.assertEqual(scope["scopeLabel"], "全部地市")
+        self.assertEqual(scope["excludedRows"], 0)
         self.assertEqual(manager_rows, manager_before)
 
     def test_missing_column_and_missing_config_do_not_allow_all(self):
@@ -81,11 +93,11 @@ class ChannelFilterTests(unittest.TestCase):
         self.assertEqual(dashboard["monthly"]["amount"], 50)
         self.assertEqual(dashboard["yearly"]["amount"], 50)
         self.assertEqual(dashboard["monthly"]["yoyAmount"], 10)
-        self.assertEqual(dashboard["channelScope"]["excludedRows"], 1)
+        self.assertEqual(dashboard["channelScope"]["excludedRows"], 0)
         self.assertEqual([new, old], original)
         records, scope = _statistics_records(new)
         self.assertEqual(len(records), 1)
-        self.assertEqual(scope["excludedRows"], 1)
+        self.assertEqual(scope["excludedRows"], 0)
 
     def test_dashboard_keeps_today_raw_but_only_counts_through_yesterday(self):
         def row(day, amount, order):

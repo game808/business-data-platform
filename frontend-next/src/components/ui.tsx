@@ -1,4 +1,3 @@
-// Locally owned shadcn-style primitives built on Radix; no remote UI runtime.
 import * as React from 'react'
 import * as TooltipPrimitive from '@radix-ui/react-tooltip'
 import * as TabsPrimitive from '@radix-ui/react-tabs'

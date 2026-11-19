@@ -3,12 +3,12 @@ import {useQuery} from '@tanstack/react-query'
 import {Button,Modal} from './ui'
 import {request,num,labels,type BusinessType} from '../api'
 type Trace={month:string,rows:{date:string,dimensions:string[],channel?:string,phone:string,amount:string|null,profit:string|null,configurationVersion:number,source:{fileName?:string,record?:number}}[],total:number,page:number,pageSize:number,totals:{count:number,amount:string|null,profit:string|null,missingAmount?:number,missingProfit?:number},definition?:string,info?:{algorithmVersion:string,includedRows:number},scope?:{excludedRows?:number,cutoffExcludedRows?:number}}
-export default function CalculationDetails({open,onOpenChange,type,year='',month=''}:{open:boolean,onOpenChange:(open:boolean)=>void,type:BusinessType,year?:string,month?:string}){
+export default function CalculationDetails({open,onOpenChange,type,year='',month='',owner=''}:{open:boolean,onOpenChange:(open:boolean)=>void,type:BusinessType,year?:string,month?:string,owner?:string}){
  const [search,setSearch]=useState(''),[term,setTerm]=useState(''),[page,setPage]=useState(1)
  useEffect(()=>{const timer=setTimeout(()=>{setTerm(search);setPage(1)},180);return()=>clearTimeout(timer)},[search])
- useEffect(()=>{setPage(1);setSearch('');setTerm('')},[type,month,year])
- const query=useQuery({queryKey:['calculation-details',type,year,month,term,page],enabled:open,queryFn:({signal})=>{
-  const params=new URLSearchParams({businessType:type,page:String(page),pageSize:'20'});if(year)params.set('year',year);if(month)params.set('month',month);if(term)params.set('search',term)
+ useEffect(()=>{setPage(1);setSearch('');setTerm('')},[type,month,year,owner])
+ const query=useQuery({queryKey:['calculation-details',type,year,month,term,page,owner],enabled:open,queryFn:({signal})=>{
+  const params=new URLSearchParams({businessType:type,page:String(page),pageSize:'20'});if(owner)params.set('owner',owner);if(year)params.set('year',year);if(month)params.set('month',month);if(term)params.set('search',term)
   return request<Trace>('/api/calculation-details?'+params,signal)
  }})
  const data=query.data,money=(value:string|null|undefined)=>value==null?'—':num(Number(value))

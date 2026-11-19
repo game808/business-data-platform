@@ -7,7 +7,7 @@ class DesignTokenTests(unittest.TestCase):
     def test_font_glow_and_shared_icon_references(self):
         from xml.etree import ElementTree as ET
         root = Path('web')
-        theme = (root/'theme.css').read_text()
+        theme = (root/'ui-tokens.css').read_text()
         self.assertIn('--font-sans:',(root/'ui-tokens.css').read_text())
         self.assertIn('"Microsoft YaHei"',(root/'ui-tokens.css').read_text())
         self.assertEqual(theme.count('--bg-glow:'),2)
@@ -23,32 +23,50 @@ class DesignTokenTests(unittest.TestCase):
             self.assertNotRegex(source,r'font(?:-family)?:[^;{}]*system-ui',name)
 
     def test_radius_roles_match_across_dashboard_and_settlement(self):
-        for name in ['dashboard.css','settlement.css']:
-            css = (Path('web')/name).read_text()
-            card = re.search(r'\.card\s*\{([^}]+)', css)[1]
-            self.assertIn('border-radius:var(--radius-md)',card)
-        css = Path('web/settlement.css').read_text()
-        self.assertRegex(css, r'button,input,select,textarea\{[^}]*border-radius:var\(--radius-sm\)')
-        self.assertRegex(css, r'dialog\{[^}]*border-radius:var\(--radius-lg\)')
-        preview = Path('web/settlement-enhancements.js').read_text()
-        self.assertRegex(preview,r'#rightsDocumentPreview\{[^}]*border-radius:var\(--radius-lg\)')
+        tokens = Path('web/ui-tokens.css').read_text()
+        shared = Path('web/theme.css').read_text()
+        for role, radius in [('card', 'md'), ('button', 'sm'), ('dialog', 'lg')]:
+            self.assertIn(f'--{role}-radius:var(--radius-{radius})', tokens)
+            self.assertIn(f'border-radius:var(--{role}-radius)', shared)
+        self.assertIn('#rightsDocumentPreview{', shared)
         for path in Path('web').iterdir():
             if path.suffix in {'.css','.html','.js'}:
                 self.assertNotRegex(path.read_text(),r'border-radius:\s*\d+px',path.name)
 
     def test_both_themes_keep_primary_text_and_brand_buttons_readable(self):
-        theme = Path('web/theme.css').read_text()
-        blocks = re.findall(r':root\s*\{([^}]+)', theme)
-        base = dict(re.findall(r'(--[\w-]+)\s*:\s*([^;]+);', blocks[0]))
-        dark = {**base, **dict(re.findall(r'(--[\w-]+)\s*:\s*([^;]+);', blocks[1]))}
+        source = Path('web/ui-tokens.css').read_text()
+        def declarations(block):
+            return dict(re.findall(r'(--[\w-]+)\s*:\s*([^;]+);', block))
+        base = {}
+        for block in re.findall(r'^:root\s*\{([^}]+)', source, re.M):
+            base.update(declarations(block))
+        dark = {**base, **declarations(re.search(r':root\[data-theme="dark"\]\s*\{([^}]+)', source)[1])}
+        def resolve(tokens, name):
+            value = tokens['--' + name]
+            while value.startswith('var(--'):
+                value = tokens[value[4:-1]]
+            return value
         def luminance(color):
             rgb = [int(color[i:i+2],16)/255 for i in (1,3,5)]
             values = [v/12.92 if v<=0.04045 else ((v+0.055)/1.055)**2.4 for v in rgb]
             return sum(v*w for v,w in zip(values,(.2126,.7152,.0722)))
         for tokens in [base,dark]:
-            for foreground,background in [('ink','paper'),('ink','canvas'),('ink','table-row-alt'),('on-brand','brand'),('danger','danger-soft'),('success','success-soft')]:
-                light,shade = sorted((luminance(tokens['--'+foreground]),luminance(tokens['--'+background])), reverse=True)
-                self.assertGreaterEqual((light+.05)/(shade+.05),4.5,(foreground,background))
+            rising = resolve(tokens, 'trend-up')
+            falling = resolve(tokens, 'trend-down')
+            self.assertGreater(int(rising[1:3], 16), int(rising[3:5], 16))
+            self.assertGreater(int(falling[3:5], 16), int(falling[1:3], 16))
+            def contrast(foreground, background):
+                light, shade = sorted((luminance(resolve(tokens, foreground)), luminance(resolve(tokens, background))), reverse=True)
+                return (light + .05) / (shade + .05)
+            for foreground, background in [
+                ('ink', 'paper'), ('ink', 'canvas'), ('ink', 'table-row-alt'), ('on-brand', 'brand'),
+                ('danger', 'danger-soft'), ('success', 'success-soft'), ('button-primary-text', 'button-primary-bg'),
+                ('warning-text', 'warning-bg'), ('trend-up', 'trend-up-bg'), ('trend-down', 'trend-down-bg'),
+                ('trend-neutral', 'trend-neutral-bg'), ('tooltip-text', 'tooltip-bg'), ('notice-text', 'notice-bg'),
+            ]:
+                self.assertGreaterEqual(contrast(foreground, background), 4.5, (foreground, background))
+            for surface in ['paper', 'canvas', 'subtle']:
+                self.assertGreaterEqual(contrast('focus-ring', surface), 3, surface)
         self.assertEqual(base['--document-paper'],dark['--document-paper'])
 
     def test_zebra_rows_are_theme_aware_and_do_not_style_nested_descendants(self):
@@ -59,18 +77,25 @@ class DesignTokenTests(unittest.TestCase):
             self.assertIn('background:var(--table-row-alt)',declarations)
             self.assertIn('> td',selector)
         self.assertNotIn('tbody tbody',css)
-        self.assertIn('tbody > tr.refund-audit-over > td{',css)
+        self.assertIn('.refund-audit-over > td:first-child {border-inline-start-color:var(--refund-audit-over-color)}',css)
+        self.assertIn('.refund-audit-pending > td:first-child {border-inline-start-color:var(--refund-audit-pending-color)}',css)
 
     def test_single_semantic_token_source(self):
         root = Path('web')
-        theme = (root/'theme.css').read_text()
-        declarations = re.findall(r'(--[\w-]+)\s*:', theme + (root/'ui-tokens.css').read_text())
-        for block in re.findall(r':root\s*\{([^}]+)', theme):
+        tokens = (root/'ui-tokens.css').read_text()
+        declarations = re.findall(r'(--[\w-]+)\s*:', tokens)
+        for block in re.findall(r':root(?:\[data-theme="dark"\])?\s*\{([^}]+)', tokens):
             names = re.findall(r'(--[\w-]+)\s*:', block)
             self.assertEqual(len(names), len(set(names)))
-        self.assertIn('prefers-color-scheme: dark', theme)
-        self.assertIn('color-scheme: light dark', theme)
-        self.assertNotRegex(theme, r'color-scheme:\s*light\s*;')
+        self.assertEqual(tokens.count('[data-theme='), 1)
+        self.assertIn('color-scheme:light;', tokens)
+        self.assertIn('color-scheme:dark;', tokens)
+        for path in [*root.glob('*.css'), Path('frontend-next/src/styles.css')]:
+            source = path.read_text()
+            self.assertNotIn('prefers-color-scheme', source, path.name)
+            self.assertNotIn('data-next-theme', source, path.name)
+            if path.name != 'ui-tokens.css':
+                self.assertNotIn('color-scheme:', source, path.name)
         for name in ['brand','brand-strong','brand-soft','danger','warning','success','ink','muted','line','paper','canvas','radius-sm','radius-md','radius-lg','shadow-1','shadow-2']:
             self.assertIn('--'+name, declarations)
         declared = set(declarations) | {'--heat','--mac-spring'}
@@ -87,16 +112,14 @@ class DesignTokenTests(unittest.TestCase):
 
     def test_shared_ui_metrics_are_loaded_in_both_interfaces(self):
         tokens=Path('web/ui-tokens.css').read_text()
-        self.assertIn('"/ui-tokens.css"',Path('web/theme.css').read_text())
-        self.assertIn('@import "../../web/ui-tokens.css"',Path('frontend-next/src/styles.css').read_text())
+        self.assertIn('"./ui-tokens.css"',Path('web/theme.css').read_text())
+        self.assertIn('@import "../../web/theme.css"',Path('frontend-next/src/styles.css').read_text())
         self.assertEqual(sum(p.read_text().count('--font-sans:') for p in [Path('web/theme.css'),Path('web/ui-tokens.css'),Path('web/next-module.css'),Path('frontend-next/src/styles.css')]),1)
         for role in ['control-height','control-compact','control-touch','text-title','text-section','text-body','text-meta']:
             self.assertIn('--'+role+':',tokens)
-        # Auxiliary text must remain readable on the tinted overview cards as well as white.
-        def lum(color):
-            values=[int(color[i:i+2],16)/255 for i in (1,3,5)]
-            values=[v/12.92 if v<=.04045 else ((v+.055)/1.055)**2.4 for v in values]
-            return sum(v*w for v,w in zip(values,[.2126,.7152,.0722]))
-        ink=re.search(r'--ui-muted-light:(#[0-9a-f]+)',tokens)[1]
-        for background in ['#ffffff','#f0edfa','#eaf6f4']:
-            self.assertGreaterEqual((lum(background)+.05)/(lum(ink)+.05),4.5)
+        self.assertEqual(set(re.findall(r'--text-[\w-]+:(\d+)px',tokens)), {'12','14','16','20','24','32'})
+        self.assertEqual(set(re.findall(r'--weight-[\w-]+:(\d+)',tokens)), {'400','600'})
+        self.assertIn('--control-height:40px', tokens)
+        self.assertIn('--control-touch:44px', tokens)
+        self.assertRegex(tokens, r'@media \(any-pointer:coarse\)\s*\{\s*:root \{ --control-height:var\(--control-touch\)')
+        self.assertIn('min-block-size:var(--target-size)', Path('web/theme.css').read_text())

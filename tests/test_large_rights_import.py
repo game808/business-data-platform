@@ -14,6 +14,7 @@ import app
 import dashboards
 import settlement
 import storage
+from auth_helpers import authenticated
 
 
 NS = 'http://schemas.openxmlformats.org/spreadsheetml/2006/main'
@@ -167,7 +168,8 @@ class LargeRightsImportTests(unittest.TestCase):
                 'X-Filename':quote('权益新增及留存.xlsx'),'X-Retention-Month':'2026-09','Content-Length':str(len(payload))}
             handler.rfile=io.BytesIO(payload)
             handler._json=Mock();handler._error=Mock()
-            handler.do_POST()
+            with authenticated():
+                handler.do_POST()
             handler._error.assert_not_called()
             self.assertEqual(handler._json.call_args.args[0],200)
             self.assertEqual(handler._json.call_args.args[1]['businessType'],'rights_product')
@@ -195,7 +197,8 @@ class LargeRightsImportTests(unittest.TestCase):
             handler.headers={'Host':'127.0.0.1:8880','X-Dashboard-Request':'1',
                 'X-Filename':quote('权益新增留存.xlsx'),'X-Retention-Month':'2026-09','Content-Length':str(len(payload))}
             handler.rfile=io.BytesIO(payload);handler._json=Mock();handler._error=Mock()
-            handler.do_POST()
+            with authenticated():
+                handler.do_POST()
             handler._error.assert_not_called()
             response=handler._json.call_args.args[1]
             self.assertEqual(response['retentionImportIssues']['count'],0)

@@ -55,4 +55,31 @@ class ExistingServerCompatibilityTests(unittest.TestCase):
    self.assertTrue(serve_next(h,'/'))
    self.assertEqual(h.result[0],200)
    self.assertIn(b'rights module',h.result[1])
-  self.assertEqual(Path('web/index.html').resolve(),Path('web/rights-workspace.html').resolve())
+  self.assertFalse(Path('web/index.html').exists())
+  self.assertTrue(Path('web/rights-workspace.html').is_file())
+
+class FrontendFreshnessTests(unittest.TestCase):
+ def build(self,folder,source_age,bundle_age):
+  root=Path(folder);src=root/'frontend-next'/'src';dist=root/'frontend-next'/'dist'
+  src.mkdir(parents=True);dist.mkdir(parents=True)
+  page=src/'home.tsx';page.write_text('export const x=1');bundle=dist/'index.html';bundle.write_text('<html></html>')
+  stamp=1_700_000_000
+  import os;os.utime(bundle,(stamp+bundle_age,stamp+bundle_age));os.utime(page,(stamp+source_age,stamp+source_age))
+  return root
+
+ def test_source_newer_than_bundle_is_reported_stale(self):
+  from web_next import frontend_is_stale
+  with tempfile.TemporaryDirectory() as folder:
+   self.assertTrue(frontend_is_stale(self.build(folder,600,0)))
+
+ def test_fresh_bundle_is_not_stale(self):
+  from web_next import frontend_is_stale
+  with tempfile.TemporaryDirectory() as folder:
+   self.assertFalse(frontend_is_stale(self.build(folder,0,600)))
+
+ def test_missing_build_is_not_treated_as_stale(self):
+  from web_next import frontend_is_stale
+  with tempfile.TemporaryDirectory() as folder:
+   root=Path(folder);(root/'frontend-next'/'src').mkdir(parents=True)
+   self.assertFalse(frontend_is_stale(root))
+

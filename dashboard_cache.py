@@ -24,7 +24,6 @@ class DashboardCache:
                 self.pending.add(cache_key)
             try:
                 result = compute()
-                # 计算期间发生上传或删除时，不缓存/返回旧版本结果，重新按新版本计算。
                 current = revision()
                 if current == version:
                     with self.condition:
