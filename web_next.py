@@ -1,7 +1,23 @@
 """Primary web UI and the shared embedded business modules."""
 from mimetypes import guess_type
+from pathlib import Path
 from urllib.parse import unquote, urlparse, parse_qs
 from app_paths import resource_root
+
+SOURCE_SUFFIXES = {'.ts', '.tsx', '.css', '.json', '.html'}
+
+
+def frontend_is_stale(root=None):
+    """前端源码是否比 dist 构建产物新；为真说明当前运行的是旧界面。"""
+    root = Path(root or resource_root())
+    frontend = root / 'frontend-next'
+    source, bundle = frontend / 'src', frontend / 'dist' / 'index.html'
+    if not source.is_dir() or not bundle.is_file():
+        return False
+    built = bundle.stat().st_mtime
+    candidates = [path for path in source.rglob('*') if path.is_file() and path.suffix in SOURCE_SUFFIXES]
+    candidates += [path for path in (frontend / 'package.json', frontend / 'vite.config.ts') if path.is_file()]
+    return any(path.stat().st_mtime > built for path in candidates)
 
 
 def serve_next(handler, path):
@@ -38,16 +54,18 @@ def serve_next(handler, path):
 
 
 def embed_module_html(payload, request_path):
-    """Opt-in visual integration; existing HTML and calculations are untouched."""
-    if parse_qs(urlparse(request_path).query).get('next') != ['1']:
+    """Load the theme bridge on standalone and embedded module pages."""
+    embedded = parse_qs(urlparse(request_path).query).get('next') == ['1']
+    if not embedded and b'href="/theme.css"' not in payload:
         return payload
-    text=payload.decode('utf-8')
-    # This legacy file has no imports/exports. Classic defer keeps execution
-    # ordered behind workspace.js in dynamically mounted browser frames.
-    text=text.replace('<script type="module" src="/dashboard.js"></script>', '<script defer src="/dashboard.js"></script>')
-    text=text.replace('<html', '<html data-next-embedded="1"', 1)
-    assets='<link rel="stylesheet" href="/next-module.css"><script defer src="/next-module.js"></script>'
-    # Append after existing style sheets so shared tokens win, including documents without head.
-    if '</head>' in text:text=text.replace('</head>',assets+'</head>',1)
-    else:text=text.replace('</html>',assets+'</html>',1)
+    text = payload.decode('utf-8')
+    assets = '<script defer src="/next-module.js"></script>'
+    if embedded:
+        text = text.replace('<script type="module" src="/dashboard.js"></script>', '<script defer src="/dashboard.js"></script>')
+        text = text.replace('<html', '<html data-next-embedded="1"', 1)
+        assets = '<link rel="stylesheet" href="/next-module.css">' + assets
+    if '</head>' in text:
+        text = text.replace('</head>', assets + '</head>', 1)
+    else:
+        text = text.replace('</html>', assets + '</html>', 1)
     return text.encode('utf-8')

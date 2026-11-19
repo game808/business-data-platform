@@ -1,20 +1,28 @@
-import {ChartNoAxesCombined} from 'lucide-react'
+import {Link} from '@tanstack/react-router'
+import {useEffect,useState,type Ref} from 'react'
+import {ChartNoAxesCombined,PanelLeftClose,PanelLeftOpen} from 'lucide-react'
 import {navigation} from '../navigation'
-import {Tooltip} from './ui'
-type Destination=typeof navigation[number]['path']
-type Props={path:string,open:boolean,inert:boolean,name?:string,avatar?:string,onNavigate:(path:Destination)=>void,onProfile:()=>void}
-export function Sidebar({path,open,inert,name,avatar,onNavigate,onProfile}:Props){
- function group(kind:'business'|'utility'){
-  return navigation.filter(item=>item.group===kind).map(item=><Tooltip key={item.path} label={item.label}><a href={'#'+item.path} className={`nav-item ${item.path===path?'active':''}`} aria-label={item.label} aria-current={item.path===path?'page':undefined} onClick={event=>{
-   // Preserve browser open-in-new-tab shortcuts as well as ordinary in-app navigation.
-   if(event.button!==0||event.metaKey||event.ctrlKey||event.shiftKey||event.altKey)return
-   event.preventDefault();onNavigate(item.path)
-  }}><item.icon size={20}/></a></Tooltip>)
- }
- return <aside className={`sidebar ${open?'is-open':''}`} aria-label="业务导航" inert={inert}>
-  <a className="wordmark" href="#/" aria-label="业务数据平台首页"><ChartNoAxesCombined size={23}/></a>
-  <nav aria-label="业务入口">{group('business')}</nav>
-  <nav className="utility-nav" aria-label="数据管理">{group('utility')}</nav>
-  <Tooltip label={name?'个人外观设置 · '+name:'个人外观设置'}><button className="avatar" aria-label="个人外观设置" onClick={onProfile}>{avatar?<img src={avatar} alt=""/>:name?.slice(0,1)||'本'}</button></Tooltip>
+import {canOpen,type Account} from '../accounts'
+import {usePeriod} from '../period'
+import {IconButton} from './ui'
+
+type Props={sidebarRef?:Ref<HTMLElement>,account:Account,path:string,open:boolean,inert:boolean,name?:string,avatar?:string,onProfile:()=>void}
+export function Sidebar({path,open,inert,name,avatar,account,onProfile,sidebarRef}:Props){
+ const {year,month}=usePeriod(),period={year,month}
+ const [collapsed,setCollapsed]=useState(()=>{
+  try{return localStorage.getItem('sidebar-collapsed')!=='0'}catch{return true}
+ })
+ useEffect(()=>{
+  try{localStorage.setItem('sidebar-collapsed',collapsed?'1':'0')}catch{}
+ },[collapsed])
+ const toggleLabel=collapsed?'展开侧栏':'收起侧栏'
+ return <aside ref={sidebarRef} className={`sidebar ${open?'is-open':''} ${collapsed?'is-collapsed':''}`} aria-label="业务导航" inert={inert}>
+  <div className="sidebar-heading"><Link to={canOpen(account,'/')?'/':'/account'} search={period} className="sidebar-brand" aria-label="业务数据平台"><span className="wordmark"><ChartNoAxesCombined size={23}/></span><strong className="sidebar-label">业务数据平台</strong></Link>
+  <IconButton className="sidebar-toggle" variant="ghost" aria-label={toggleLabel} aria-expanded={!collapsed} aria-controls="sidebar-groups" title={toggleLabel} onClick={()=>setCollapsed(value=>!value)}>{collapsed?<PanelLeftOpen size={18}/>:<PanelLeftClose size={18}/>}</IconButton></div>
+  <div className="sidebar-groups" id="sidebar-groups">{([['business','业务看板'],['utility','业务管理']] as const).map(([kind,label])=><nav key={kind} aria-label={label}><h2>{label}</h2>{navigation.filter(item=>item.group===kind&&canOpen(account,item.path)).map(item=>{
+   const active=item.path===path||(item.path==='/'&&path==='/business')
+   return <Link key={item.path} to={item.path} search={period} className={`nav-item ${active?'active':''}`} aria-label={item.label} title={collapsed?item.label:undefined} aria-current={active?'page':undefined}><item.icon size={18} aria-hidden="true"/><span className="sidebar-label">{item.label}</span></Link>
+  })}</nav>)}</div>
+  {account.role==='admin'&&<button className="sidebar-profile" aria-label="个人外观设置" onClick={onProfile}><span className="avatar">{avatar?<img src={avatar} alt=""/>:name?.slice(0,1)||'本'}</span><span className="sidebar-label">{name||'个人设置'}</span></button>}
  </aside>
 }
