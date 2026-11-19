@@ -20,6 +20,7 @@ import settlement
 from analytics import (
     ROW_COUNT_METRIC, TOPUP_BUSINESS_TYPES, analyze, business_report,
     infer_business_mapping, infer_schema, parse_date, parse_number,
+    rights_statistics_records,
 )
 from channel_filter import FILTERED_TYPES, MIXED_TOPUP_TYPE, WHITELIST_PATH, filter_channels, whitelist_revision
 from dashboard_cache import DashboardCache
@@ -86,8 +87,6 @@ def _embedded_rights_retention(dataset, mapping, strict=True):
             continue
         cohort = _month_key(row.get('原办理月份') or row.get('办理月份'))
         observed = _month_key(row.get('留存月份') or row.get('观察月份') or row.get('统计月份'))
-        # In the combined workbook, the retained row's date is its observation month,
-        # not a booking cohort. A file-wide selection is only a missing-date fallback.
         observed = observed or _month_key(row.get(mapping['dateColumn']))
         observed = observed or (dataset.get('schema') or {}).get('retentionMonth')
         issue = None
@@ -116,6 +115,25 @@ def _embedded_rights_retention(dataset, mapping, strict=True):
                        'retentionImportIssues': {'count': len(issues), 'samples': issues[:20]}}}
 
 
+def effective_supplement(dataset):
+    schema = dataset.get('schema') or {}
+    return schema.get('businessType') == 'rights_product' and schema.get('rightsImportMode') == 'supplement_other'
+
+
+def validate_rights_supplement(records, mapping):
+    if mapping.get('businessType') != 'rights_product':
+        raise ValueError('补充新增归其他仅适用于权益产品新增数据')
+    for index, row in enumerate(records, 1):
+        fields = mapping['fields']
+        if _rights_row_kind(row, mapping) != 'new':
+            raise ValueError(f'第 {index} 行不是新增，请用普通导入处理留存数据')
+        raw = row.get(fields.get('phone'))
+        parsed = parse_date(row.get(mapping['dateColumn']))
+        product = str(row.get(fields.get('product')) or '').strip()
+        if not phone_key(raw) or parsed is None or not product:
+            raise ValueError(f'第 {index} 行缺少有效手机号、办理日期或产品，无法安全去重')
+
+
 def _statistics_records(dataset: dict, business_type: str | None = None,
                         mapping: dict | None = None) -> tuple[list[dict], dict]:
     from business_rules import rule_selector
@@ -129,25 +147,16 @@ def _statistics_records(dataset: dict, business_type: str | None = None,
         if business_type not in TOPUP_BUSINESS_TYPES:
             raise ValueError("话费总表仅支持生成小额话费或青海话费报表")
         mapping = {**mapping, "businessType": business_type}
-    records, scope = filter_channels(dataset["records"], mapping, track_source=True)
+    inputs = dataset["records"]
+    if effective_supplement(dataset):
+        inputs = [{**row, mapping['fields']['distributor']: '其他', '__sourceRecord__': index} for index, row in enumerate(inputs, 1)]
+    records, scope = filter_channels(inputs, mapping, track_source=True)
     effective_type = mapping.get("businessType") if mapping else preferred
     retained_rows = 0
     if effective_type == 'rights_product' and mapping['fields'].get('status'):
         retained_rows = sum(_rights_row_kind(r, mapping) == 'retained' for r in records)
         records = [r for r in records if _rights_row_kind(r, mapping) == 'new']
     excluded_manager_rows = 0
-    if effective_type == "manager_topup" and mapping:
-        manager_column = mapping["fields"].get("manager")
-        if manager_column:
-            included = []
-            for row in records:
-                manager = str(row.get(manager_column) or "").strip()
-                business_date = parse_date(row.get(mapping.get("dateColumn")))
-                if manager_excluded(manager, business_date, select_rules(business_date)):
-                    excluded_manager_rows += 1
-                else:
-                    included.append(row)
-            records = included
     purchase_channel_excluded = 0
     missing_purchase_channel = 0
     purchase_scope = {}
@@ -179,7 +188,6 @@ def _statistics_records(dataset: dict, business_type: str | None = None,
         eligible = []
         for row in records:
             parsed = parse_date(row.get(date_column))
-            # 日期无效的记录继续交给分析质量检查；仅拦截今天及未来日期。
             if parsed is not None and parsed > cutoff:
                 cutoff_excluded += 1
                 continue
@@ -245,7 +253,6 @@ def _manager_order_index(items: list[dict] | None = None) -> dict[str, dict]:
                 orders.setdefault(order_id, {"channel": channel, "token": token})
             if timestamp is None or amount is None:
                 continue
-            # 新旧客户经理文件中可能存在同一笔明细，只在索引中保留一次。
             if token in seen_transactions:
                 continue
             seen_transactions.add(token)
@@ -439,9 +446,8 @@ def _canonical_dataset(dataset, mapping):
             normalized = {'__date__':normalized_date}
             for key, column in mapping['fields'].items():
                 if column:
-                    normalized[f'__{key}__'] = row.get(column)
+                    normalized[f'__{key}__'] = '其他' if key == 'distributor' and effective_supplement(dataset) else row.get(column)
                     fields.add(key)
-            # Provenance is kept outside business dimensions and deduplication keys.
             normalized['__source__'] = {'datasetId':dataset.get('id',''), 'fileName':dataset.get('fileName',''), 'sourceHash':dataset.get('sourceHash',''), 'record':source_position}
             rows_by_year[parsed_year].append(normalized)
         canonical = [json.dumps({k:v for k,v in row.items() if k != '__source__'},ensure_ascii=False,sort_keys=True,default=str,separators=(',',':')) for rows in rows_by_year.values() for row in rows]
@@ -468,9 +474,8 @@ def _combine_business_datasets(datasets: list[dict], business_type: str, target_
     seen_upload_fingerprints: set[str] = set()
     seen_record_keys: set[tuple[str, ...]] = set()
     canonical_fields: set[str] = set()
-    # 普通上传按增量文件处理并累计；内容完全一致的重复上传只纳入一次。
-    # 明细唯一键按数据集传入顺序保留第一条；数据库列表为最新上传在前，因此重复时保留新版。
-    for dataset in datasets:
+    ordered = sorted(datasets, key=effective_supplement) if business_type == 'rights_product' else datasets
+    for dataset in ordered:
         mapping = _dataset_mapping(dataset)
         if not mapping or mapping["businessType"] != business_type:
             continue
@@ -551,6 +556,38 @@ def _combine_business_datasets(datasets: list[dict], business_type: str, target_
     return combined_dataset, combined_mapping
 
 
+def _exclude_qinghai_only_distributors(datasets):
+    from business_rules import rule_selector
+    select_rules = rule_selector()
+    eligible, other = set(), set()
+    for dataset in datasets:
+        mapping = _dataset_mapping(dataset)
+        if not mapping:
+            continue
+        fields = mapping['fields']
+        for row in dataset['records']:
+            name = str(row.get(fields.get('distributor')) or '').strip()
+            if not name:
+                continue
+            channel = str(row.get(fields.get('purchase_channel')) or '').strip()
+            rules = select_rules(parse_date(row.get(mapping['dateColumn'])))
+            if channel and matches_purchase_channel(channel, rules['purchaseChannelKeywords']['qinghai_topup']):
+                eligible.add(name)
+            else:
+                other.add(name)
+    excluded = eligible - other
+    result, excluded_rows = [], 0
+    for dataset in datasets:
+        mapping = _dataset_mapping(dataset)
+        column = mapping['fields'].get('distributor') if mapping else None
+        records = [row for row in dataset['records']
+                   if str(row.get(column) or '').strip() not in excluded]
+        excluded_rows += len(dataset['records']) - len(records)
+        if records:
+            result.append({**dataset, 'records': records, 'rowCount': len(records)})
+    return result, sorted(excluded), excluded_rows
+
+
 def _business_sources(business_type):
     datasets = []
     channel_scope = {
@@ -559,7 +596,6 @@ def _business_sources(business_type):
         "cutoffExcludedRows": 0,
         "statisticsCutoffDate": _reporting_cutoff_date().isoformat(),
     }
-    # 固定看板必须纳入数据库中的全部历史数据，不能因列表页的分页上限漏掉较早上传文件。
     items = list_datasets(limit=None)
     manager_index = _manager_order_index(items) if business_type == "qinghai_topup" else {}
     for item in items:
@@ -573,7 +609,6 @@ def _business_sources(business_type):
         if dataset is not None:
             dataset={**dataset,'sourcePositions':{id(row):i+1 for i,row in enumerate(dataset['records'])}}
             if (dataset.get("schema") or {}).get("businessType") == MIXED_TOPUP_TYPE and business_type in TOPUP_BUSINESS_TYPES:
-                # 虚拟分类视图：一份原始总表参与两个业务，不复制或改写数据库记录。
                 dataset = {**dataset, "schema": {**dataset["schema"], "businessType": business_type}}
             enrichment = {}
             if business_type == "qinghai_topup":
@@ -603,11 +638,19 @@ def _business_sources(business_type):
                     continue
                 dataset = {**dataset, "records": records, "rowCount": len(records)}
             datasets.append(dataset)
+    if business_type == 'micro_topup':
+        datasets, excluded, excluded_rows = _exclude_qinghai_only_distributors(datasets)
+        channel_scope['qinghaiOnlyDistributors'] = excluded
+        channel_scope['qinghaiOnlyExcludedRows'] = excluded_rows
+        channel_scope['excludedRows'] += excluded_rows
     return datasets, channel_scope
 
 
-def _latest_dashboard(business_type: str, target_year: int | None = None, target_month: str | None = None) -> dict | None:
+def _latest_dashboard(business_type: str, target_year: int | None = None, target_month: str | None = None, owner: str = "") -> dict | None:
     datasets, channel_scope = _business_sources(business_type)
+    if owner:
+        from owner_assignments import select_datasets
+        datasets = select_datasets(datasets, business_type, owner)
     combined = _combine_business_datasets(datasets, business_type, target_year)
     if not combined:
         return None
@@ -646,7 +689,7 @@ def _latest_dashboard(business_type: str, target_year: int | None = None, target
 
 
 
-def _cached_latest_dashboard(business_type: str, target_year: int | None = None, target_month: str | None = None) -> dict | None:
+def _cached_latest_dashboard(business_type: str, target_year: int | None = None, target_month: str | None = None, owner: str = "") -> dict | None:
     def revision():
         return (
             get_business_revision(business_type),
@@ -654,6 +697,9 @@ def _cached_latest_dashboard(business_type: str, target_year: int | None = None,
             whitelist_revision(WHITELIST_PATH),
             _reporting_cutoff_date().isoformat(),
         )
+    if owner:
+        return DASHBOARD_CACHE.get((business_type, target_year, target_month, owner), revision,
+                                   lambda: _latest_dashboard(business_type, target_year, target_month, owner))
     return DASHBOARD_CACHE.get((business_type, target_year, target_month) if target_month else (business_type, target_year), revision,
                                lambda: _latest_dashboard(business_type, target_year, target_month) if target_month else _latest_dashboard(business_type, target_year))
 
@@ -663,12 +709,22 @@ def _cached_business_analysis(business_type: str) -> dict | None:
     if dashboard is None:
         return None
     keys = (
-        "businessType", "displayYear", "daily", "monthly", "yearly",
+        "businessType", "displayYear", "availableYears", "availableMonths", "daily", "monthly", "yearly", "monthlyRows", "currentMonthDailyRows",
         "latestDayScope", "monthlyComparisonScope", "yearlyComparisonScope",
         "statisticsCutoffDate", "channelOverlapNote", "channelMovements",
     )
     result = {key: dashboard[key] for key in keys if key in dashboard}
     if business_type == 'rights_product':
+        if "rightsDailyFilterRows" in dashboard:
+            month = dashboard["monthly"]["latestPeriod"]
+            product_counts = defaultdict(int)
+            for row in dashboard["rightsDailyFilterRows"]:
+                if row["period"].startswith(month + "-"):
+                    product_counts[(row["period"], row["product"])] += row["count"]
+            result["rightsDailyFilterRows"] = [
+                {"period": period, "product": product, "count": count}
+                for (period, product), count in sorted(product_counts.items())
+            ]
         unresolved = [r for r in dashboard.get('refunds', {}).get('audit', {}).get('rows', []) if not (r.get('review') or {}).get('resolved')]
         result['attention'] = {'refundReviewGroups': len(unresolved), 'overRefundGroups': sum(bool(r.get('overRefund')) for r in unresolved)}
     latest = dashboard["daily"]["latestPeriod"]
@@ -806,7 +862,6 @@ def _apply_latest_year_same_period(yearly: dict, daily: dict, latest_day: str) -
 def _monthly_distributor_faces(monthly):
     period = monthly['summary']['latestPeriod']
     groups = {}
-    # Use the complete monthly aggregation, not the paginated/truncated detail table.
     for row in monthly['sections'].get('distributorFaces', []):
         if row['period'] != period:
             continue
@@ -852,7 +907,6 @@ def _fixed_dashboard(dataset: dict, mapping: dict, target_month: str | None = No
     if target_month:
         if target_month not in available_months:
             raise ValueError("所选月份没有已纳入统计的数据，请选择其他月份")
-        # Select source-backed summaries; annual data and all monthly rows stay intact.
         monthly["summary"] = dict(next(r for r in monthly["periodTotals"] if r["period"] == target_month))
         daily["summary"] = dict(max((r for r in daily["periodTotals"] if r["period"].startswith(target_month)), key=lambda r: r["period"]))
         monthly["summary"]["latestPeriod"] = target_month
@@ -881,11 +935,6 @@ def _fixed_dashboard(dataset: dict, mapping: dict, target_month: str | None = No
         "latestDayScope": "所选年份全部已累计数据中的最大业务日期，汇总该日所有渠道",
         "yearlyComparisonScope": "最新年按截至最新业务日的同月同日累计同比；已结束年份按全年对比",
     }
-    # Keep the default dashboard payload focused on the latest month, while
-    # exposing one compact, source-backed series for the overview curve and
-    # month-detail table.  The previous implementation only supplied this for
-    # Qinghai top-up, which forced the other dashboards to render heavy yearly
-    # tables even when users only wanted the current-month overview.
     current_month = monthly["summary"]["latestPeriod"]
     running_amount = 0.0
     running_count = 0.0
@@ -965,9 +1014,10 @@ def _fixed_dashboard(dataset: dict, mapping: dict, target_month: str | None = No
     elif business_type == "rights_product" and mapping["fields"].get("distributor"):
         distributor_column = mapping["fields"]["distributor"]
         product_column = mapping["fields"]["product"]
-        rights_daily = analyze(dataset["records"], date_column=mapping["dateColumn"], metric_column=ROW_COUNT_METRIC, dimensions=[distributor_column], grain="day", aggregation="count")
-        rights_monthly = analyze(dataset["records"], date_column=mapping["dateColumn"], metric_column=ROW_COUNT_METRIC, dimensions=[product_column], grain="month", aggregation="count")
-        rights_yearly = analyze(dataset["records"], date_column=mapping["dateColumn"], metric_column=ROW_COUNT_METRIC, dimensions=[product_column], grain="year", aggregation="count")
+        statistics_records = rights_statistics_records(dataset["records"], product_column)
+        rights_daily = analyze(statistics_records, date_column=mapping["dateColumn"], metric_column=ROW_COUNT_METRIC, dimensions=[distributor_column], grain="day", aggregation="count")
+        rights_monthly = analyze(statistics_records, date_column=mapping["dateColumn"], metric_column=ROW_COUNT_METRIC, dimensions=[product_column], grain="month", aggregation="count")
+        rights_yearly = analyze(statistics_records, date_column=mapping["dateColumn"], metric_column=ROW_COUNT_METRIC, dimensions=[product_column], grain="year", aggregation="count")
         result.update(_entity_tables(
             _standardize_analysis_rows(rights_daily["detail"], [distributor_column], count_mode=True),
             _standardize_analysis_rows(rights_monthly["detail"], [product_column], count_mode=True),
@@ -980,7 +1030,7 @@ def _fixed_dashboard(dataset: dict, mapping: dict, target_month: str | None = No
         result["entityDailyLabel"] = "分销商"
         grouped_rights_daily: dict[tuple[str, str, str], int] = defaultdict(int)
         grouped_rights_settlement = defaultdict(int)
-        for row in dataset["records"]:
+        for row in statistics_records:
             parsed_date = parse_date(row.get(mapping["dateColumn"]))
             if parsed_date is None:
                 continue
@@ -1025,7 +1075,6 @@ def _fixed_dashboard(dataset: dict, mapping: dict, target_month: str | None = No
             latest_day=latest_day,
         )
         result["cityMonthlyRows"] = city_tables["entityMonthlyRows"]
-        # 前端只展示客户经理与地市月度表；逐日明细可能有数千行，不再传输。
         result.pop("entityDailyRows", None)
         result["managerCities"] = sorted({
             row["city"] for row in result["entityMonthlyRows"] if row.get("city")

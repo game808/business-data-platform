@@ -11,7 +11,8 @@ from datetime import datetime
 from decimal import Decimal, InvalidOperation, ROUND_HALF_UP
 from pathlib import Path
 
-from analytics import infer_business_mapping, infer_schema, parse_date, read_table
+from analytics import (excluded_rights_product, infer_business_mapping, infer_schema,
+                       normalize_rights_product, parse_date, read_table)
 from storage import get_dataset, init_storage, list_datasets, save_dataset
 
 SOURCE_URL = "https://docs.qq.com/sheet/DUGZJQWhVZUpiQUxE"
@@ -78,7 +79,6 @@ def refund_date(value):
     parsed = parse_date(text)
     if parsed:
         return parsed
-    # 腾讯 CSV 中常见的非补零斜线日期加时分秒；不截断混写多个日期的异常单元格。
     for fmt in ("%Y/%m/%d %H:%M:%S", "%Y/%m/%d %H:%M"):
         try:
             return datetime.strptime(text, fmt).date()
@@ -101,20 +101,32 @@ def refund_amount_precise(value):
 
 def refund_amount(value):
     amount = refund_amount_precise(value)
-    # Keep the existing rounded reporting measure; audit exact cents separately.
     return amount.quantize(Decimal('1'), rounding=ROUND_HALF_UP) if amount is not None else None
 
 
 def build_refund_audit(events, bookings):
     """All registrations, including supplements, consume one shared monthly allowance."""
     groups = {}
+    booking_candidates = defaultdict(list)
+    for (phone, product, month), dates in bookings.items():
+        booking_candidates[(phone, product)].append({'month': month, 'dates': sorted(dates)})
     for index, event in enumerate(events):
         phone, product, original = event['phone'], event['product'], event['original']
         cohort = original.isoformat()[:7] if original else None
         key = (phone, product, cohort) if phone and original else ('invalid', index)
         group = groups.setdefault(key, {'phone': phone, 'product': product, 'cohortMonth': cohort,
-            'originalDates': set(), 'months': {}, 'issues': set(), 'registrationCount': 0})
+            'originalDates': set(), 'months': {}, 'issues': set(), 'registrationCount': 0, 'evidence': []})
         group['registrationCount'] += 1
+        candidates = booking_candidates.get((phone, product), [])
+        group['evidence'].append({
+            **event.get('source', {}),
+            'originalDate': event.get('rawOriginal', original.isoformat() if original else ''),
+            'refundDate': event.get('rawRegistered', event['registered'].isoformat() if event['registered'] else ''),
+            'refundAmount': event.get('rawAmount', str(event['amount']) if event['amount'] is not None else ''),
+            'matchedBookingDates': sorted(bookings.get((phone, product, cohort), set())),
+            'candidateBookings': sorted(candidates, key=lambda item: item['month']),
+        })
+
         if original:
             group['originalDates'].add(original.isoformat())
         booking_dates = bookings.get((phone, product, cohort), set())
@@ -133,6 +145,7 @@ def build_refund_audit(events, bookings):
             group['issues'].add('退费金额待核对')
         else:
             bucket['amount'] += event['amount']
+    evidence_by_row = {}
     rows, over_count, pending_count = [], 0, 0
     for group in groups.values():
         cumulative, peak_excess = Decimal(0), Decimal(0)
@@ -159,8 +172,10 @@ def build_refund_audit(events, bookings):
                 'totalAmount': str(cumulative), 'allowance': last['allowance'],
                 'excessAmount': last['excessAmount'], 'maxExcessAmount': str(peak_excess),
                 'overRefund': over, 'issues': sorted(group['issues']), 'months': months})
+            evidence_by_row[id(rows[-1])] = group['evidence']
     for row in rows:
         row['auditKey'] = hashlib.sha256(json.dumps(row, ensure_ascii=False, sort_keys=True).encode()).hexdigest()
+        row['evidence'] = evidence_by_row[id(row)]
     rows.sort(key=lambda r: (-Decimal(r['maxExcessAmount']), r['product'], r['phone'] or ''))
     return {'monthlyAllowance': '30.00', 'checkedGroups': len(groups),
         'overRefundGroups': over_count, 'pendingGroups': pending_count,
@@ -179,7 +194,6 @@ def sync_export(path):
         latest = next((item for item in list_datasets(limit=None) if item.get("sourceKey") == SOURCE_URL), None)
         if latest and latest.get("sourceHash") == digest:
             return {"datasetId": latest["datasetId"], "rowCount": existing["rowCount"], "unchanged": True}
-        # 在线表恢复到以前的内容也属于一个新快照，不能继续使用较新的旧内容。
         dataset_id += "-" + uuid.uuid4().hex[:8]
     schema = infer_schema(records)
     mapping = infer_business_mapping(records, "rights_refund")
@@ -212,15 +226,16 @@ def build_refund_summary(datasets, display_year):
         for row in dataset["records"]:
             phone = phone_key(row.get(phone_column))
             date = parse_date(row.get(mapping["dateColumn"]))
-            product = str(row.get(mapping["fields"]["product"]) or "").strip()
+            raw_product = row.get(mapping["fields"]["product"])
+            if excluded_rights_product(raw_product):
+                continue
+            product = normalize_rights_product(str(raw_product or "").strip())
             if phone and date:
                 booking_key = (phone, product, f'{date.year:04d}-{date.month:02d}')
                 bookings[booking_key].add(date.isoformat())
                 channel = str(row.get(channel_column) or "").strip() if channel_column else ""
                 booking_channels[booking_key].add(channel or "未填写渠道")
 
-    # 主看板按“月份 + 手机号”去重。同一号码若同时出现在多个渠道，单列为待核对，
-    # 避免把一笔办理重复计入多个渠道并导致渠道基数大于产品基数。
     booking_channel_by_key = {}
     channel_booking_keys = defaultdict(set)
     for booking_key in bookings:
@@ -253,13 +268,19 @@ def build_refund_summary(datasets, display_year):
                         "sourceUrl": schema.get("sourceUrl"), "rowCount": len(dataset["records"]),
                         "mode": "一次性快照同步"})
         phones_seen = set()
-        for row in dataset["records"]:
+        for record_index, row in enumerate(dataset["records"], start=1):
+            evidence = {
+                'source': {'fileName': dataset['fileName'], 'recordNumber': record_index},
+                'rawOriginal': str(row.get(fields['original_date']) or ''),
+                'rawRegistered': str(row.get(fields['registered_date']) or ''),
+                'rawAmount': str(row.get(fields['amount']) if row.get(fields['amount']) is not None else ''),
+            }
             registered = refund_date(row.get(fields["registered_date"]))
             if not registered:
                 quality["invalidDateRows"] += 1
                 product = str(row.get(fields['product']) or '').strip()
-                audit_events.append({'phone': phone_key(row.get(fields['phone'])),
-                    'product': schema.get('productAliases', {}).get(product, product),
+                audit_events.append({**evidence, 'phone': phone_key(row.get(fields['phone'])),
+                    'product': normalize_rights_product(schema.get('productAliases', {}).get(product, product)),
                     'original': refund_date(row.get(fields['original_date'])), 'registered': None,
                     'amount': refund_amount_precise(row.get(fields['amount']))})
                 continue
@@ -267,15 +288,13 @@ def build_refund_summary(datasets, display_year):
             phone = phone_key(row.get(fields["phone"]))
             original = refund_date(row.get(fields["original_date"]))
             product = str(row.get(fields["product"]) or "").strip()
-            canonical = schema.get("productAliases", {}).get(product, product)
+            canonical = normalize_rights_product(schema.get("productAliases", {}).get(product, product))
             amount = refund_amount(row.get(fields["amount"]))
             if registered.year == int(display_year) or (original and original.year == int(display_year)):
-                audit_events.append({'phone': phone, 'product': canonical, 'original': original,
+                audit_events.append({**evidence, 'phone': phone, 'product': canonical, 'original': original,
                     'registered': registered, 'amount': refund_amount_precise(row.get(fields['amount']))})
-            # 名单外办理记录不在 bookings 中，无法关联的退费只作为登记来源展示。
             matched = bool(phone and original and original <= registered and
                            (phone, canonical, f'{original.year:04d}-{original.month:02d}') in bookings)
-            # 归属原办理月，允许次年登记的退费回溯到上一年办理批次。
             if original and original.year == int(display_year) and original <= registered:
                 cohort_key = (f'{original.year:04d}-{original.month:02d}', canonical)
                 cohort = cohorts.setdefault(cohort_key, {
@@ -291,7 +310,6 @@ def build_refund_summary(datasets, display_year):
                                              "original": original, "stage": stage_number, "amount": amount,
                                              "channel": booking_channel_by_key.get(
                                                  booking_key, "未填写渠道")})
-                    # 按原办理日回溯退费，便于与同日办理量直接比较；重复登记全部计入。
                     cohort_daily_counts[(cohort_key[0], original.isoformat(), canonical)] += 1
                     cohort["registrationCount"] += 1
                     cohort["amount"] += amount or Decimal(0)

@@ -3,7 +3,8 @@ from __future__ import annotations
 
 from collections import defaultdict
 import re
-from analytics import parse_date, parse_number, infer_business_mapping
+from analytics import (excluded_rights_product, normalize_rights_product,
+                       parse_date, parse_number, infer_business_mapping)
 from refund_sync import phone_key
 from business_inputs import _dataset_mapping
 
@@ -40,7 +41,6 @@ def _build_rights_retention(datasets: list[dict], rights_dashboard: dict) -> dic
     source_files = []
     source_sheets = []
 
-    # 原办理明细按“办理月 + 手机号”唯一。数据集为最新上传在前；冲突项隔离，不猜测产品。
     booking_index = defaultdict(set)
     booking_candidates: dict[str, list[tuple[str, str]]] = defaultdict(list)
     ambiguous_booking_keys: set[tuple[str, str]] = set()
@@ -54,7 +54,10 @@ def _build_rights_retention(datasets: list[dict], rights_dashboard: dict) -> dic
             continue
         for row in dataset["records"]:
             cohort = _month_key(row.get(mapping["dateColumn"]))
-            product = str(row.get(fields.get("product")) or "").strip()
+            raw_product = row.get(fields.get("product"))
+            if excluded_rights_product(raw_product):
+                continue
+            product = normalize_rights_product(str(raw_product or "").strip())
             phone = phone_key(row.get(phone_column))
             if not cohort or not product or not phone:
                 continue
@@ -78,7 +81,6 @@ def _build_rights_retention(datasets: list[dict], rights_dashboard: dict) -> dic
         "monthConflictSamples": [],
     }
 
-    # 数据集按上传时间倒序。手机号明细跨文件去重；旧版汇总观察点仅接受最新文件值。
     for dataset in datasets:
         mapping = _dataset_mapping(dataset)
         if not mapping or mapping["businessType"] != "rights_retention":
@@ -112,7 +114,7 @@ def _build_rights_retention(datasets: list[dict], rights_dashboard: dict) -> dic
                         continue
                     cohort = _month_key(row.get(fields.get("cohort_month"))) if fields.get("cohort_month") else None
                     observed = _month_key(row.get(fields.get("retention_month"))) if fields.get("retention_month") else None
-                    supplied_product = str(row.get(fields.get('product')) or '').strip() if fields.get('product') else ''
+                    supplied_product = normalize_rights_product(str(row.get(fields.get('product')) or '').strip()) if fields.get('product') else ''
                     prior_match = bool((dataset.get('schema') or {}).get('matchPriorBookings'))
                     if prior_match and not cohort and observed:
                         candidates = sorted({(m, p) for m, p in booking_candidates.get(phone, [])
@@ -187,7 +189,11 @@ def _build_rights_retention(datasets: list[dict], rights_dashboard: dict) -> dic
 
                 cohort = _month_key(row.get(fields["cohort_month"]))
                 observed = _month_key(row.get(fields["retention_month"]))
-                product = str(row.get(fields["product"]) or "").strip()
+                raw_product = row.get(fields["product"])
+                if excluded_rights_product(raw_product):
+                    quality["invalidRows"] += 1
+                    continue
+                product = normalize_rights_product(str(raw_product or "").strip())
                 retained = parse_number(row.get(fields["retained_count"]))
                 stage = _month_distance(cohort, observed) if cohort and observed else 0
                 if (not cohort or not observed or not product or retained is None or
@@ -208,7 +214,6 @@ def _build_rights_retention(datasets: list[dict], rights_dashboard: dict) -> dic
                     fallback_bases.setdefault((cohort, product), supplied_base)
                 quality["validRows"] += 1
 
-    # 有手机号明细时以可审计的匹配结果覆盖同一观察点的人工汇总数，避免重复累计。
     observations = dict(aggregate_observations)
     observations.update({key: float(len(phones)) for key, phones in phone_observations.items()})
     cohort_keys = set(base_counts) | {key[:2] for key in observations if key[0].startswith(display_year + "-")}

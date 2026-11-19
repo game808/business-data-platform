@@ -84,7 +84,6 @@ def read_csv_bytes(payload: bytes) -> list[dict[str, Any]]:
     except csv.Error:
         dialect = csv.excel
     try:
-        # newline="" 让 csv 模块自行处理 CRLF、CR、LF 和引号内换行。
         return _rows_to_records(csv.reader(io.StringIO(text, newline=""), dialect))
     except csv.Error:
         delimiter = "\t" if sample.count("\t") > sample.count(",") else ","
@@ -104,7 +103,6 @@ def validate_xlsx(payload: bytes, fallback=False) -> None:
 
 def read_xlsx_bytes(payload: bytes) -> list[dict[str, Any]]:
     try:
-        # Stream worksheet XML consistently, without loading complete sheets into memory.
         return _read_xlsx_without_dependencies(payload)
     except (zipfile.BadZipFile, ET.ParseError, expat.ExpatError, KeyError) as exc:
         raise ValueError('Excel 文件格式无效或文件已损坏，请重新另存为 XLSX') from exc
@@ -271,6 +269,47 @@ RIGHTS_SHEET_PRODUCTS = {
     '上海移动': '上海移动-航旅卡锦江荟组合包',
     '河北移动': '河北移动-高铁随心行',
 }
+
+RIGHTS_PRODUCT_CANONICAL = (
+    '山西移动-龙腾出行机场随心行联合会员',
+    '山西移动-锦江荟金卡会员联合会员',
+)
+RIGHTS_PRODUCT_EXCLUDED = frozenset({'山西移动测试', '山西移动-测试'})
+_RIGHTS_MONTH_SUFFIX = re.compile(r'\s*[（(]\d{6}[)）]\s*$')
+
+
+def _rights_product_base(value):
+    """去掉月份后缀与空白，得到用于口径判断的产品基名。"""
+    text = _RIGHTS_MONTH_SUFFIX.sub('', str(value or '').strip())
+    return re.sub(r'\s+', '', text)
+
+
+def normalize_rights_product(value):
+    """权益产品统计口径：带 (YYYYMM) 后缀的山西产品并回标准产品名。"""
+    text = str(value or '').strip()
+    base = _RIGHTS_MONTH_SUFFIX.sub('', text)
+    return base if base in RIGHTS_PRODUCT_CANONICAL else text
+
+
+def excluded_rights_product(value):
+    """测试产品只保留原始记录，不进入看板和报表统计。"""
+    return _rights_product_base(value) in RIGHTS_PRODUCT_EXCLUDED
+
+
+def rights_statistics_records(records, product_field):
+    """返回权益统计用的记录副本：排除测试产品，并把月份后缀并入标准产品名。
+
+    原始记录不改写；调用方拿到的仍然是完整字段，可继续按原字段做维度统计。
+    """
+    prepared = []
+    for row in records:
+        if excluded_rights_product(row.get(product_field)):
+            continue
+        item = dict(row)
+        if product_field:
+            item[product_field] = normalize_rights_product(item.get(product_field))
+        prepared.append(item)
+    return prepared
 
 
 def _rights_sheet_fields(rows, sheet_name):
@@ -464,7 +503,7 @@ def _comparison_keys(period_index: int, period_label: str, grain: str) -> tuple[
         current = datetime.strptime(period_label, "%Y-%m-%d").date()
         try:
             last_year = current.replace(year=current.year - 1)
-        except ValueError:  # 2 月 29 日与非闰年比较时使用 2 月 28 日。
+        except ValueError:
             last_year = current.replace(year=current.year - 1, day=28)
         return period_index - 1, last_year.toordinal()
     yoy_lag = {"month": 12, "quarter": 4, "year": 1}[grain]
@@ -698,20 +737,16 @@ def infer_business_mapping(records: list[dict[str, Any]], preferred_type: str | 
         if business_type in TOPUP_BUSINESS_TYPES:
             fields['raw_amount'] = _guess_header(columns, ['充值金额', '实付金额', '订单金额', '支付金额'])
         if business_type == "micro_topup" and fields.get("sales_price"):
-            # 小额话费的业务金额以销售价为准；充值金额/实付金额只作为旧数据兼容回退。
             fields["amount"] = fields["sales_price"]
         if business_type == "qinghai_topup" and fields.get("face_value"):
-            # 青海话费的业务金额以充值面值为准，销售价和实付金额不参与规模统计。
             fields["amount"] = fields["face_value"]
         if business_type == "manager_topup" and fields.get("face_value"):
-            # 客户经理看板统计实际充值的话费面值；支付金额可能含折扣，不能作为充值规模。
             fields["amount"] = fields["face_value"]
         if business_type == "rights_retention":
             aggregate_ready = all(fields.get(key) for key in BUSINESS_REQUIRED_FIELDS[business_type])
             phone_detail_ready = bool(fields.get("phone") and preferred_type == "rights_retention")
             if not aggregate_ready and not phone_detail_ready:
                 continue
-            # 手机号留存明细可以只提供号码；月份为空时由办理明细反查最近一期办理月。
             effective_date = fields.get("cohort_month") or fields.get("retention_month") or ""
             return {"businessType": business_type, "dateColumn": effective_date, "fields": fields,
                     "retentionInputMode": "phone_detail" if phone_detail_ready else "aggregate"}
@@ -766,6 +801,8 @@ def _prepare_business_measures(records, business_type, date_column, fields):
     for source_index, row in enumerate(records):
         parsed = parse_date(row.get(date_column))
         if parsed is None: continue
+        if business_type == 'rights_product' and excluded_rights_product(row.get(fields.get('product'))):
+            continue
         rules = select_rules(parsed) if select_rules.is_temporal else rules
         distributor = str(row.get(fields.get('distributor')) or '未分类').strip() or '未分类'
         purchase_channel = str(row.get(fields.get('purchase_channel')) or '').strip()
@@ -797,7 +834,12 @@ def _prepare_business_measures(records, business_type, date_column, fields):
                         normalized = re.sub(r'\s+', '', purchase_channel).lower()
                         channel_cache[(id(rules),purchase_channel)] = any(re.sub(r'\s+', '', v).lower() in normalized for v in profit_rules['directChannelKeywords']) or (profit_rules['qinghaiExempt'] and matches_purchase_channel(purchase_channel, rules['purchaseChannelKeywords']['qinghai_topup']))
                     profit = sales - purchase if channel_cache[(id(rules),purchase_channel)] else sales - purchase - sales * Decimal(str(profit_rules['deductionRate']))
-        prepared.append({'sourceIndex':source_index,'phone':str(row.get(fields.get('phone')) or ''),'date':parsed, 'dimensions':tuple(str(row.get(fields[k]) or '未分类').strip() or '未分类' for k in dimensions),
+        def dimension_value(key, raw):
+            text = str(raw or '').strip() or '未分类'
+            if business_type == 'rights_product' and key == 'product':
+                return normalize_rights_product(text)
+            return text
+        prepared.append({'sourceIndex':source_index,'phone':str(row.get(fields.get('phone')) or ''),'date':parsed, 'dimensions':tuple(dimension_value(k, row.get(fields[k])) for k in dimensions),
                          'distributor':distributor, 'face':str(row.get(fields.get('face_value')) or '未分类').strip() or '未分类',
                          'channel':purchase_channel or '未分类', 'amount':amount, 'profit':profit,
                          'invalidProfit':invalid_profit, 'missingChannel':missing_channel})
@@ -830,7 +872,6 @@ def prepare_business_measures(records, business_type, date_column, fields, persi
     import configuration_store
     import hashlib
     timeline = configuration_store.Timeline()
-    # Each month is independent. Appending another month's file reuses existing months.
     months = defaultdict(list)
     for row in records:
         parsed = parse_date(row.get(date_column))
@@ -846,8 +887,6 @@ def prepare_business_measures(records, business_type, date_column, fields, persi
         used_rules = ({'profitRules':selected_rules['profitRules'],'purchaseChannelKeywords':selected_rules['purchaseChannelKeywords'],
                        **({'qinghaiAmounts':selected_rules['qinghaiAmounts']} if business_type=='qinghai_topup' else {})}
                       if business_type in TOPUP_BUSINESS_TYPES else {})
-        # A source-content hash + ordered record membership avoids serializing every
-        # large row again on cache hits. Configuration and allocation remain dependencies.
         membership=hashlib.sha256();sources={};complete_sources=True
         for row in rows:
             source=row.get('__source__') or {}
@@ -964,7 +1003,6 @@ def business_report(
         raise ValueError("日期列中没有可生成报表的数据")
 
     detail: list[dict[str, Any]] = []
-    # 同一期间内优先展示金额最高的分项；没有金额的权益产品按笔数排序。
     detail_items = sorted(
         grouped.items(),
         key=lambda item: (
@@ -1014,7 +1052,6 @@ def business_report(
     latest_index = periods[-1]
     previous_index, yoy_index = _comparison_keys(latest_index, labels[latest_index], grain)
 
-    # 周期汇总只遍历一次分组结果，避免每个周期、每个指标重复扫描全部分组。
     by_period: dict[int, dict[str, float]] = defaultdict(measure_factory)
     for (period_index, _), measures in grouped.items():
         totals = by_period[period_index]
@@ -1039,7 +1076,6 @@ def business_report(
         "countPeriodRate": _rate(latest_count, previous_count),
         "yoyCount": yoy_count,
         "countYoyRate": _rate(latest_count, yoy_count),
-        # 兼容统一的历史记录展示。
         "value": latest_count,
         "previousValue": previous_count,
         "momRate": _rate(latest_count, previous_count),

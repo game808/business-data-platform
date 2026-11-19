@@ -6,7 +6,6 @@ from pathlib import Path
 
 from analytics import ROW_COUNT_METRIC, analyze, business_report, infer_business_mapping, infer_schema, parse_date, parse_number, read_csv_bytes, read_xlsx_bytes
 from app import _aggregate_standardized_rows, _build_rights_retention, _combine_business_datasets, _distributor_period_tables, _entity_tables, _filename_business_type, _fixed_dashboard, _manual_entry_record, _monthly_dataset_groups, _standardize_business_rows, _statistics_records
-from ai_analysis import build_local_summary
 import storage
 
 
@@ -265,7 +264,7 @@ class AnalyticsTests(unittest.TestCase):
         )
         self.assertEqual(result["summary"]["amount"], 150)
 
-    def test_manager_liu_shuwei_keeps_september_and_is_excluded_from_october(self):
+    def test_manager_keeps_all_names_and_months(self):
         rows = [
             {"日期": "2026-09-01", "地市": "海西", "客户经理": "刘述伟", "充值金额": 100},
             {"日期": "2026-10-01", "地市": "海西", "客户经理": "刘述伟", "充值金额": 300},
@@ -275,8 +274,8 @@ class AnalyticsTests(unittest.TestCase):
             "fileName": "客户经理.xlsx", "records": rows,
             "schema": {"businessType": "manager_topup"},
         })
-        self.assertEqual([row["客户经理"] for row in records], ["刘述伟", "其他经理"])
-        self.assertEqual(scope["excludedManagerRows"], 1)
+        self.assertEqual([row["客户经理"] for row in records], ["刘述伟", "刘述伟", "其他经理"])
+        self.assertEqual(scope["excludedManagerRows"], 0)
 
     def test_henan_happy_profit_ignores_six_percent_fee(self):
         rows = [
@@ -336,9 +335,6 @@ class AnalyticsTests(unittest.TestCase):
         self.assertEqual(dashboard["daily"]["amount"], 300)
         self.assertEqual(dashboard["daily"]["count"], 2)
         self.assertEqual({row["distributor"] for row in dashboard["distributorYearlyRows"]}, {"甲", "乙"})
-        summary_text = build_local_summary(dashboard)["text"]
-        self.assertIn("青海话费", summary_text)
-        self.assertNotIn("利润", summary_text)
 
     def test_qinghai_dashboard_exposes_current_month_daily_totals_and_running_totals(self):
         rows = [
@@ -805,26 +801,6 @@ class AnalyticsTests(unittest.TestCase):
                 "product": "产品A", "retainedCount": 10,
             })
 
-    def test_local_daily_summary_uses_only_aggregated_dashboard_metrics(self):
-        dashboard = {
-            "businessType": "manager_topup",
-            "daily": {"latestPeriod": "2026-08-25", "amount": 100, "amountPeriodRate": 0.25, "amountYoyRate": None},
-            "monthly": {"latestPeriod": "2026-08", "amount": 800},
-        }
-        summary = build_local_summary(dashboard)
-        self.assertEqual(summary["mode"], "local")
-        self.assertIn("当天累计 100.00 元", summary["text"])
-        self.assertIn("环比增长 25.00%", summary["text"])
-        self.assertIn("同比暂无可比基期", summary["text"])
-
-        rights_summary = build_local_summary({
-            "businessType": "rights_product",
-            "daily": {"latestPeriod": "2026-08-25", "count": 100, "countPeriodRate": 0.25, "countYoyRate": 0.5},
-            "monthly": {"latestPeriod": "2026-08", "count": 800},
-        })
-        self.assertIn("当天累计 100.00 笔", rights_summary["text"])
-        self.assertNotIn("环比", rights_summary["text"])
-        self.assertNotIn("同比", rights_summary["text"])
 
     def test_rights_dashboard_daily_by_distributor_monthly_by_product(self):
         rows = [

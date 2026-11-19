@@ -6,7 +6,7 @@ import sqlite3
 import logging
 import storage
 
-ALGORITHM_VERSION = 'measures-v5-source-index'
+ALGORITHM_VERSION = 'measures-v8-all-micro-and-manager'
 
 
 def digest(value):
@@ -28,10 +28,9 @@ def get_or_build(namespace, dependencies, build):
         try:
             return json.loads(zlib.decompress(row['payload']))
         except (ValueError,zlib.error,UnicodeDecodeError):
-            pass  # Derived data is rebuildable; a damaged artifact never replaces a source record.
+            pass
     value = build()
     payload = zlib.compress(json.dumps(value, ensure_ascii=False, default=str, separators=(',', ':')).encode(), 1)
-    # Avoid retaining huge optional caches. Calculation still succeeds without storing them.
     if writable and len(payload) <= 24 * 1024 * 1024:
         try:
             with storage._connection() as db:
