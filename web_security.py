@@ -1,4 +1,4 @@
-"""Response CSP for local pages; legacy static inline scripts get exact content hashes."""
+"""Response CSP for local pages with content hashes for inline scripts."""
 import base64
 import hashlib
 from html.parser import HTMLParser

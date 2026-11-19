@@ -1,6 +1,5 @@
 from __future__ import annotations
 
-import argparse
 import calendar
 import hashlib
 import json
@@ -8,8 +7,9 @@ import os
 import re
 import threading
 import uuid
-import webbrowser
 import settlement
+import account_store
+from account_http import AccountAccess, PUBLIC_WRITES
 import configuration
 import profile_settings
 import upload_progress
@@ -18,16 +18,15 @@ import rights_penalties
 from voucher_recognition import recognize_voucher
 from collections import Counter, defaultdict
 from datetime import date, datetime, timedelta
-from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from http.server import BaseHTTPRequestHandler
 from pathlib import Path
-from urllib.parse import parse_qs, quote, unquote, urlparse
+from urllib.parse import parse_qs, quote, unquote, urlencode, urlparse
 from zoneinfo import ZoneInfo
 
-from analytics import ROW_COUNT_METRIC, TOPUP_BUSINESS_TYPES, analyze, business_report, infer_business_mapping, infer_schema, parse_date, parse_number, read_table
-from ai_analysis import generate_ai_summary
+from analytics import ROW_COUNT_METRIC, TOPUP_BUSINESS_TYPES, business_report, infer_business_mapping, infer_schema, parse_date, parse_number, read_table
 from channel_filter import FILTERED_TYPES, MIXED_TOPUP_TYPE, WHITELIST_PATH, filter_channels
 from refund_sync import PRODUCT_NAMES, build_cohort_overview, build_refund_summary, phone_key
-from storage import delete_dataset, find_dataset_by_hash, get_dataset, get_dataset_revision, init_storage, list_datasets, list_history, save_analysis, save_dataset, update_dataset_hashes
+from storage import delete_dataset, find_dataset_by_hash, get_dataset, get_dataset_revision, init_storage, list_datasets, list_history, save_dataset, update_dataset_hashes
 from storage import delete_datasets, list_deletion_backups, restore_deletion_backup
 from storage import list_refund_reviews, save_refund_review
 from business_rules import load_rules
@@ -35,13 +34,10 @@ from web_security import page_csp
 from xlsx_export import build_manager_monthly_xlsx, build_micro_topup_monthly_xlsx
 
 
-from app_paths import resource_root, web_root
+from app_paths import resource_root, web_root, source_revision
+RUNTIME_SOURCE_REVISION = source_revision()
 ROOT = resource_root()
 WEB_ROOT = web_root()
-# 桌面窗口（pywebview）下由 desktop.py 置为 True：pywebview 通过 evaluateJavaScript
-# 注入 JS API（内部使用 new Function），需要脚本求值放行 unsafe-eval。
-# 仅作用于本地桌面窗口；命令行/浏览器访问仍保持严格 CSP（默认 False）。
-DESKTOP_MODE = False
 MAX_UPLOAD_BYTES = 100 * 1024 * 1024
 DASHBOARD_TYPES = ("rights_product", "micro_topup", "qinghai_topup", "manager_topup")
 UPLOAD_BUSINESS_TYPES = {
@@ -79,7 +75,7 @@ from dashboards import (
 )
 
 
-class DashboardHandler(BaseHTTPRequestHandler):
+class DashboardHandler(AccountAccess, BaseHTTPRequestHandler):
     server_version = "GrowthDashboard/1.0"
 
     def setup(self):
@@ -116,8 +112,6 @@ class DashboardHandler(BaseHTTPRequestHandler):
         self.send_header("Cache-Control", "no-store, no-cache, must-revalidate, max-age=0")
         if content_type.startswith('text/html') and 'Content-Security-Policy' not in (headers or {}):
             csp = page_csp(payload)
-            if DESKTOP_MODE:
-                csp = csp.replace("script-src 'self'", "script-src 'self' 'unsafe-eval'", 1)
             self.send_header('Content-Security-Policy', csp)
         for name, value in (headers or {}).items():
             self.send_header(name, value)
@@ -137,10 +131,21 @@ class DashboardHandler(BaseHTTPRequestHandler):
             return
         try:
             parsed = urlparse(self.path)
+            if parsed.path == '/api/auth/status':
+                self._auth_status()
+                return
+            if parsed.path == '/api/health':
+                self._json(200, {"ok": True, "storage": "sqlite", "sectionPermissions": True, "sourceRevision": RUNTIME_SOURCE_REVISION})
+                return
+            embedded_root = parsed.path in {'/', '/index.html'} and parse_qs(parsed.query).get('next') == ['1']
+            if embedded_root and not self._authorize('GET', '/rights-workspace'):
+                return
             if serve_next(self, parsed.path):
                 return
+            if parsed.path == '/favicon.ico':
+                self._send(302, b'', 'text/plain', {'Location': '/next/platform-icon.svg'})
+                return
             assets = {
-                '/favicon.ico': 'image/x-icon',
                 '/icons.svg': 'image/svg+xml; charset=utf-8',
                 '/theme.css': 'text/css; charset=utf-8',
                 '/ui-tokens.css': 'text/css; charset=utf-8',
@@ -153,7 +158,7 @@ class DashboardHandler(BaseHTTPRequestHandler):
                 '/settlement-core.js': 'text/javascript; charset=utf-8',
                 '/settlement-start.js': 'text/javascript; charset=utf-8',
                 '/settlement-views.js': 'text/javascript; charset=utf-8',
-                '/desktop-bridge.js': 'text/javascript; charset=utf-8',
+                '/download.js': 'text/javascript; charset=utf-8',
                 '/configuration.js': 'text/javascript; charset=utf-8',
                 '/configuration.css': 'text/css; charset=utf-8',
                 '/workspace.js': 'text/javascript; charset=utf-8',
@@ -163,6 +168,11 @@ class DashboardHandler(BaseHTTPRequestHandler):
             }
             if parsed.path in assets:
                 self._send(200, (WEB_ROOT / parsed.path[1:]).read_bytes(), assets[parsed.path])
+                return
+            if not self._authorize('GET', parsed.path):
+                return
+            if parsed.path == '/api/auth/accounts':
+                self._json(200, {'accounts': account_store.list_accounts()})
                 return
             if parsed.path == '/configuration':
                 self._send(200, (WEB_ROOT / 'configuration.html').read_bytes(), 'text/html; charset=utf-8')
@@ -177,7 +187,13 @@ class DashboardHandler(BaseHTTPRequestHandler):
                 self._json(200, configuration.view(parse_qs(parsed.query).get('month', [None])[0]))
                 return
             if parsed.path == '/finance-center':
-                self._send(200, (WEB_ROOT / 'finance-center.html').read_bytes(), 'text/html; charset=utf-8')
+                query = parse_qs(parsed.query)
+                if query.get('next') == ['1']:
+                    self._send(200, (WEB_ROOT / 'finance-center.html').read_bytes(), 'text/html; charset=utf-8')
+                else:
+                    search = urlencode({key: query[key][0] for key in ('month', 'tab') if key in query})
+                    location = '/next/#/finance' + ('?' + search if search else '')
+                    self._send(302, b'', 'text/plain', {'Location': location})
                 return
             if parsed.path.startswith('/api/finance/'):
                 import finance_center
@@ -322,7 +338,11 @@ class DashboardHandler(BaseHTTPRequestHandler):
                     return
                 dashboards = {}
                 for kind in ((business_type,) if business_type else DASHBOARD_TYPES):
-                    dashboard = _cached_latest_dashboard(kind, target_year, month_text) if month_text else _cached_latest_dashboard(kind, target_year)
+                    if account_store.BUSINESS_SECTIONS[kind] not in self.account['sections']:
+                        continue
+                    owner = query.get('owner', [''])[0]
+                    dashboard = (_cached_latest_dashboard(kind, target_year, month_text or None, owner)
+                                 if owner else _cached_latest_dashboard(kind, target_year, month_text) if month_text else _cached_latest_dashboard(kind, target_year))
                     if dashboard is not None:
                         dashboards[kind] = dashboard
                 self._json(200, {"dashboards": dashboards})
@@ -336,7 +356,7 @@ class DashboardHandler(BaseHTTPRequestHandler):
                 search = query.get('search',[''])[0]
                 if len(search) > 200: raise ValueError('搜索内容过长')
                 self._json(200,calculation_trace.details(query.get('businessType',[''])[0],int(year_text) if year_text else None,
-                    query.get('month',[''])[0],search,int(query.get('page',['1'])[0]),int(query.get('pageSize',['20'])[0])))
+                    query.get('month',[''])[0],search,int(query.get('page',['1'])[0]),int(query.get('pageSize',['20'])[0]),owner=query.get('owner',[''])[0]))
                 return
             if parsed.path == "/api/business-analysis":
                 business_type = parse_qs(parsed.query).get("businessType", [""])[0]
@@ -345,6 +365,8 @@ class DashboardHandler(BaseHTTPRequestHandler):
                     return
                 dashboards = {}
                 for kind in ((business_type,) if business_type else DASHBOARD_TYPES):
+                    if account_store.BUSINESS_SECTIONS[kind] not in self.account['sections']:
+                        continue
                     dashboard = _cached_business_analysis(kind)
                     if dashboard is not None:
                         dashboards[kind] = dashboard
@@ -364,7 +386,9 @@ class DashboardHandler(BaseHTTPRequestHandler):
                     if target_year and selected_month[:4] != str(target_year):
                         raise ValueError("月份与导出年度不一致")
                     target_year = int(selected_month[:4])
-                dashboard = _cached_latest_dashboard(business_type, target_year)
+                owner = query.get('owner', [''])[0]
+                dashboard = (_cached_latest_dashboard(business_type, target_year, None, owner)
+                             if owner else _cached_latest_dashboard(business_type, target_year))
                 if selected_month and dashboard:
                     if selected_month not in dashboard.get("availableMonths", []):
                         raise ValueError("所选月份没有可导出的业务数据")
@@ -382,9 +406,6 @@ class DashboardHandler(BaseHTTPRequestHandler):
                            "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
                            {"Content-Disposition": f'attachment; filename="{business_type}_{export_year}.xlsx"'})
                 return
-            if parsed.path == "/api/health":
-                self._json(200, {"ok": True, "desktop": DESKTOP_MODE, "storage": "sqlite", "aiConfigured": bool(os.environ.get("OPENAI_API_KEY", "").strip())})
-                return
             self._error(404, "页面不存在")
         except ValueError as exc:
             self._error(400, str(exc))
@@ -396,6 +417,8 @@ class DashboardHandler(BaseHTTPRequestHandler):
             return
         try:
             parsed = urlparse(self.path)
+            if not self._authorize("DELETE", parsed.path):
+                return
             if parsed.path != "/api/dataset":
                 self._error(404, "页面不存在")
                 return
@@ -415,6 +438,8 @@ class DashboardHandler(BaseHTTPRequestHandler):
     def do_POST(self) -> None:
         if not self._trusted_request(write=True):
             return
+        if self.path not in PUBLIC_WRITES and not self._authorize("POST", self.path):
+            return
         uploading = self.path == "/api/upload"
         if uploading and not UPLOAD_SLOT.acquire(blocking=False):
             self.close_connection = True
@@ -433,7 +458,8 @@ class DashboardHandler(BaseHTTPRequestHandler):
                 self._error(400, "请求内容为空")
                 return
             limit = (20 * 1024 * 1024 if self.path == '/api/settlement/voucher' else
-                     MAX_UPLOAD_BYTES if self.path == "/api/upload" else 1024 * 1024)
+                     MAX_UPLOAD_BYTES if self.path == "/api/upload" else
+                     4096 if self.path.startswith("/api/auth/") else 1024 * 1024)
             if content_length > limit:
                 self.close_connection = True
                 self._error(413, '凭证超过20MB限制' if self.path == '/api/settlement/voucher' else
@@ -446,6 +472,9 @@ class DashboardHandler(BaseHTTPRequestHandler):
                 return
             if len(payload) != content_length:
                 raise ValueError("上传中断，文件未接收完整，请重试")
+            if self.path.startswith('/api/auth/'):
+                self._handle_auth_post(self.path, payload)
+                return
             if self.path == '/api/profile':
                 self._json(200, profile_settings.save(json.loads(payload)))
                 return
@@ -536,7 +565,6 @@ class DashboardHandler(BaseHTTPRequestHandler):
                 if duplicate:
                     self._json(409, {"error": "数据内容已存在，请勿重复上传：" + duplicate["fileName"], "duplicate": duplicate})
                     return
-                # 只为尚未建立索引的旧数据补算一次，并立即回写，后续上传直接走索引。
                 for item in (item for item in list_datasets(limit=None) if not item.get("recordHash")):
                     stored = get_dataset(item["datasetId"])
                     existing_hash = _records_content_hash(stored.get("records", [])) if stored else ""
@@ -547,7 +575,6 @@ class DashboardHandler(BaseHTTPRequestHandler):
                         try:
                             update_dataset_hashes(item["datasetId"], record_hash=existing_hash)
                         except ValueError:
-                            # 旧库中可能已有重复数据；保留原数据，索引其中一份即可。
                             pass
                 requested_type = self.headers.get("X-Business-Type", "auto").strip() or "auto"
                 if requested_type == "auto":
@@ -570,6 +597,13 @@ class DashboardHandler(BaseHTTPRequestHandler):
                 schema["classificationMode"] = classification_mode
                 if business_type in {'rights_product', 'rights_retention'} and self.headers.get('X-Retention-Month'):
                     schema['retentionMonth'] = settlement.valid_month(self.headers['X-Retention-Month'])
+                import_mode = self.headers.get('X-Rights-Import-Mode', 'normal')
+                if import_mode not in {'normal', 'supplement_other'}:
+                    raise ValueError('未知的权益导入方式')
+                if import_mode == 'supplement_other':
+                    from dashboards import validate_rights_supplement
+                    validate_rights_supplement(records, mapping)
+                    schema['rightsImportMode'] = import_mode
                 schema["mapping"] = mapping
                 schema["mappingVersion"] = MAPPING_VERSION
                 if business_type == "rights_refund":
@@ -587,75 +621,14 @@ class DashboardHandler(BaseHTTPRequestHandler):
                         schema['retentionImportIssues'] = observations['schema']['retentionImportIssues']
                 save_dataset(dataset_id, filename, records, schema)
                 from dashboards import preprocess_upload
-                # The source has already been safely stored. Optional preparation failures remain retryable.
                 try:
                     preparation = preprocess_upload(get_dataset(dataset_id))
                 except Exception as exc:
                     preparation = {'status':'pending','message':'原始文件已保存，标准化缓存将在读取统计时重新生成'}
                 self._json(200, {**_dataset_response(dataset_id, dataset), 'calculationPreparation':preparation})
                 return
-            if self.path == "/api/analyze":
-                request = json.loads(payload.decode("utf-8"))
-                dataset_id = request.get("datasetId")
-                dataset = get_dataset(dataset_id)
-                if dataset is None:
-                    self._error(404, "找不到已保存的数据，请重新上传文件")
-                    return
-                records, scope = _statistics_records(dataset)
-                if not records:
-                    raise ValueError("此文件没有白名单内的渠道数据；原始文件已保留在历史数据中")
-                result = analyze(
-                    records,
-                    date_column=request.get("dateColumn", ""),
-                    metric_column=request.get("metricColumn", ""),
-                    dimensions=request.get("dimensions") or [],
-                    grain=request.get("grain", "month"),
-                    aggregation=request.get("aggregation", "sum"),
-                )
-                result["quality"]["channelScope"] = scope
-                save_analysis(dataset_id, request, result)
-                self._json(200, result)
-                return
-            if self.path == "/api/ai-summary":
-                request = json.loads(payload.decode("utf-8"))
-                business_type = request.get("businessType", "")
-                if business_type not in {"rights_product", "micro_topup", "qinghai_topup", "manager_topup"}:
-                    raise ValueError("未知的业务类型")
-                dashboard = _latest_dashboard(business_type)
-                if dashboard is None:
-                    self._error(404, "该业务尚未导入数据")
-                    return
-                self._json(200, generate_ai_summary(dashboard))
-                return
             self._error(404, "接口不存在")
         except (ValueError, json.JSONDecodeError) as exc:
             self._error(400, str(exc))
         except Exception as exc:
             self._error(500, str(exc))
-
-
-def main() -> None:
-    parser = argparse.ArgumentParser(description="业务数据分析平台")
-    parser.add_argument("--host", default=os.environ.get("DASHBOARD_HOST", "127.0.0.1"))
-    parser.add_argument("--port", type=int, default=int(os.environ.get("DASHBOARD_PORT", "8765")))
-    parser.add_argument("--no-browser", action="store_true")
-    args = parser.parse_args()
-    init_storage()
-    settlement.init_settlement()
-    server = ThreadingHTTPServer((args.host, args.port), DashboardHandler)
-    url = f"http://{args.host}:{args.port}"
-    print(f"业务数据分析平台已启动：{url}")
-    print("按 Ctrl+C 停止")
-    if not args.no_browser:
-        threading.Timer(0.5, lambda: webbrowser.open(url)).start()
-    try:
-        server.serve_forever()
-    except KeyboardInterrupt:
-        print("\n服务已停止")
-    finally:
-        server.server_close()
-
-
-if __name__ == "__main__":
-    main()
-

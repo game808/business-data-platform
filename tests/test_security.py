@@ -9,6 +9,7 @@ from unittest.mock import Mock, patch
 import app
 import analytics
 import storage
+from auth_helpers import authenticated
 
 
 class SecurityTests(unittest.TestCase):
@@ -32,17 +33,18 @@ class SecurityTests(unittest.TestCase):
     def test_local_request_and_upload_lock_release(self):
         handler = self.handler(Origin='http://127.0.0.1:8765')
         handler._handle_post = Mock(side_effect=RuntimeError('test'))
-        with self.assertRaises(RuntimeError):
-            handler.do_POST()
-        self.assertTrue(app.UPLOAD_SLOT.acquire(blocking=False))
-        try:
-            other = self.handler()
-            other._handle_post = Mock()
-            other.do_POST()
-            other._handle_post.assert_not_called()
-            self.assertEqual(other._error.call_args.args[0], 429)
-        finally:
-            app.UPLOAD_SLOT.release()
+        with authenticated():
+            with self.assertRaises(RuntimeError):
+                handler.do_POST()
+            self.assertTrue(app.UPLOAD_SLOT.acquire(blocking=False))
+            try:
+                other = self.handler()
+                other._handle_post = Mock()
+                other.do_POST()
+                other._handle_post.assert_not_called()
+                self.assertEqual(other._error.call_args.args[0], 429)
+            finally:
+                app.UPLOAD_SLOT.release()
 
     def test_row_overflow_fails_instead_of_truncating(self):
         with patch.object(analytics, 'MAX_ROWS', 2):
@@ -61,21 +63,24 @@ class SecurityTests(unittest.TestCase):
     def test_short_request_body_rejected(self):
         handler = self.handler(**{'Content-Length': '10'})
         handler.rfile = io.BytesIO(b'ab')
-        handler.do_POST()
+        with authenticated():
+            handler.do_POST()
         self.assertEqual(handler._error.call_args.args[0], 400)
 
     def test_legacy_delete_uses_backup(self):
         handler = self.handler()
         handler.path = '/api/dataset?id=test'
         with patch.object(app, 'get_dataset', return_value={'id': 'test'}), patch.object(app, 'delete_datasets', return_value={'backupId': 'saved'}) as delete:
-            handler.do_DELETE()
+            with authenticated():
+                handler.do_DELETE()
         delete.assert_called_once_with(['test'])
         self.assertEqual(handler._json.call_args.args[1]['backupId'], 'saved')
 
     def test_size_limit_rejects_before_read(self):
         handler = self.handler(**{'Content-Length': str(app.MAX_UPLOAD_BYTES + 1)})
         handler.rfile = Mock()
-        handler.do_POST()
+        with authenticated():
+            handler.do_POST()
         handler.rfile.read.assert_not_called()
         self.assertEqual(handler._error.call_args.args[0], 413)
 
