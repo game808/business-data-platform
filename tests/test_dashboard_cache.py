@@ -11,6 +11,7 @@ import app
 import dashboards
 from dashboard_cache import DashboardCache
 from storage import init_storage, save_dataset, delete_dataset, get_dataset_revision, save_analysis
+from auth_helpers import authenticated
 
 
 class DashboardCacheTests(unittest.TestCase):
@@ -93,7 +94,8 @@ class DashboardCacheTests(unittest.TestCase):
         handler._json = Mock()
         handler._error = Mock()
         with patch.object(app, "_cached_latest_dashboard", return_value={"amount": 30}) as compute:
-            handler.do_GET()
+            with authenticated():
+                handler.do_GET()
         compute.assert_called_once_with("qinghai_topup", 2025)
         handler._json.assert_called_once_with(200, {"dashboards": {"qinghai_topup": {"amount": 30}}})
 
@@ -105,7 +107,8 @@ class DashboardCacheTests(unittest.TestCase):
         handler._json = Mock()
         handler._error = Mock()
         with patch.object(app, "_cached_business_analysis", side_effect=lambda kind: {"businessType": kind}) as compute:
-            handler.do_GET()
+            with authenticated():
+                handler.do_GET()
         self.assertEqual(compute.call_count, len(app.DASHBOARD_TYPES))
         payload = handler._json.call_args.args[1]["dashboards"]
         self.assertEqual(set(payload), set(app.DASHBOARD_TYPES))
@@ -118,12 +121,14 @@ class DashboardCacheTests(unittest.TestCase):
         handler._json = Mock()
         handler._error = Mock()
         with patch.object(app, "_cached_business_analysis", return_value={"businessType": "micro_topup"}) as compute:
-            handler.do_GET()
+            with authenticated():
+                handler.do_GET()
         compute.assert_called_once_with("micro_topup")
         handler._json.assert_called_once_with(200, {"dashboards": {"micro_topup": {"businessType": "micro_topup"}}})
         handler.path = "/api/business-analysis?businessType=invalid"
         with patch.object(app, "_cached_business_analysis") as compute:
-            handler.do_GET()
+            with authenticated():
+                handler.do_GET()
         compute.assert_not_called()
         handler._error.assert_called_once_with(400, "未知业务分类")
 

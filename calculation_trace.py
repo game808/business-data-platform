@@ -14,11 +14,14 @@ import settlement
 BUSINESSES={'rights_product','micro_topup','qinghai_topup','manager_topup'}
 
 
-def _month_points(business_type, year, month):
+def _month_points(business_type, year, month, owner=""):
     def revision():
         return (get_business_revision(business_type),rules_revision(),whitelist_revision(),dashboards._reporting_cutoff_date().isoformat())
     def compute():
         sources,_ = dashboards._business_sources(business_type)
+        if owner:
+            from owner_assignments import select_datasets
+            sources = select_datasets(sources, business_type, owner)
         combined=dashboards._combine_business_datasets(sources,business_type,year)
         if not combined: raise ValueError('所选月份没有可追溯的源数据')
         dataset,mapping=combined
@@ -27,20 +30,20 @@ def _month_points(business_type, year, month):
         points=prepare_business_measures(rows,business_type,trace['mapping']['dateColumn'],trace['mapping']['fields'],persistent=True)
         points=[{**p,'timestamp':rows[p['sourceIndex']].get(trace['mapping']['dateColumn'],p['date'].isoformat()),'source':rows[p['sourceIndex']].get('__source__',{})} for p in points]
         return points
-    return TRACE_CACHE.get((business_type,year,month),revision,compute)
+    return TRACE_CACHE.get((business_type,year,month,owner),revision,compute)
 
 
-def details(business_type, year=None, month='', search='', page=1, page_size=20):
+def details(business_type, year=None, month='', search='', page=1, page_size=20, owner=''):
     if business_type not in BUSINESSES: raise ValueError('未知业务分类')
     if month:
         settlement.valid_month(month)
         if year and str(year) != month[:4]: raise ValueError('月份与年度不一致')
         year=int(month[:4])
-    dashboard=dashboards._cached_latest_dashboard(business_type,year)
+    dashboard=(dashboards._cached_latest_dashboard(business_type,year,None,owner) if owner else dashboards._cached_latest_dashboard(business_type,year))
     if not dashboard: return {'rows':[],'total':0,'month':month,'totals':{'count':0,'amount':None,'profit':None}}
     month=month or dashboard['monthly']['latestPeriod']
     if month not in dashboard.get('availableMonths',[]): raise ValueError('所选月份没有已纳入统计的数据')
-    points=_month_points(business_type,year,month)
+    points=_month_points(business_type,year,month,owner) if owner else _month_points(business_type,year,month)
     needle=search.strip().casefold()
     if needle:
         points=[p for p in points if needle in ' '.join([str(p.get('timestamp') or p['date'].isoformat()),*p['dimensions'],p['distributor'],p.get('phone',''),p.get('source',{}).get('fileName','')]).casefold()]

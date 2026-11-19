@@ -18,7 +18,6 @@ def channel_movements(points, business_type, latest):
         group = groups.setdefault((entity, context), {latest: [Decimal(0), 0], previous: [Decimal(0), 0]})
         count = point.get('count', 1)
         value = Decimal(count) if count_metric else point.get('amount')
-        # Incomplete amounts cannot be treated as zero or used to rank anomalies.
         if value is None or (not count_metric and point.get('invalidAmountRows', 0)):
             group[day][0] = None
         elif group[day][0] is not None:

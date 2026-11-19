@@ -64,3 +64,13 @@ class MovementTests(unittest.TestCase):
   self.assertFalse(result['rows'][0]['significant'])
   self.assertTrue(result['rows'][2]['significant'])
   self.assertEqual(result['selectionMode'],'largest_changes')
+
+class HomeMonthlyTrendContractTests(unittest.TestCase):
+ def test_overview_exposes_existing_monthly_totals_without_recalculating(self):
+  from unittest.mock import patch
+  from dashboards import _cached_business_analysis
+  rows=[{'period':'2026-08','amount':500,'count':10,'profit':20}]
+  dashboard={'businessType':'micro_topup','displayYear':'2026','daily':{'latestPeriod':'2026-08-01'},'monthly':{'latestPeriod':'2026-08'},'yearly':{},'monthlyRows':rows,'currentMonthDailyRows':[{'period':'2026-08-01'}]}
+  with patch('dashboards._cached_latest_dashboard',return_value=dashboard):
+   result=_cached_business_analysis('micro_topup')
+  self.assertIs(result['monthlyRows'],rows)

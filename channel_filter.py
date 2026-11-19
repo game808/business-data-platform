@@ -7,6 +7,11 @@ from pathlib import Path
 
 from app_paths import resource_path
 WHITELIST_PATH = resource_path("channel_whitelist.json")
+MICRO_EXCLUDED_DISTRIBUTORS = (
+    "海萍燕流量", "北京中益", "南京欣网", "海萍燕2", "山东博纳", "顺丰小哥端", "号卡在线",
+    "2026-08-21 16:38:29", "杭州向上流量B", "内部测试账号", "杭州向上流量A",
+    "河北美成四川联通.成都电信.江西电信",
+)
 MIXED_TOPUP_TYPE = "topup_total"
 FILTERED_TYPES = {"rights_product", "micro_topup", "qinghai_topup", "manager_topup", MIXED_TOPUP_TYPE}
 
@@ -25,7 +30,6 @@ def filter_channels(records, mapping, track_source=False):
     business_type = mapping["businessType"] if mapping else None
     if business_type not in FILTERED_TYPES:
         return records, {"enabled": False, "excludedRows": 0}
-    # 配置缺失或损坏时停止统计，不静默退回全部渠道。
     import configuration_store
     from analytics import parse_date
     timeline = configuration_store.Timeline()
@@ -48,9 +52,9 @@ def filter_channels(records, mapping, track_source=False):
         aliases.update(business_aliases)
     dimension_key = "city" if business_type == "manager_topup" else "distributor"
     scope_label = "固定统计范围" if business_type == "manager_topup" else "固定渠道白名单"
-    # 青海话费以“进货渠道=青海文航”为主识别条件；这里仅统一分销商名称，
-    # 不再用旧名单二次排除，确保新增下游渠道也能进入青海话费总额。
-    include_unlisted = business_type in {"qinghai_topup", "rights_product"}
+    include_unlisted = business_type in {"qinghai_topup", "rights_product", "micro_topup", "manager_topup"}
+    if business_type in {'micro_topup', 'manager_topup'}:
+        scope_label = '全部地市' if business_type == 'manager_topup' else '全部渠道'
     if business_type == 'rights_product':
         scope_label = '全部权益渠道（仅统一名称）'
     column = mapping["fields"].get(dimension_key)
@@ -70,19 +74,25 @@ def filter_channels(records, mapping, track_source=False):
             scope_versions[v] = (set(n.strip() for kind in types for n in source[kind]),
                                  {alias:target for kind in types for alias,target in source.get('aliases',{}).get(kind,{}).items()}, set(excluded_names))
         allowed, aliases, excluded_names = scope_versions[v]
+        if business_type == 'micro_topup':
+            source = snapshot['settings'].get('whitelist') or default_config
+            micro_excluded = source.get('microExcludedDistributors', MICRO_EXCLUDED_DISTRIBUTORS)
+        else:
+            micro_excluded = ()
         name = str(row.get(column) or "").strip()
         canonical = aliases.get(name, name)
-        if name in excluded_names or canonical in excluded_names:
+        if name in micro_excluded or canonical in micro_excluded:
+            continue
+        if business_type not in {'micro_topup', 'manager_topup'} and (name in excluded_names or canonical in excluded_names):
             continue
         if canonical in allowed or include_unlisted:
-            # 仅在统计副本中统一名称，原始上传记录不变；不使用模糊匹配，避免 A/B 渠道混淆。
             kept.append({**row, column: canonical, **({'__sourceRecord__':source_index+1} if track_source else {})} if name in aliases else row)
             if canonical not in allowed:
                 unlisted_included += 1
     missing = sum(not str(row.get(column) or "").strip() for row in records)
     excluded = len(records) - len(kept)
     return kept, {"enabled": business_type != 'rights_product', "channelCount": len(allowed), "excludedRows": excluded,
-                  "includesAllChannels": business_type == 'rights_product',
+                  "includesAllChannels": business_type in {'rights_product', 'micro_topup', 'manager_topup'},
                   "missingChannelRows": missing, "unlistedChannelRows": max(0, excluded - missing),
                   "unlistedIncludedRows": unlisted_included,
                   "scopeLabel": scope_label, "dimensionLabel": "地市/特殊项" if dimension_key == "city" else "渠道"}

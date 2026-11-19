@@ -155,7 +155,6 @@ def init_storage() -> None:
             connection.execute("ALTER TABLE datasets ADD COLUMN content_hash TEXT")
         if "record_hash" not in columns:
             connection.execute("ALTER TABLE datasets ADD COLUMN record_hash TEXT")
-        # 兼容旧库：先从 schema 回填，再建立索引；重复旧数据保留但不写入索引字段。
         seen_content: set[str] = set()
         seen_records: set[str] = set()
         for row in connection.execute(

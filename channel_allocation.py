@@ -90,8 +90,6 @@ def _split_qinghai_changchuan(dataset: dict, manager_index: dict[str, dict]) -> 
     for source_index, row in enumerate(dataset["records"]):
         if select_rules.is_temporal: rule = select_rules(parse_date(row.get(mapping['dateColumn'])))['changchuan']
         original_channel = str(row.get(distributor_column) or "").strip()
-        # 原表已经明确标注为中益、圆方、绿叶时直接保留，绝不能因客户经理
-        # 明细尚未上传或匹配失败而降级到“客户经理”。只有青海畅传需要拆分。
         if original_channel != rule['distributor']:
             rows.append(row)
             continue
