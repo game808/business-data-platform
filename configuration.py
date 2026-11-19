@@ -4,6 +4,7 @@ import json
 import business_rules
 import channel_filter
 import configuration_store
+import owner_assignments
 
 
 def view(month=None):
@@ -17,13 +18,14 @@ def view(month=None):
     current = configuration_store.for_date(month + '-01') if month else latest
     settings = current['settings']
     return {**current, 'version': latest['version'], 'baseVersion': current['version'], 'editingMonth': month, 'settings': {'rules': business_rules.effective_rules(settings.get('rules')),
-                                  'whitelist': {**(settings.get('whitelist') or json.loads(channel_filter.WHITELIST_PATH.read_text(encoding='utf-8'))), 'excludedChannels': (settings.get('whitelist') or {}).get('excludedChannels', json.loads(channel_filter.WHITELIST_PATH.read_text(encoding='utf-8')).get('excludedChannels', []))}},
+                                  'ownerAssignments': latest['settings'].get('ownerAssignments', {}),
+                                  'whitelist': {'microExcludedDistributors': list(channel_filter.MICRO_EXCLUDED_DISTRIBUTORS), **(settings.get('whitelist') or json.loads(channel_filter.WHITELIST_PATH.read_text(encoding='utf-8'))), 'excludedChannels': (settings.get('whitelist') or {}).get('excludedChannels', json.loads(channel_filter.WHITELIST_PATH.read_text(encoding='utf-8')).get('excludedChannels', []))}},
+            'ownerCandidates': owner_assignments.recognized_names(),
             'history': configuration_store.history()}
 
 
 
 def _merge_changes(before, after, target):
-    # Apply only edited fields to the business-month baseline.
     if isinstance(before, dict) and isinstance(after, dict) and isinstance(target, dict):
         result = copy.deepcopy(target)
         for key in before.keys() | after.keys():
@@ -46,6 +48,12 @@ def _validate_settings(settings):
         excluded = whitelist.get('excludedChannels', [])
         if not isinstance(excluded, list) or len(set(excluded)) != len(excluded) or any(not isinstance(n,str) or not n.strip() or n != n.strip() for n in excluded):
             raise ValueError('排除统计渠道必须填写不重复的完整名称')
+        micro_excluded = whitelist.get('microExcludedDistributors', list(channel_filter.MICRO_EXCLUDED_DISTRIBUTORS))
+        if (not isinstance(micro_excluded, list)
+                or any(not isinstance(name, str) or not name.strip() or name != name.strip() for name in micro_excluded)
+                or len(micro_excluded) != len(set(micro_excluded))):
+            raise ValueError('小额话费排除名单必须填写不重复的完整名称')
+        whitelist['microExcludedDistributors'] = micro_excluded
         aliases = whitelist.get('aliases', {})
         if not isinstance(aliases, dict):
             raise ValueError('名称映射格式无效')
@@ -58,7 +66,8 @@ def _validate_settings(settings):
             mapping = aliases.get(kind, {})
             if not isinstance(mapping, dict) or any(not isinstance(k, str) or not k.strip() or v not in names for k, v in mapping.items()):
                 raise ValueError('名称映射的目标必须在对应名单中；删除名单前请先调整名称映射')
-        settings = {'rules': rules, 'whitelist': whitelist}
+        settings = {'rules': rules, 'whitelist': whitelist,
+                    'ownerAssignments': owner_assignments.validate(settings.get('ownerAssignments', {}))}
         json.dumps(settings, allow_nan=False)
     except (KeyError, TypeError) as exc:
         raise ValueError('配置字段缺失或格式错误，请重新载入') from exc
