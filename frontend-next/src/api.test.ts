@@ -1,5 +1,5 @@
 import {describe,it,expect,vi,afterEach} from 'vitest'
-import {distributorComparisons,parseDashboards,directedPct,compare,num,niceMax,request,getQinghai} from './api'
+import {distributorComparisons,parseDashboards,directedPct,compare,num,niceMax,request,getDashboard} from './api'
 const summary={latestPeriod:'2026-10',amount:100,count:2,amountPeriodRate:.25,amountYoyRate:null,countPeriodRate:-.1}
 const data={businessType:'qinghai_topup',daily:summary,monthly:summary,yearly:summary,distributorMonthlyFaces:[]}
 afterEach(()=>vi.unstubAllGlobals())
@@ -9,7 +9,7 @@ describe('Existing API contract',()=>{
  it('rejects malformed summaries instead of presenting misleading zeros',()=>{expect(()=>parseDashboards({dashboards:{qinghai_topup:{...data,monthly:{...summary,amount:'wrong'}}}})).toThrow()})
  it('keeps chart bounds above peaks and handles empty series',()=>{expect(niceMax([2385])).toBeGreaterThan(2385);expect(niceMax([])).toBe(1);expect(niceMax([0])).toBe(1)})
  it('propagates server failures and fetch cancellation signals',async()=>{const controller=new AbortController();const fetch=vi.fn().mockResolvedValue({ok:false,status:400,json:async()=>({error:'字段缺失'})});vi.stubGlobal('fetch',fetch);await expect(request('/api/test',controller.signal)).rejects.toThrow('字段缺失');expect(fetch.mock.calls[0][1].signal).toBe(controller.signal)})
- it('only requests Qinghai statistics and preserves the year',async()=>{const fetch=vi.fn().mockResolvedValue({ok:true,json:async()=>({dashboards:{qinghai_topup:data}})});vi.stubGlobal('fetch',fetch);await getQinghai('2026');expect(fetch.mock.calls[0][0]).toBe('/api/fixed-dashboards?businessType=qinghai_topup&year=2026')})
+ it('only requests Qinghai statistics and preserves the year',async()=>{const fetch=vi.fn().mockResolvedValue({ok:true,json:async()=>({dashboards:{qinghai_topup:data}})});vi.stubGlobal('fetch',fetch);await getDashboard('qinghai_topup','2026');expect(fetch.mock.calls[0][0]).toBe('/api/fixed-dashboards?businessType=qinghai_topup&year=2026')})
 })
 
 describe('Migrated top-up businesses',()=>{
@@ -46,5 +46,18 @@ describe('Distributor face summary comparisons',()=>{
   expect(rows.get('代理甲')?.previousAmount).toBe(80)
   expect(rows.get('新代理')?.amountPeriodRate).toBeNull()
   expect(rows.size).toBe(2)
+ })
+})
+
+describe('Home daily trend fallback',()=>{
+ it.each(['rights_product','qinghai_topup','micro_topup','manager_topup'] as const)('reads %s actual daily totals from the dashboard endpoint',async businessType=>{
+  const {getDailyTrend}=await import('./api'),rows=[{period:'2026-08-01',count:123,amount:456.78,profit:12.34}],controller=new AbortController();
+  const fetch=vi.fn().mockResolvedValue({ok:true,json:async()=>({dashboards:{[businessType]:{...data,businessType,currentMonthDailyRows:rows}}})});vi.stubGlobal('fetch',fetch);
+  expect((await getDailyTrend(businessType,'2026-08',controller.signal)).currentMonthDailyRows).toEqual(rows);
+  expect(fetch.mock.calls[0][0]).toBe(`/api/fixed-dashboards?businessType=${businessType}&year=2026&month=2026-08`);expect(fetch.mock.calls[0][1].signal).toBe(controller.signal);
+ })
+ it('does not turn a missing daily field into a false empty result',async()=>{
+  const {getDailyTrend}=await import('./api');vi.stubGlobal('fetch',vi.fn().mockResolvedValue({ok:true,json:async()=>({dashboards:{qinghai_topup:data}})}));
+  await expect(getDailyTrend('qinghai_topup','2026-08')).rejects.toThrow('服务未返回每日趋势');
  })
 })
