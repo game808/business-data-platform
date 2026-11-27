@@ -469,7 +469,10 @@ def _canonical_dataset(dataset, mapping):
         canonical = [json.dumps({k:v for k,v in row.items() if k != '__source__'},ensure_ascii=False,sort_keys=True,default=str,separators=(',',':')) for rows in rows_by_year.values() for row in rows]
         return {'years':dict(rows_by_year),'fields':sorted(fields),
                 'fingerprint':hashlib.sha256('\n'.join(sorted(canonical)).encode()).hexdigest()}
-    return build()
+    if not dataset.get('sourceHash'): return build()
+    from calculation_cache import get_or_build
+    return get_or_build('canonical-dataset-v1',
+                        [dataset.get('id',''),dataset['sourceHash'],mapping,effective_supplement(dataset)],build)
 
 
 def preprocess_upload(dataset):
