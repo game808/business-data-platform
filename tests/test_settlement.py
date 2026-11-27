@@ -283,3 +283,37 @@ class SettlementTests(unittest.TestCase):
 
 if __name__ == '__main__':
     unittest.main()
+
+    def test_unpriced_other_product_does_not_block_saving_valid_cost_draft(self):
+        request = self.request()
+        request['data']['products'][0]['bookingCount'] = 100
+        request['data']['products'].append({'product':'四川医保宝会员','unitPrice':'','bookingCount':4,
+            'actualIncome':None,'refundDeduction':'0','costsConfirmed':False})
+        request['data']['costs'][0].update(amount='12.2',quantity=3473)
+        saved = settlement.save_ledger(request)
+        self.assertEqual(saved['data']['costs'][0]['amount'],'12.20')
+        self.assertEqual(saved['data']['costs'][0]['quantity'],3473)
+        self.assertIsNone(saved['data']['products'][1]['unitPrice'])
+        self.assertIsNone(saved['data']['calculationAudit']['netIncome'])
+        self.assertIsNone(saved['data']['calculationAudit']['profit'])
+        import finance_center
+        self.assertIsNone(finance_center.overview()['months'][0]['receivable'])
+        request.update(version=saved['version'],data=saved['data'],action='confirm')
+        with self.assertRaisesRegex(ValueError,'四川医保宝会员'):
+            settlement.save_ledger(request)
+        self.assertEqual(settlement.load_ledger('2026-09')['version'],saved['version'])
+        request['data']['products'][1]['unitPrice']='10'
+        confirmed=settlement.save_ledger(request)
+        self.assertEqual(confirmed['data']['workflowStatus'],'confirmed')
+        self.assertEqual(confirmed['data']['calculationAudit']['netIncome'],'2065.00')
+
+    def test_missing_price_can_use_explicit_actual_income_but_invalid_price_still_fails(self):
+        request=self.request()
+        request['data']['products'][0].update(unitPrice=None,actualIncome='500',costsConfirmed=True)
+        request['action']='confirm'
+        saved=settlement.save_ledger(request)
+        self.assertEqual(saved['data']['calculationAudit']['netIncome'],'500.00')
+        request.update(version=saved['version'],action='draft')
+        request['data']['products'][0]['unitPrice']='不是金额'
+        with self.assertRaises(ValueError):
+            settlement.save_ledger(request)

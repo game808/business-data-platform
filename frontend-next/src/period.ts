@@ -1,5 +1,5 @@
 import {useRouterState} from '@tanstack/react-router'
-import {useQuery} from '@tanstack/react-query'
+import {useQuery,keepPreviousData} from '@tanstack/react-query'
 import {getDashboard,type BusinessType} from './api'
 
 export const dashboardRoutes:Record<string,BusinessType>={
@@ -9,7 +9,7 @@ export function usePeriod(){
  return useRouterState({select:state=>state.location.search})
 }
 export function useDashboard(type:BusinessType,year='',month='',owner=''){
- return useQuery({queryKey:owner?[type,year,month,owner]:[type,year,month],queryFn:({signal})=>getDashboard(type,year,signal,month,owner)})
+ return useQuery({placeholderData:keepPreviousData,queryKey:owner?[type,year,month,owner]:[type,year,month],queryFn:({signal})=>getDashboard(type,year,signal,month,owner)})
 }
 export function currentFinanceMonth(){
  return new Intl.DateTimeFormat('sv-SE',{timeZone:'Asia/Shanghai',year:'numeric',month:'2-digit'}).format(new Date())

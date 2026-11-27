@@ -134,11 +134,17 @@ def _build_rights_retention(datasets: list[dict], rights_dashboard: dict) -> dic
                         if full_month:
                             observed = f'{full_month[1]}-{int(full_month[2]):02d}'
                         elif short_month:
-                            possible = {_shift_month(c, 1) for c, _ in booking_candidates.get(phone, [])
-                                        if int(_shift_month(c, 1)[5:]) == int(short_month[1])}
+                            possible = {_shift_month(c, step) for c, item_product in booking_candidates.get(phone, [])
+                                        if not supplied_product or item_product == supplied_product
+                                        for step in range(1, 13)
+                                        if int(_shift_month(c, step)[5:]) == int(short_month[1])}
                             if cohort:
                                 possible = {_shift_month(cohort, step) for step in range(1, 13)
                                             if int(_shift_month(cohort, step)[5:]) == int(short_month[1])}
+                            if not cohort:
+                                in_display_year = {month for month in possible if month.startswith(display_year + '-')}
+                                if in_display_year:
+                                    possible = in_display_year
                             if len(possible) == 1:
                                 observed = next(iter(possible))
                             else:
@@ -146,7 +152,14 @@ def _build_rights_retention(datasets: list[dict], rights_dashboard: dict) -> dic
                                 quality['unmatchedPhoneRows'] += 1
                                 continue
                     if not cohort and observed:
-                        cohort = _shift_month(observed, -1)
+                        candidates = sorted({(m, p) for m, p in booking_candidates.get(phone, [])
+                            if (not supplied_product or p == supplied_product) and 1 <= _month_distance(m, observed) <= 12}, reverse=True)
+                        if not candidates:
+                            quality['unmatchedPhoneRows'] += 1
+                            quality['invalidRows'] += 1
+                            continue
+                        cohort = candidates[0][0]
+                        quality['inferredCohortRows'] += 1
                     if cohort and not observed:
                         observed = _shift_month(cohort, 1)
                     if not cohort:
@@ -226,11 +239,18 @@ def _build_rights_retention(datasets: list[dict], rights_dashboard: dict) -> dic
         if base is None:
             unmatched += 1
         stages = {}
+        # T1 = 办理当月（原始办理，恒为基数本身）；T2 = 办理后第 1 个月，以此类推。
+        if base is not None:
+            stages["T1"] = {
+                "retainedCount": base,
+                "retentionRate": 1.0,
+                "retentionMonth": cohort,
+            }
         for (item_cohort, item_product, observed), retained in observations.items():
             if item_cohort != cohort or item_product != product:
                 continue
             stage = _month_distance(cohort, observed)
-            stages[f"T{stage}"] = {
+            stages[f"T{stage + 1}"] = {
                 "retainedCount": retained,
                 "retentionRate": retained / base if base not in (None, 0) else None,
                 "retentionMonth": observed,
@@ -239,7 +259,7 @@ def _build_rights_retention(datasets: list[dict], rights_dashboard: dict) -> dic
     rows.sort(key=lambda row: (row["cohortMonth"], row["baseCount"] or 0, row["product"]), reverse=True)
     quality["unmatchedBaseRows"] = unmatched
     return {
-        "definition": "新增按办理时间归月；留存按同产品、同手机号向前匹配最近一次新增月份，支持T1—T12。留存行的时间为观察时间，不计入新增。留存率＝已匹配留存量÷对应月份原办理量；未匹配记录单独列示。",
+        "definition": "新增按办理时间归月；留存按同产品、同手机号向前匹配最近一次新增月份，支持T1—T12。T1 为办理当月（即原始办理量本身），T2 为办理后第 1 个月，依次类推。留存行的时间为观察时间，不计入新增。留存率＝已匹配留存量÷对应月份原办理量；未匹配记录单独列示。",
         "rows": rows,
         "products": sorted({row["product"] for row in rows}),
         "sourceFiles": list(dict.fromkeys(source_files)),
@@ -247,3 +267,31 @@ def _build_rights_retention(datasets: list[dict], rights_dashboard: dict) -> dic
         "quality": quality,
     }
 
+
+
+def rights_billing_counts(cohorts, month):
+    """Actual upstream billable users, separate from downstream acquisition orders."""
+    result = {}
+    for row in cohorts:
+        cohort, product = row['cohortMonth'], row['product']
+        if cohort > month:
+            continue
+        item = result.setdefault(product, {'newCount': 0, 'retainedCount': 0, 'pendingCohorts': []})
+        age = _month_distance(cohort, month)
+        if age >= (6 if '上海' in product else 12):
+            continue
+        if age == 0:
+            count = row.get('baseCount')
+            if count is None:
+                item['pendingCohorts'].append(cohort)
+            else:
+                item['newCount'] += int(count)
+        else:
+            observed = next((stage for stage in row.get('stages', {}).values() if stage['retentionMonth'] == month), None)
+            if observed is None or observed.get('retainedCount') is None:
+                item['pendingCohorts'].append(cohort)
+            else:
+                item['retainedCount'] += int(observed['retainedCount'])
+    for item in result.values():
+        item['billableCount'] = None if item['pendingCohorts'] else item['newCount'] + item['retainedCount']
+    return result

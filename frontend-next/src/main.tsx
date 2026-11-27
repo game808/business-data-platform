@@ -27,7 +27,7 @@ import {Sidebar} from './components/sidebar'
 import {useTheme} from './use-theme'
 import {AccountSettings,Login,authRequest,canOpen,type Account,type AuthStatus} from './accounts'
 import {SessionExpired} from './components/session-expired'
-const queryClient=new QueryClient({defaultOptions:{queries:{staleTime:60_000,retry:1,refetchOnWindowFocus:false}}})
+const queryClient=new QueryClient({defaultOptions:{queries:{staleTime:300_000,gcTime:1_800_000,retry:1,refetchOnWindowFocus:false}}})
 function LoginRequired(){
  const auth=useQuery({queryKey:['auth-status'],queryFn:()=>authRequest<AuthStatus>('status'),refetchInterval:30_000,refetchOnWindowFocus:'always'})
  const client=useQueryClient()

@@ -4,7 +4,7 @@ import unittest
 from datetime import date
 from unittest.mock import patch
 
-from channel_filter import WHITELIST_PATH, MICRO_EXCLUDED_DISTRIBUTORS, filter_channels
+from channel_filter import WHITELIST_PATH, MICRO_EXCLUDED_DISTRIBUTORS, MICRO_EXCLUSION_ADDITIONS, filter_channels, micro_exclusion_names
 from app import _latest_dashboard, _statistics_records
 
 
@@ -37,6 +37,30 @@ class ChannelFilterTests(unittest.TestCase):
         self.assertEqual(scope['excludedRows'], len(names))
         other, _ = filter_channels(rows, {**mapping, 'businessType': 'qinghai_topup'})
         self.assertEqual(len(other), len(rows))
+        self.assertEqual(rows, before)
+
+    def test_new_exclusions_upgrade_existing_saved_lists(self):
+        saved = {'microExcludedDistributors': ['已有排除渠道']}
+        self.assertEqual(micro_exclusion_names(saved), ['已有排除渠道', *MICRO_EXCLUSION_ADDITIONS])
+        rows = [{'分销商': name} for name in [*MICRO_EXCLUSION_ADDITIONS, '普通渠道']]
+        kept, _ = filter_channels(rows, {'businessType': 'micro_topup', 'fields': {'distributor': '分销商'}})
+        self.assertEqual(kept, [{'分销商': '普通渠道'}])
+        self.assertEqual(micro_exclusion_names({'microExcludedDistributors': [], 'microExclusionVersion': 2}), [])
+
+    def test_manager_excludes_special_cities_and_managers_by_exact_name(self):
+        rows = [
+            {'地市': '中益', '客户经理': '甲'},
+            {'地市': '圆方', '客户经理': '乙'},
+            {'地市': '终端公司', '客户经理': '丙'},
+            {'地市': '城中', '客户经理': '绿叶'},
+            {'地市': '海西', '客户经理': '正常经理'},
+            {'地市': '城中', '客户经理': '绿叶分公司'},
+        ]
+        before = copy.deepcopy(rows)
+        kept, scope = filter_channels(rows, {'businessType': 'manager_topup',
+                                             'fields': {'city': '地市', 'manager': '客户经理'}})
+        self.assertEqual(kept, rows[4:])
+        self.assertEqual(scope['excludedRows'], 4)
         self.assertEqual(rows, before)
 
     def test_confirmed_snapshot_and_special_names(self):

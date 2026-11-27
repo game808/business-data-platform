@@ -2,6 +2,7 @@ import {useNavigate,useRouterState} from '@tanstack/react-router'
 import {useQueries} from '@tanstack/react-query'
 import {getOverview,type BusinessType} from '../api'
 import {dashboardRoutes,useDashboard,useFinanceMonth,usePeriod} from '../period'
+import {useOwnerOptions} from '../owners'
 
 export function GlobalPeriod({types}:{types:BusinessType[]}){
  const path=useRouterState({select:s=>s.location.pathname})
@@ -16,6 +17,8 @@ function PeriodSelects({years,months,year,month}:{years:string[],months:string[]
  function change(nextYear:string,nextMonth?:string){
   void navigate({to:path,search:{...period,year:nextYear||undefined,month:nextMonth,entity:undefined}})
  }
+ const roster=useOwnerOptions()
+ const owners=path==='/manager'?roster.manager_topup||[]:path==='/micro'?roster.micro_topup||[]:[]
  const yearOptions=[...new Set([...years,...(year?[year]:[])])].sort().reverse()
  const monthOptions=[...new Set([...months,...(month?[month]:[])])].sort().reverse()
  return <div className="global-period" role="group" aria-label="统计期间">
@@ -27,6 +30,11 @@ function PeriodSelects({years,months,year,month}:{years:string[],months:string[]
    {!month&&<option value="" disabled>选择月份</option>}
    {monthOptions.map(m=><option key={m} value={m}>{Number(m.slice(5))}月</option>)}
   </select>
+ {owners.length>0&&<select aria-label="负责人" value={period.owner||''} onChange={event=>void navigate({to:path,search:{...period,owner:event.target.value||undefined,entity:undefined}})}>
+  <option value="">全部负责人</option>
+  {owners.map(owner=><option key={owner} value={owner}>{owner}</option>)}
+  <option value="unassigned">未分配</option>
+ </select>}
  </div>
 }
 

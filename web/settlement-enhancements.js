@@ -75,7 +75,7 @@ function previewVoucher(id, context=null){
 }
 const payoutSection=document.createElement('section');payoutSection.className='card';payoutSection.id='payoutSection';
 payoutSection.innerHTML='<div class="toolbar"><h2>下游付款与核销</h2><div class="actions"><button id="refreshPayouts">刷新应付余额</button><button id="addPayout"><svg class="ui-icon" aria-hidden="true" focusable="false"><use href="/icons.svg#icon-plus"/></svg> 登记合并付款</button></div></div><p class="muted">同一渠道可一次支付多个产品、多个业务月份；先保存月度费用，再分配付款。实际付款不重复扣减利润。差额须核对或明确记为预付款。</p><div id="channelBalances" class="scroll"></div><h3>付款记录</h3><div id="payoutList" class="scroll"></div>';
-document.querySelector('.note').before(payoutSection);
+document.getElementById('events').closest('section').after(payoutSection);
 const payoutDialog=document.createElement('dialog');payoutDialog.id='payoutDialog';
 payoutDialog.innerHTML='<form id="payoutForm"><h2>下游合并付款</h2><div id="payoutFields" class="formgrid"></div><h3>分配至应付费用</h3><p class="muted">填写本次支付各费用的金额，允许部分付款。留空表示本次不支付。</p><div id="payoutAllocations" class="scroll"></div><p id="allocationTotal" class="note"></p><div class="actions"><button type="button" id="cancelPayout">取消</button><button type="submit" class="primary" id="savePayout">保存付款记录</button></div></form>';
 document.body.append(payoutDialog);

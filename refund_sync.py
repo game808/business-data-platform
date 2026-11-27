@@ -112,32 +112,36 @@ def build_refund_audit(events, bookings):
         booking_candidates[(phone, product)].append({'month': month, 'dates': sorted(dates)})
     for index, event in enumerate(events):
         phone, product, original = event['phone'], event['product'], event['original']
-        cohort = original.isoformat()[:7] if original else None
-        key = (phone, product, cohort) if phone and original else ('invalid', index)
+        # 匹配只看号码 + 产品名称；办理月份优先用退费表填写的原办理时间（若可匹配），
+        # 否则回退到该号码该产品最早的办理月份，避免「时间对不上」误报为未匹配。
+        candidates = booking_candidates.get((phone, product), [])
+        original_month = original.isoformat()[:7] if original else None
+        cohort = None
+        if phone and product:
+            if original_month and bookings.get((phone, product, original_month)):
+                cohort = original_month
+            elif candidates:
+                cohort = min((item['month'] for item in candidates), default=None)
+        key = (phone, product, cohort) if phone and cohort else ('invalid', index)
         group = groups.setdefault(key, {'phone': phone, 'product': product, 'cohortMonth': cohort,
             'originalDates': set(), 'months': {}, 'issues': set(), 'registrationCount': 0, 'evidence': []})
         group['registrationCount'] += 1
-        candidates = booking_candidates.get((phone, product), [])
         group['evidence'].append({
             **event.get('source', {}),
             'originalDate': event.get('rawOriginal', original.isoformat() if original else ''),
             'refundDate': event.get('rawRegistered', event['registered'].isoformat() if event['registered'] else ''),
             'refundAmount': event.get('rawAmount', str(event['amount']) if event['amount'] is not None else ''),
-            'matchedBookingDates': sorted(bookings.get((phone, product, cohort), set())),
+            'matchedBookingDates': sorted(bookings.get((phone, product, cohort), set())) if cohort else [],
             'candidateBookings': sorted(candidates, key=lambda item: item['month']),
         })
 
         if original:
             group['originalDates'].add(original.isoformat())
-        booking_dates = bookings.get((phone, product, cohort), set())
-        if not phone or not original or not booking_dates:
+        # 只有号码 + 产品完全没有办理记录，才算真正的「未匹配」；时间对不上不再视为异常。
+        if not phone or not product or not candidates:
             group['issues'].add('未匹配原办理记录')
-        elif original.isoformat() not in booking_dates:
-            group['issues'].add('办理日期与原始明细不一致')
         if event['registered'] is None:
             group['issues'].add('退费日期无法识别')
-        elif original and event['registered'] < original:
-            group['issues'].add('退费日期早于办理日期')
         month = event['registered'].isoformat()[:7] if event['registered'] else ''
         bucket = group['months'].setdefault(month, {'amount': Decimal(0), 'count': 0})
         bucket['count'] += 1
@@ -180,7 +184,7 @@ def build_refund_audit(events, bookings):
     return {'monthlyAllowance': '30.00', 'checkedGroups': len(groups),
         'overRefundGroups': over_count, 'pendingGroups': pending_count,
         'rows': rows,
-        'definition': '按产品、手机号及原办理月份核对：办理当月30元，次月累计60元，第三个月累计90元，依此类推。同号补退全部累计；逐月检查历史累计是否超额，后续月份额度增长不消除历史超退提醒。按原始金额精确到分核对，仅提醒人工核实，不自动修改退费或结算。'}
+        'definition': '按产品、手机号核对：号码与办理产品名称一致即视为匹配，办理月份以办理记录为准（退费表原办理时间对不上不视为异常）。办理当月30元，次月累计60元，第三个月累计90元，依此类推。同号补退全部累计；逐月检查历史累计是否超额，后续月份额度增长不消除历史超退提醒。仅超退及金额/日期无法识别需人工核实，不自动修改退费或结算。'}
 
 
 def sync_export(path):
@@ -211,6 +215,7 @@ def build_refund_summary(datasets, display_year):
     """只用每个来源最新完整快照。关联失败/金额异常保留并计入质量提示，不伪造退费率。"""
     bookings = defaultdict(set)
     booking_channels = defaultdict(set)
+    booking_months = defaultdict(set)
     booking_datasets = datasets if any(d.get('schema', {}).get('businessType') == 'rights_refund' for d in datasets) else ()
     for dataset in booking_datasets:
         if dataset.get("schema", {}).get("businessType") != "rights_product":
@@ -233,6 +238,7 @@ def build_refund_summary(datasets, display_year):
             if phone and date:
                 booking_key = (phone, product, f'{date.year:04d}-{date.month:02d}')
                 bookings[booking_key].add(date.isoformat())
+                booking_months[(phone, product)].add(f'{date.year:04d}-{date.month:02d}')
                 channel = str(row.get(channel_column) or "").strip() if channel_column else ""
                 booking_channels[booking_key].add(channel or "未填写渠道")
 
@@ -293,10 +299,18 @@ def build_refund_summary(datasets, display_year):
             if registered.year == int(display_year) or (original and original.year == int(display_year)):
                 audit_events.append({**evidence, 'phone': phone, 'product': canonical, 'original': original,
                     'registered': registered, 'amount': refund_amount_precise(row.get(fields['amount']))})
-            matched = bool(phone and original and original <= registered and
-                           (phone, canonical, f'{original.year:04d}-{original.month:02d}') in bookings)
-            if original and original.year == int(display_year) and original <= registered:
-                cohort_key = (f'{original.year:04d}-{original.month:02d}', canonical)
+            # 匹配只看号码 + 产品名称：优先用退费表原办理时间的月份（若可匹配），
+            # 否则回退到该号码该产品最早的办理月份，时间对不上不视为未匹配。
+            original_month = f'{original.year:04d}-{original.month:02d}' if original else None
+            resolved_month = None
+            if phone and canonical:
+                if original_month and (phone, canonical, original_month) in bookings:
+                    resolved_month = original_month
+                elif booking_months.get((phone, canonical)):
+                    resolved_month = min(booking_months[(phone, canonical)])
+            matched = bool(phone and canonical and resolved_month)
+            if original and original <= registered and resolved_month:
+                cohort_key = (resolved_month, canonical)
                 cohort = cohorts.setdefault(cohort_key, {
                     "cohortMonth": cohort_key[0], "product": canonical, "events": [],
                     "registrationCount": 0, "unmatchedCount": 0, "invalidAmountCount": 0,
@@ -448,7 +462,7 @@ def build_cohort_overview(dashboard):
             continue
         key = (base["period"], base["entity"])
         refund = refunds.get(key)
-        t1 = retention.get(key, {}).get("stages", {}).get("T1")
+        t1 = retention.get(key, {}).get("stages", {}).get("T2")
         year, month = map(int, key[0].split("-"))
         next_month = f"{year + (month == 12):04d}-{month % 12 + 1:02d}"
         as_of_month = dashboard.get("refunds", {}).get("asOfMonth")

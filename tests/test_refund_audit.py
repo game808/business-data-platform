@@ -45,3 +45,21 @@ class RefundAuditTests(unittest.TestCase):
 
     def test_invalid_amount_is_pending(self):
         self.assertEqual(self.audit([('2026-09-10', None)])['pendingGroups'], 1)
+
+    def test_same_booking_month_does_not_require_matching_calendar_day(self):
+        event = dict(phone='13800000001', product='产品', original=date(2026, 8, 14),
+                     registered=date(2026, 8, 27), amount=Decimal('30'))
+        bookings = {('13800000001', '产品', '2026-08'): {'2026-08-18'}}
+        audit = build_refund_audit([event], bookings)
+        self.assertEqual(audit['pendingGroups'], 0)
+        self.assertEqual(audit['rows'], [])
+        audit = build_refund_audit([{**event, 'amount': Decimal('60')}], bookings)
+        self.assertEqual(audit['pendingGroups'], 0)
+        self.assertEqual(audit['overRefundGroups'], 1)
+        self.assertEqual(audit['rows'][0]['excessAmount'], '30')
+        # 退费表原办理时间填成 8 月，但办理记录实际在 9 月：号码+产品一致即匹配，
+        # 办理月份以办理记录为准，时间对不上不再视为异常（不报未匹配、不进入核对）。
+        audit = build_refund_audit([event], {('13800000001', '产品', '2026-09'): {'2026-09-18'}})
+        self.assertEqual(audit['pendingGroups'], 0)
+        self.assertEqual(audit['overRefundGroups'], 0)
+        self.assertEqual(audit['rows'], [])

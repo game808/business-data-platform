@@ -36,12 +36,17 @@ def select_datasets(datasets, business_type, owner):
     from dashboards import _dataset_mapping
     assignments = configuration_store.current()['settings'].get('ownerAssignments', {}).get(business_type, {})
     dimension = 'city' if business_type == 'manager_topup' else 'distributor'
+    def row_owner(row, mapping):
+        fields = mapping['fields'] if mapping else {}
+        if business_type == 'manager_topup' and str(row.get(fields.get('manager')) or '').strip() == '刘述伟':
+            return 'unassigned'
+        return assignments.get(str(row.get(fields.get(dimension)) or '').strip(), 'unassigned')
+
     selected = []
     for dataset in datasets:
         mapping = _dataset_mapping(dataset)
-        column = mapping['fields'].get(dimension) if mapping else None
         records = [row for row in dataset['records']
-                   if assignments.get(str(row.get(column) or '').strip(), 'unassigned') == owner]
+                   if row_owner(row, mapping) == owner]
         if records:
             selected.append({**dataset, 'records': records, 'rowCount': len(records)})
     return selected

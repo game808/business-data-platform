@@ -17,7 +17,7 @@ export function Sidebar({path,open,inert,name,avatar,account,onProfile,sidebarRe
  },[collapsed])
  const toggleLabel=collapsed?'展开侧栏':'收起侧栏'
  return <aside ref={sidebarRef} className={`sidebar ${open?'is-open':''} ${collapsed?'is-collapsed':''}`} aria-label="业务导航" inert={inert}>
-  <div className="sidebar-heading"><Link to={canOpen(account,'/')?'/':'/account'} search={period} className="sidebar-brand" aria-label="业务数据平台"><span className="wordmark"><ChartNoAxesCombined size={23}/></span><strong className="sidebar-label">业务数据平台</strong></Link>
+  <div className="sidebar-heading"><Link to={canOpen(account,'/')?'/':'/account'} search={period} className="sidebar-brand" aria-label="经营分析平台"><span className="wordmark"><ChartNoAxesCombined size={23}/></span><strong className="sidebar-label">经营分析平台</strong></Link>
   <IconButton className="sidebar-toggle" variant="ghost" aria-label={toggleLabel} aria-expanded={!collapsed} aria-controls="sidebar-groups" title={toggleLabel} onClick={()=>setCollapsed(value=>!value)}>{collapsed?<PanelLeftOpen size={18}/>:<PanelLeftClose size={18}/>}</IconButton></div>
   <div className="sidebar-groups" id="sidebar-groups">{([['business','业务看板'],['utility','业务管理']] as const).map(([kind,label])=><nav key={kind} aria-label={label}><h2>{label}</h2>{navigation.filter(item=>item.group===kind&&canOpen(account,item.path)).map(item=>{
    const active=item.path===path||(item.path==='/'&&path==='/business')

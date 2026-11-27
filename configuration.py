@@ -19,7 +19,7 @@ def view(month=None):
     settings = current['settings']
     return {**current, 'version': latest['version'], 'baseVersion': current['version'], 'editingMonth': month, 'settings': {'rules': business_rules.effective_rules(settings.get('rules')),
                                   'ownerAssignments': latest['settings'].get('ownerAssignments', {}),
-                                  'whitelist': {'microExcludedDistributors': list(channel_filter.MICRO_EXCLUDED_DISTRIBUTORS), **(settings.get('whitelist') or json.loads(channel_filter.WHITELIST_PATH.read_text(encoding='utf-8'))), 'excludedChannels': (settings.get('whitelist') or {}).get('excludedChannels', json.loads(channel_filter.WHITELIST_PATH.read_text(encoding='utf-8')).get('excludedChannels', []))}},
+                                  'whitelist': {**(settings.get('whitelist') or json.loads(channel_filter.WHITELIST_PATH.read_text(encoding='utf-8'))), 'microExcludedDistributors': channel_filter.micro_exclusion_names(settings.get('whitelist') or {}), 'microExclusionVersion': channel_filter.MICRO_EXCLUSION_VERSION, 'excludedChannels': (settings.get('whitelist') or {}).get('excludedChannels', json.loads(channel_filter.WHITELIST_PATH.read_text(encoding='utf-8')).get('excludedChannels', []))}},
             'ownerOptions': owner_assignments.options(),
             'ownerCandidates': owner_assignments.recognized_names(),
             'history': configuration_store.history()}
@@ -54,7 +54,11 @@ def _validate_settings(settings):
                 or any(not isinstance(name, str) or not name.strip() or name != name.strip() for name in micro_excluded)
                 or len(micro_excluded) != len(set(micro_excluded))):
             raise ValueError('小额话费排除名单必须填写不重复的完整名称')
-        whitelist['microExcludedDistributors'] = micro_excluded
+        version = whitelist.get('microExclusionVersion', 1)
+        if type(version) is not int or not 1 <= version <= channel_filter.MICRO_EXCLUSION_VERSION:
+            raise ValueError('小额话费排除名单版本无效')
+        whitelist['microExcludedDistributors'] = channel_filter.micro_exclusion_names({**whitelist, 'microExcludedDistributors': micro_excluded})
+        whitelist['microExclusionVersion'] = channel_filter.MICRO_EXCLUSION_VERSION
         aliases = whitelist.get('aliases', {})
         if not isinstance(aliases, dict):
             raise ValueError('名称映射格式无效')

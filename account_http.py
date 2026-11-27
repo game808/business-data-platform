@@ -11,12 +11,12 @@ DASHBOARD_READS = {
 }
 OPERATOR_READS = {
     '/finance-center', '/settlement', '/settlement-statements', '/settlement-prices',
-    '/settlement-penalties', '/api/datasets', '/api/monthly-datasets', '/api/dataset',
+    '/settlement-penalties', '/settlement-preview', '/api/datasets', '/api/monthly-datasets', '/api/dataset',
     '/api/history', '/api/deletion-backups', '/api/upload-progress',
     '/api/finance/overview', '/api/finance/history', '/api/finance/version',
     '/api/settlement', '/api/settlement/statements', '/api/settlement/statement-export',
     '/api/settlement/prices', '/api/settlement/penalties', '/api/settlement/payouts',
-    '/api/settlement/voucher',
+    '/api/settlement/voucher', '/api/settlement/preview',
 }
 OPERATOR_WRITES = {
     '/api/upload', '/api/manual-entry', '/api/refund-review', '/api/datasets/delete',
@@ -42,6 +42,8 @@ class AccountAccess:
         if role == 'admin' or path in {'/api/auth/logout', '/api/auth/password'}:
             return True
         sections = self.account['sections']
+        if path == '/api/rights-profit':
+            return ('/rights' in sections and (method == 'GET' or role == 'operator')) or self._section_denied()
         if method == 'GET' and path == '/api/ui-info':
             return True
         if method == 'GET' and path in DASHBOARD_READS:

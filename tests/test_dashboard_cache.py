@@ -27,6 +27,20 @@ class DashboardCacheTests(unittest.TestCase):
         cache.get(("rights", 2026), lambda: 1, compute)
         self.assertEqual(compute.call_count, 4)
 
+    def test_saved_results_survive_memory_reset_and_follow_data_revision(self):
+        with tempfile.TemporaryDirectory() as directory, patch("storage.DB_PATH", Path(directory) / "test.db"):
+            init_storage()
+            version = [1]
+            compute = Mock(side_effect=lambda: {"amount": version[0] * 10})
+            first = DashboardCache(namespace="dashboard-result-test")
+            self.assertEqual(first.get("micro", lambda: version[0], compute), {"amount": 10})
+            restarted = DashboardCache(namespace="dashboard-result-test")
+            self.assertEqual(restarted.get("micro", lambda: version[0], compute), {"amount": 10})
+            compute.assert_called_once()
+            version[0] = 2
+            self.assertEqual(restarted.get("micro", lambda: version[0], compute), {"amount": 20})
+            self.assertEqual(compute.call_count, 2)
+
     def test_mutation_during_compute_retries_and_errors_are_not_cached(self):
         version = [1]
         cache = DashboardCache()

@@ -10,7 +10,22 @@ function channelSettlementSummary(subtotal,pending,invoiced,payments,month){
 }
 
 function documentButtons(ids){return (ids||[]).map(id=>`<button type="button" data-layout-preview="${esc(id)}">${esc(vouchers.find(v=>v.id===id)?.name||'查看凭证')}</button>`).join('');}
-function eventEntry(event,index){return `<div class="voucher-entry"><span class="tag">${event.kind==='payment'?'付款凭证':event.kind==='supplier_invoice'?'下游来票':'发票'}</span> ${esc(event.date)} · ${fmt(cents(event.amount))} 元${event.kind==='payment'&&!event.confirmed?'（待确认到账）':''}<br>${documentButtons(event.vouchers)}<button type="button" data-layout-event="${index}">编辑记录</button>${event.number?`<div class="muted">票号 / 流水：${esc(event.number)}</div>`:''}</div>`;}
+function eventEntry(event,index){return `<div class="voucher-entry"><span class="tag">${event.kind==='payment'?'付款凭证':event.kind==='supplier_invoice'?'下游来票':'发票'}</span> ${esc(event.date)} · ${fmt(cents(event.amount))} 元${event.kind==='payment'&&!event.confirmed?'（待确认到账）':''}<br>${documentButtons(event.vouchers)}<button type="button" data-layout-event="${index}">编辑记录</button><button type="button" data-layout-remove-event="${index}">移除登记</button>${event.number?`<div class="muted">票号 / 流水：${esc(event.number)}</div>`:''}</div>`;}
+async function removeEventRegistration(index){
+ if(busy||!ledger.events[index])return;
+ const event=ledger.events[index];
+ const kind=event.kind==='payment'?'回款':event.kind==='supplier_invoice'?'来票':'开票';
+ if(!confirm('移除这笔 '+fmt(cents(event.amount))+' 元的'+kind+'登记？合计金额会同步更新，凭证文件仍保留。'))return;
+ ledger.events.splice(index,1);
+ touch();
+ if($('editor').open&&editing.kind==='event'&&editing.index===index){
+  $('editor').dataset.changed='';
+  $('editor').close();
+ }
+ render();
+ if(await saveLedger())message(kind+'登记已移除，合计金额已更新。');
+}
+
 function payoutEntry(p,index){return `<div class="voucher-entry"><span class="tag ${p.confirmed?'good':'warning'}">${p.confirmed?'我司已付款':'付款待确认'}</span> ${esc(p.date)} · ${fmt(cents(p.amount))} 元<br><span class="muted">收款方：${esc(p.payee||'未填写')} · 已分配 ${fmt(cents(p.amount)-cents(p.advance))} 元 · 预付款 ${fmt(cents(p.advance))} 元</span><br>${documentButtons(p.vouchers)}<button type="button" data-layout-payout="${index}">查看 / 编辑付款分配</button></div>`;}
 
 function renderBusinessLayout(){
@@ -31,6 +46,19 @@ function renderBusinessLayout(){
     const upload=document.createElement('button');upload.id='uploadUpstream';upload.className='secondary';upload.textContent='上传发票 / 付款凭证';
     $('products').closest('section').querySelector('.toolbar .actions').prepend(upload);
     upload.onclick=()=>openEditor('event');
+  }
+  if(!$('upstreamStatement')){
+    const stmt=document.createElement('button');stmt.id='upstreamStatement';stmt.className='secondary';stmt.textContent='上游应收对账单';
+    $('products').closest('section').querySelector('.toolbar .actions').append(stmt);
+    stmt.onclick=async()=>{
+      if(dirty){message('当前修改尚未保存，请先保存本月核算，再生成上游对账单。',true);return;}
+      try{
+        const response=await fetch('/api/settlement/upstream-statement-export?month='+encodeURIComponent(loadedMonth),{headers:{'X-Dashboard-Request':'1'}});
+        if(!response.ok){const error=await response.json();throw Error(error.error||'生成失败');}
+        await window.platformDownloadBlob(await response.blob(),'上游应收对账单.xlsx');
+        message('上游应收对账单已交给浏览器下载，请查看下载列表。');
+      }catch(error){message(error.message,true);}
+    };
   }
   $('events').closest('section').hidden=true;
   const costSection=$('costs').closest('section');costSection.querySelector('h2').textContent='下游渠道结算与凭证';
@@ -80,6 +108,7 @@ function renderBusinessLayout(){
   $('addPayout').hidden=true;$('payoutList').hidden=true;
   const oldTitle=$('payoutSection').querySelector('h3');if(oldTitle)oldTitle.hidden=true;
   document.querySelectorAll('[data-layout-preview]').forEach(b=>b.onclick=()=>previewVoucher(b.dataset.layoutPreview));
+  document.querySelectorAll('[data-layout-remove-event]').forEach(b=>b.onclick=()=>removeEventRegistration(Number(b.dataset.layoutRemoveEvent)));
   document.querySelectorAll('[data-layout-event]').forEach(b=>b.onclick=()=>openEditor('event',Number(b.dataset.layoutEvent)));
   document.querySelectorAll('[data-view-upstream]').forEach(b=>b.onclick=()=>showUpstreamRecords(Number(b.dataset.productIndex),b.dataset.viewUpstream));
   document.querySelectorAll('[data-layout-payout]').forEach(b=>b.onclick=()=>openPayout(payoutData.payouts[Number(b.dataset.layoutPayout)]));
@@ -120,4 +149,11 @@ settlementHooks.register('afterEditor','ownership',20,(kind,index)=>{
  $('fields').prepend(label);form.elements.kind.onchange=setEventOwnership;setEventOwnership();
  form.elements.product.closest('label').firstChild.textContent='省份权益产品';
  $('editorTitle').textContent='上传发票 / 付款凭证';
+ if(index>=0){
+  const remove=document.createElement('button');
+  remove.type='button';remove.className='remove';
+  remove.textContent=event.kind==='invoice'?'移除开票登记':'移除此登记';
+  remove.onclick=()=>removeEventRegistration(index);
+  $('fields').append(remove);
+ }
 });

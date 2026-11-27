@@ -22,7 +22,7 @@ from analytics import (
     infer_business_mapping, infer_schema, parse_date, parse_number,
     rights_statistics_records,
 )
-from channel_filter import FILTERED_TYPES, MIXED_TOPUP_TYPE, WHITELIST_PATH, filter_channels, whitelist_revision
+from channel_filter import FILTERED_TYPES, MIXED_TOPUP_TYPE, WHITELIST_PATH, filter_channels, whitelist_revision, manager_qinghai_channel
 from dashboard_cache import DashboardCache
 from refund_sync import build_cohort_overview, build_refund_summary, phone_key
 from storage import get_business_revision, get_dataset, get_dataset_revision, list_datasets, list_refund_reviews
@@ -44,7 +44,8 @@ from rights_retention import _shift_month
 from rights_retention import _build_rights_retention
 
 from business_inputs import MAPPING_VERSION
-DASHBOARD_CACHE = DashboardCache()
+from app_paths import source_revision
+DASHBOARD_CACHE = DashboardCache(namespace='dashboard-result-' + source_revision())
 MONTHLY_GROUP_CACHE = DashboardCache(limit=4)
 
 
@@ -79,6 +80,8 @@ def _embedded_rights_retention(dataset, mapping, strict=True):
     rows, _ = filter_channels(dataset['records'], mapping)
     fields = mapping['fields']
     records, issues = [], []
+    filename_months = re.findall(r'(?:(20\d{2})[年.\-_/ ]*)?(?<!\d)(0?[1-9]|1[0-2])月\s*留存', dataset.get('fileName', ''))
+    retention_only = bool(rows) and all(_rights_row_kind(item, mapping) == 'retained' for item in rows)
     sheet_rows = defaultdict(int)
     for row in rows:
         sheet = str(row.get('__工作表__') or '')
@@ -87,7 +90,20 @@ def _embedded_rights_retention(dataset, mapping, strict=True):
             continue
         cohort = _month_key(row.get('原办理月份') or row.get('办理月份'))
         observed = _month_key(row.get('留存月份') or row.get('观察月份') or row.get('统计月份'))
-        observed = observed or _month_key(row.get(mapping['dateColumn']))
+        original_month = _month_key(row.get(mapping['dateColumn']))
+        if not observed and retention_only and len(filename_months) == 1 and original_month:
+            named_year, named_month = filename_months[0]
+            candidate = f'{named_year or original_month[:4]}-{int(named_month):02d}'
+            if not named_year and candidate < original_month:
+                candidate = f'{int(original_month[:4]) + 1}-{int(named_month):02d}'
+            selected_month = (dataset.get('schema') or {}).get('retentionMonth')
+            # A retention-only export may retain the original order timestamp.
+            # Its explicitly named observation month is separate from that timestamp.
+            if not selected_month or selected_month == candidate:
+                observed = candidate
+                if original_month < candidate:
+                    cohort = cohort or original_month
+        observed = observed or original_month
         observed = observed or (dataset.get('schema') or {}).get('retentionMonth')
         issue = None
         if not observed:
@@ -240,7 +256,7 @@ def _manager_order_index(items: list[dict] | None = None) -> dict[str, dict]:
             city = str(row.get(mapping["fields"].get("city")) or "").strip()
             manager = str(row.get(mapping["fields"].get("manager")) or "").strip()
             business_date = parse_date(row.get(mapping.get("dateColumn")))
-            if manager_excluded(manager, business_date, select_rules(business_date)):
+            if not manager_qinghai_channel(city, manager) and manager_excluded(manager, business_date, select_rules(business_date)):
                 continue
             channel = _manager_subchannel(city, manager, select_rules(business_date)['changchuan'])
             timestamp_column = mapping["fields"].get("transaction_time") or mapping.get("dateColumn")
@@ -638,12 +654,51 @@ def _business_sources(business_type):
                     continue
                 dataset = {**dataset, "records": records, "rowCount": len(records)}
             datasets.append(dataset)
+    if business_type == 'qinghai_topup':
+        # Terminal-company manager exports are also authoritative recharge sources.
+        # Append after the bill sources so their order IDs win deduplication.
+        for item in items:
+            if item.get('businessType') != 'manager_topup':
+                continue
+            source = get_dataset(item['datasetId'])
+            mapping = _dataset_mapping(source) if source else None
+            if not mapping:
+                continue
+            fields = mapping['fields']
+            terminal = []
+            for index, row in enumerate(source['records'], 1):
+                city = str(row.get(fields.get('city')) or '').strip()
+                manager = str(row.get(fields.get('manager')) or '').strip()
+                date = parse_date(row.get(mapping['dateColumn']))
+                if manager_qinghai_channel(city, manager) != '终端公司' or not date or date > _reporting_cutoff_date():
+                    continue
+                normalized = {**row, '__terminal_channel__': '终端公司', '__sourceRecord__': index}
+                if fields.get('order_id'):
+                    # Manager exports may append a payment order or quote the ID.
+                    # Match the same recharge identity used by channel allocation.
+                    normalized[fields['order_id']] = _primary_order_id(row.get(fields['order_id']))
+                terminal.append(normalized)
+            if terminal:
+                amount = fields.get('face_value') or fields.get('amount')
+                terminal_mapping = {'businessType': 'qinghai_topup', 'dateColumn': mapping['dateColumn'],
+                    'fields': {'distributor': '__terminal_channel__', 'amount': amount, 'face_value': amount,
+                               'order_id': fields.get('order_id'), 'phone': fields.get('phone')}}
+                datasets.append({**source, 'records': terminal, 'rowCount': len(terminal),
+                    'schema': {**source['schema'], 'businessType': 'qinghai_topup',
+                               'mapping': terminal_mapping, 'mappingVersion': MAPPING_VERSION}})
     if business_type == 'micro_topup':
         datasets, excluded, excluded_rows = _exclude_qinghai_only_distributors(datasets)
         channel_scope['qinghaiOnlyDistributors'] = excluded
         channel_scope['qinghaiOnlyExcludedRows'] = excluded_rows
         channel_scope['excludedRows'] += excluded_rows
     return datasets, channel_scope
+
+
+def _refund_attention(refunds):
+    unresolved = [row for row in refunds.get('audit', {}).get('rows', [])
+                  if not (row.get('review') or {}).get('resolved')]
+    return {'refundReviewGroups': len(unresolved),
+            'overRefundGroups': sum(bool(row.get('overRefund')) for row in unresolved)}
 
 
 def _latest_dashboard(business_type: str, target_year: int | None = None, target_month: str | None = None, owner: str = "") -> dict | None:
@@ -669,6 +724,7 @@ def _latest_dashboard(business_type: str, target_year: int | None = None, target
         reviews = list_refund_reviews()
         for row in dashboard['refunds']['audit']['rows']:
             row['review'] = reviews.get(row['auditKey'])
+        dashboard['attention'] = _refund_attention(dashboard['refunds'])
         current_month = dashboard.get("currentMonthDailyPeriod")
         refund_counts_by_booking_day = defaultdict(int)
         for row in dashboard["refunds"].get("cohortDailyRows", []):
@@ -725,8 +781,7 @@ def _cached_business_analysis(business_type: str) -> dict | None:
                 {"period": period, "product": product, "count": count}
                 for (period, product), count in sorted(product_counts.items())
             ]
-        unresolved = [r for r in dashboard.get('refunds', {}).get('audit', {}).get('rows', []) if not (r.get('review') or {}).get('resolved')]
-        result['attention'] = {'refundReviewGroups': len(unresolved), 'overRefundGroups': sum(bool(r.get('overRefund')) for r in unresolved)}
+        result['attention'] = _refund_attention(dashboard.get('refunds', {}))
     latest = dashboard["daily"]["latestPeriod"]
     cutoff = _reporting_cutoff_date().isoformat()
     days = {row["period"] for row in dashboard.get("currentMonthDailyRows", [])}
@@ -884,6 +939,38 @@ def _monthly_distributor_faces(monthly):
     return sorted(result, key=lambda g: (-g['amount'], g['distributor']))
 
 
+def _micro_purchase_breakdown(points, period):
+    from decimal import Decimal
+    groups = {name: {'name': name, 'count': 0, 'amount': None, 'profit': None}
+              for name in ('工号', '快快', '美成', '青海移动（文航）', '其他')}
+    for point in points:
+        if not point['date'].isoformat().startswith(period):
+            continue
+        channel = str(point.get('channel') or '')
+        if '全国移动小额' in channel:
+            name = '工号'
+        elif '快快' in channel:
+            name = '快快'
+        elif '润普' in channel or '润谱' in channel:
+            name = '美成'
+        elif '青海' in channel and '文航' in channel:
+            name = '青海移动（文航）'
+        else:
+            name = '其他'
+        group = groups[name]
+        group['count'] += point.get('count', 1)
+        for metric in ('amount', 'profit'):
+            if point.get(metric) is not None:
+                group[metric] = (group[metric] or Decimal(0)) + Decimal(str(point[metric]))
+    result = []
+    for name, group in groups.items():
+        if name == '其他' and not group['count']:
+            continue
+        result.append({**group, **{metric: float(group[metric]) if group[metric] is not None else (0 if not group['count'] else None)
+                                  for metric in ('amount', 'profit')}})
+    return result
+
+
 def _fixed_dashboard(dataset: dict, mapping: dict, target_month: str | None = None) -> dict:
     business_type = mapping["businessType"]
     common = {
@@ -936,6 +1023,11 @@ def _fixed_dashboard(dataset: dict, mapping: dict, target_month: str | None = No
         "yearlyComparisonScope": "最新年按截至最新业务日的同月同日累计同比；已结束年份按全年对比",
     }
     current_month = monthly["summary"]["latestPeriod"]
+    if business_type == 'micro_topup':
+        result['purchaseChannelBreakdown'] = {
+            'monthly': _micro_purchase_breakdown(prepared, current_month),
+            'yearly': _micro_purchase_breakdown(prepared, display_year),
+        }
     running_amount = 0.0
     running_count = 0.0
     running_profit = 0.0

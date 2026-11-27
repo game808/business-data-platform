@@ -16,6 +16,12 @@ function readRows(kind){return [...$(kind).children].map(tr=>Object.fromEntries(
 function lines(value){const values=value.split(/\r?\n/).map(s=>s.trim()).filter(Boolean);if(new Set(values).size!==values.length)throw Error('名单中存在重复名称，请检查');return values;}
 function aliases(value){const result={};for(const line of value.split(/\r?\n/).map(s=>s.trim()).filter(Boolean)){const i=line.indexOf('=');if(i<1||!line.slice(i+1).trim())throw Error('名称映射请按“原名称 = 标准名称”填写');const from=line.slice(0,i).trim(),to=line.slice(i+1).trim();if(Object.prototype.hasOwnProperty.call(result,from))throw Error('名称映射存在重复原名称');Object.defineProperty(result,from,{value:to,enumerable:true});}return result;}
 function aliasText(value){return Object.entries(value||{}).map(([a,b])=>a+' = '+b).join('\n');}
+function status(text,error=false){
+ $('status').textContent=text;
+ $('status').classList.toggle('error',error);
+ if(text)$('status').scrollIntoView({block:'nearest',behavior:'smooth'});
+ reviewError(error&&text?text:'');
+}
 function reviewError(text){
  const review=$('review');if(!review)return;
  let line=$('reviewError');
@@ -26,12 +32,6 @@ function reviewError(text){
   review.querySelector('.dialog-actions').before(line);
  }
  line.textContent=text||'';line.hidden=!text;
-}
-function status(text,error=false){
- $('status').textContent=text;
- $('status').classList.toggle('error',error);
- if(text)$('status').scrollIntoView({block:'nearest',behavior:'smooth'});
- reviewError(error&&text?text:'');
 }
 async function api(url,options={}){const response=await fetch(url,{...options,headers:{'Content-Type':'application/json','X-Dashboard-Request':'1',...(options.headers||{})}});const data=await response.json();if(!response.ok)throw Error(data.error||'请求失败');if(options.method==='POST')window.dispatchEvent(new Event('platform:data-changed'));return data;}
 const allocationLabels={distributor:'待拆分的分销商',directChannels:'直接识别渠道（每行一个）',phoneChannels:'按号码匹配的渠道（每行一个）',managerChannel:'客户经理渠道名称',leafManager:'特殊客户经理姓名',leafChannel:'特殊客户经理归属渠道',matchToleranceSeconds:'时间匹配容差（秒，0–60）'};
@@ -101,9 +101,48 @@ $('panels').addEventListener('click',e=>{const add=e.target.closest('[data-add]'
 $('tabs').addEventListener('click',e=>{const button=e.target.closest('[data-tab]');if(!button)return;if(e.isTrusted&&window.parent!==window)window.parent.postMessage({kind:'configuration:tab',tab:button.dataset.tab},location.origin);for(const b of $('tabs').querySelectorAll('button')){const active=b===button;b.classList.toggle('active',active);b.setAttribute('aria-pressed',String(active));}for(const panel of document.querySelectorAll('[data-panel]'))panel.hidden=panel.dataset.panel!==button.dataset.tab;if(button.dataset.tab==='penalties'&&!$('penaltiesFrame').getAttribute('src'))$('penaltiesFrame').src='/settlement-penalties';if(button.dataset.tab==='downstream'&&!$('prices').getAttribute('src')){const month=new URLSearchParams(location.search).get('month');$('prices').src='/settlement-prices?center=1'+(/^\d{4}-(0[1-9]|1[0-2])$/.test(month||'')?'&month='+encodeURIComponent(month):'');}});
 $('reload').addEventListener('click',load);
 $('effectiveFrom').addEventListener('change',async()=>{if(dirty&&!confirm('切换月份将丢弃未保存的配置，是否继续？')){$('effectiveFrom').value=loaded.editingMonth;return;}await load(true);if(loaded)$('effectiveFrom').value=loaded.editingMonth;});
-$('save').addEventListener('click',()=>{try{if(!loaded||busy)return;const invalid=[...$('panels').querySelectorAll('input,select,textarea')].find(e=>!e.checkValidity());if(invalid)throw Error('请检查价格、日期、倍数等字段是否填写完整且范围有效');if(!$('deduction').value.trim())throw Error('请填写普通渠道扣费比例');const next=settings(),list=changes(loaded.settings,next);if(!list.length){status('没有配置变更，无需保存。');return;}if(!$('note').value.trim())throw Error('请先填写本次修改说明');if(!$('effectiveFrom').checkValidity()||!$('effectiveFrom').value)throw Error('请选择规则生效月份');list.unshift('本次规则自 '+$('effectiveFrom').value+' 起生效，之前月份保留历史口径');pending=next;$('changes').replaceChildren(...list.map(text=>{const li=document.createElement('li');li.textContent=text;return li;}));$('review').showModal();}catch(e){status(e.message,true);}});
+async function saveConfiguration(next,note){
+ if(busy)return;
+ busy=true;$('save').disabled=true;$('confirm').disabled=true;
+ status('正在保存配置…');
+ try{
+  loaded=await api('/api/configuration',{method:'POST',body:JSON.stringify({
+   version:loaded.version,baseVersion:loaded.baseVersion,editingMonth:loaded.editingMonth,
+   settings:next,note,effectiveFrom:$('effectiveFrom').value,
+  })});
+  render();pending=null;$('review').close();
+  status('配置已保存。');
+ }catch(e){status(e.message,true);}
+ finally{busy=false;$('save').disabled=false;$('confirm').disabled=false;}
+}
+$('save').addEventListener('click',async()=>{
+ try{
+  if(!loaded||busy)return;
+  const next=settings(),list=changes(loaded.settings,next);
+  if(!list.length){status('没有配置变更，无需保存。');return;}
+  const ownersOnly=list.every(item=>item.startsWith('负责人归属：'));
+  if(!ownersOnly){
+   const invalid=[...$('panels').querySelectorAll('input,select,textarea')].find(e=>!e.checkValidity());
+   if(invalid){invalid.focus();throw Error('请检查价格、日期、倍数等字段是否填写完整且范围有效');}
+   if(!$('deduction').value.trim())throw Error('请填写普通渠道扣费比例');
+  }
+  if(!$('effectiveFrom').checkValidity()||!$('effectiveFrom').value)throw Error('请选择规则生效月份');
+  if(ownersOnly){
+   await saveConfiguration(next,$('note').value.trim()||'调整渠道及地市负责人归属');
+   return;
+  }
+  if(!$('note').value.trim()){
+   $('note').focus();
+   throw Error('请在页面底部填写本次修改说明');
+  }
+  list.unshift('本次规则自 '+$('effectiveFrom').value+' 起生效，之前月份保留历史口径');
+  pending=next;
+  $('changes').replaceChildren(...list.map(text=>{const li=document.createElement('li');li.textContent=text;return li;}));
+  $('review').showModal();
+ }catch(e){status(e.message,true);}
+});
 $('cancel').addEventListener('click',()=>$('review').close());
-$('confirm').addEventListener('click',async()=>{if(busy||!pending)return;busy=true;$('confirm').disabled=true;try{loaded=await api('/api/configuration',{method:'POST',body:JSON.stringify({version:loaded.version,baseVersion:loaded.baseVersion,editingMonth:loaded.editingMonth,settings:pending,note:$('note').value,effectiveFrom:$('effectiveFrom').value})});render();pending=null;$('review').close();status('已保存。从所选生效月份起使用新口径，之前月份保留历史口径；已保存结算账本保持原快照。');}catch(e){$('review').close();status(e.message,true);}finally{busy=false;$('confirm').disabled=false;}});
+$('confirm').addEventListener('click',()=>{if(pending)void saveConfiguration(pending,$('note').value);});
 window.addEventListener('beforeunload',e=>{if(dirty){e.preventDefault();e.returnValue='';}});
 const initialTab=new URLSearchParams(location.search).get('tab');
 const initialButton=[...$('tabs').querySelectorAll('[data-tab]')].find(b=>b.dataset.tab===initialTab);if(initialButton)initialButton.click();

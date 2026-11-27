@@ -61,3 +61,16 @@ describe('Home daily trend fallback',()=>{
   await expect(getDailyTrend('qinghai_topup','2026-08')).rejects.toThrow('服务未返回每日趋势');
  })
 })
+
+it('treats an empty owner selection as valid query data',async()=>{
+ const {QueryClient}=await import('@tanstack/react-query')
+ vi.stubGlobal('fetch',vi.fn().mockResolvedValue({ok:true,json:async()=>({dashboards:{}})}))
+ const client=new QueryClient({defaultOptions:{queries:{retry:false}}})
+ const result=await client.fetchQuery({
+  queryKey:['micro_topup','','','邱桂'],
+  queryFn:()=>getDashboard('micro_topup','',undefined,'','邱桂'),
+ })
+ expect(result).toBeNull()
+ expect(client.getQueryState(['micro_topup','','','邱桂'])?.status).toBe('success')
+ client.clear()
+})

@@ -14,6 +14,7 @@ import configuration
 import profile_settings
 import upload_progress
 from web_next import serve_next, embed_module_html
+import rights_profit
 import rights_penalties
 from voucher_recognition import recognize_voucher
 from collections import Counter, defaultdict
@@ -165,6 +166,7 @@ class DashboardHandler(AccountAccess, BaseHTTPRequestHandler):
                 '/workspace.css': 'text/css; charset=utf-8',
                 '/penalties.js': 'text/javascript; charset=utf-8',
                 '/settlement-penalty-hooks.js': 'text/javascript; charset=utf-8',
+                '/settlement-preview.js': 'text/javascript; charset=utf-8',
             }
             if parsed.path in assets:
                 self._send(200, (WEB_ROOT / parsed.path[1:]).read_bytes(), assets[parsed.path])
@@ -183,6 +185,9 @@ class DashboardHandler(AccountAccess, BaseHTTPRequestHandler):
                 return
             if parsed.path == '/api/profile':
                 self._json(200, profile_settings.view())
+                return
+            if parsed.path == '/api/rights-profit':
+                self._json(200, rights_profit.view(parse_qs(parsed.query).get('year', [''])[0]))
                 return
             if parsed.path == '/api/configuration':
                 self._json(200, configuration.view(parse_qs(parsed.query).get('month', [None])[0]))
@@ -220,6 +225,9 @@ class DashboardHandler(AccountAccess, BaseHTTPRequestHandler):
             if parsed.path == '/settlement-statements':
                 self._send(200, (WEB_ROOT / 'settlement-statements.html').read_bytes(), 'text/html; charset=utf-8')
                 return
+            if parsed.path == '/settlement-preview':
+                self._send(200, (WEB_ROOT / 'settlement-preview.html').read_bytes(), 'text/html; charset=utf-8')
+                return
             if parsed.path == '/api/settlement/statements':
                 selected = settlement.valid_month(parse_qs(parsed.query).get('month', [date.today().strftime('%Y-%m')])[0])
                 dashboard = _cached_latest_dashboard('rights_product', int(selected[:4])) or {}
@@ -243,6 +251,33 @@ class DashboardHandler(AccountAccess, BaseHTTPRequestHandler):
                     return
                 self._send(200, content, 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
                            {'Content-Disposition': "attachment; filename=statement.xlsx; filename*=UTF-8''"+quote(statement_filename(month, query.get('channel',[''])[0]), safe='')})
+                return
+            if parsed.path == '/api/settlement/upstream-statement':
+                query = parse_qs(parsed.query)
+                try:
+                    month = settlement.valid_month(query.get('month',[''])[0])
+                    dashboard = _cached_latest_dashboard('rights_product', int(month[:4])) or {}
+                    base = dashboard.get('rightsSettlementRows', dashboard.get('rightsDailyFilterRows', []))
+                    data = settlement.upstream_statement_data(month, base)
+                except ValueError as exc:
+                    self._error(400, str(exc))
+                    return
+                self._json(200, data)
+                return
+            if parsed.path == '/api/settlement/upstream-statement-export':
+                from statement_export import build_upstream_statement_xlsx, upstream_statement_filename
+                query = parse_qs(parsed.query)
+                try:
+                    month = settlement.valid_month(query.get('month',[''])[0])
+                    dashboard = _cached_latest_dashboard('rights_product', int(month[:4])) or {}
+                    base = dashboard.get('rightsSettlementRows', dashboard.get('rightsDailyFilterRows', []))
+                    data = settlement.upstream_statement_data(month, base)
+                    content = build_upstream_statement_xlsx(data)
+                except ValueError as exc:
+                    self._error(400, str(exc))
+                    return
+                self._send(200, content, 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+                           {'Content-Disposition': "attachment; filename=upstream_statement.xlsx; filename*=UTF-8''"+quote(upstream_statement_filename(month), safe='')})
                 return
             if parsed.path == '/settlement-prices':
                 self._send(200, (WEB_ROOT / 'settlement-prices.html').read_bytes(), 'text/html; charset=utf-8')
@@ -270,6 +305,13 @@ class DashboardHandler(AccountAccess, BaseHTTPRequestHandler):
                 result['upstreamPrices'] = load_rules(month+'-01')['upstreamPrices']
                 dashboard = _cached_latest_dashboard('rights_product', int(month[:4])) or {}
                 result['base'] = [r for r in dashboard.get('rightsSettlementRows', dashboard.get('rightsDailyFilterRows', [])) if r['period'].startswith(month)]
+                from rights_retention import rights_billing_counts
+                cohorts = list(dashboard.get('retention', {}).get('rows', []))
+                previous_year = str(int(month[:4]) - 1)
+                if previous_year in dashboard.get('availableYears', []):
+                    previous = _cached_latest_dashboard('rights_product', int(previous_year)) or {}
+                    cohorts.extend(previous.get('retention', {}).get('rows', []))
+                result['billingCounts'] = rights_billing_counts(cohorts, month)
                 settlement.generate_costs(month, result['data'], result['base'], parse_qs(parsed.query).get('reprice') == ['1'])
                 current_penalties = [r for r in rights_penalties.list_records(month) if not r['deleted']]
                 if not result['version'] or parse_qs(parsed.query).get('syncPenalties') == ['1']:
@@ -282,6 +324,9 @@ class DashboardHandler(AccountAccess, BaseHTTPRequestHandler):
                 return
             if parsed.path == '/api/settlement/payouts':
                 self._json(200, settlement.payout_overview())
+                return
+            if parsed.path == '/api/settlement/preview':
+                self._json(200, settlement.preview())
                 return
             if parsed.path == '/api/settlement/voucher':
                 voucher = settlement.get_voucher(parse_qs(parsed.query).get('id', [''])[0])
@@ -377,7 +422,7 @@ class DashboardHandler(AccountAccess, BaseHTTPRequestHandler):
                 query = parse_qs(parsed.query)
                 business_type = query.get("businessType", [""])[0]
                 year_text = query.get("year", [""])[0]
-                if business_type not in {"micro_topup", "manager_topup"}:
+                if business_type not in {"micro_topup", "qinghai_topup", "manager_topup"}:
                     self._error(400, "当前业务暂不支持月度 Excel 摘要")
                     return
                 target_year = int(year_text) if year_text.isdigit() and len(year_text) == 4 else None
@@ -397,10 +442,10 @@ class DashboardHandler(AccountAccess, BaseHTTPRequestHandler):
                         "distributorMonthlyRows": [r for r in dashboard.get("distributorMonthlyRows", []) if r["period"] == selected_month],
                         "entityMonthlyRows": [r for r in dashboard.get("entityMonthlyRows", []) if r["period"] == selected_month]}
                 if dashboard is None:
-                    self._error(404, "小额话费尚未导入数据")
+                    self._error(404, "当前业务尚未导入数据")
                     return
                 workbook = (build_micro_topup_monthly_xlsx(dashboard)
-                            if business_type == "micro_topup"
+                            if business_type in {"micro_topup", "qinghai_topup"}
                             else build_manager_monthly_xlsx(dashboard))
                 export_year = str(dashboard.get("displayYear") or "")
                 self._send(200, workbook,
@@ -478,6 +523,9 @@ class DashboardHandler(AccountAccess, BaseHTTPRequestHandler):
                 return
             if self.path == '/api/profile':
                 self._json(200, profile_settings.save(json.loads(payload)))
+                return
+            if self.path == '/api/rights-profit':
+                self._json(200, rights_profit.save(json.loads(payload)))
                 return
             if self.path == '/api/configuration':
                 self._json(200, configuration.save(json.loads(payload)))

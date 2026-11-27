@@ -52,7 +52,7 @@ export function Login({status}:{status:AuthStatus}){
  }
  return <main className="account-entry">
   <div className="account-login">
-   <header className="account-platform"><span className="account-mark"><ChartNoAxesCombined size={23} aria-hidden="true"/></span>业务数据平台</header>
+   <header className="account-platform"><span className="account-mark"><ChartNoAxesCombined size={23} aria-hidden="true"/></span>经营分析平台</header>
    <div className="account-intro">
     <p className="account-intro-title">业务经营<br/>一处查看</p>
     <p>查看权益产品、话费充值、渠道变化与结算。登录后可访问账号权限范围内的业务。</p>

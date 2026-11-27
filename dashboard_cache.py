@@ -4,8 +4,9 @@ from threading import Condition
 
 
 class DashboardCache:
-    def __init__(self, limit=16):
+    def __init__(self, limit=16, namespace=None):
         self.limit = limit
+        self.namespace = namespace
         self.values = OrderedDict()
         self.pending = set()
         self.condition = Condition()
@@ -23,7 +24,11 @@ class DashboardCache:
                     continue
                 self.pending.add(cache_key)
             try:
-                result = compute()
+                if self.namespace:
+                    from calculation_cache import get_or_build
+                    result = get_or_build(self.namespace, [version, key], compute)
+                else:
+                    result = compute()
                 current = revision()
                 if current == version:
                     with self.condition:

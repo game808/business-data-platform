@@ -24,8 +24,10 @@ def _number_cell(reference: str, value: object, style: int) -> str:
 
 def build_micro_topup_monthly_xlsx(dashboard: dict) -> bytes:
     """Return a formatted XLSX grouped vertically by month, channel and monthly total."""
-    if dashboard.get("businessType") != "micro_topup":
-        raise ValueError("该 Excel 模板仅用于小额话费")
+    if dashboard.get("businessType") not in {"micro_topup", "qinghai_topup"}:
+        raise ValueError("该 Excel 模板仅用于小额话费或青海话费")
+    qinghai = dashboard.get("businessType") == "qinghai_topup"
+    detail_metric = "count" if qinghai else "profit"
     year = str(dashboard.get("displayYear") or dashboard.get("distributorYear") or "")
     grouped: dict[str, list[dict]] = defaultdict(list)
     for row in dashboard.get("distributorMonthlyRows") or []:
@@ -44,7 +46,7 @@ def build_micro_topup_monthly_xlsx(dashboard: dict) -> bytes:
         + _inline_cell("A1", "月份", 1)
         + _inline_cell("B1", "渠道", 1)
         + _inline_cell("C1", "充值金额", 1)
-        + _inline_cell("D1", "利润", 1)
+        + _inline_cell("D1", "充值笔数" if qinghai else "利润", 1)
         + "</row>"
     ]
     merges: list[str] = []
@@ -59,7 +61,7 @@ def build_micro_topup_monthly_xlsx(dashboard: dict) -> bytes:
         total_profit = 0.0
         for item in month_rows:
             amount = float(item.get("amount") or 0)
-            profit = float(item.get("profit") or 0)
+            profit = float(item.get(detail_metric) or 0)
             total_amount += amount
             total_profit += profit
             xml_rows.append(

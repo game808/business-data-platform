@@ -108,7 +108,7 @@ class RefundTests(unittest.TestCase):
                 "refundCount": 1000, "amount": 30000, "asOf": "2026-09-03",
                 "unmatchedCount": 0, "invalidAmountCount": 0, "repeatedCount": 0}]},
             "retention": {"rows": [{"cohortMonth": "2026-08", "product": "山西产品",
-                "stages": {"T1": {"retainedCount": 4000, "retentionRate": .5,
+                "stages": {"T2": {"retainedCount": 4000, "retentionRate": .5,
                                      "retentionMonth": "2026-09"}}}]}}
         row = build_cohort_overview(dashboard)["rows"][0]
         self.assertEqual(row["refundRate"], .125)

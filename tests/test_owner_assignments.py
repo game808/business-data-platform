@@ -47,6 +47,9 @@ class OwnerAssignmentsTests(unittest.TestCase):
             self.assertEqual(data['monthly']['count'], count)
             self.assertEqual(data['monthly']['amount'], amount)
             self.assertEqual(data['currentMonthDailyRows'][0]['amount'], amount)
+            split = data['purchaseChannelBreakdown']['monthly']
+            self.assertEqual(sum(item['amount'] or 0 for item in split), amount)
+            self.assertEqual(sum(item['count'] for item in split), count)
         self.assertIsNone(self.dashboard('micro_topup', rows, '陈哲'))
         self.assertEqual(rows, before)
 
@@ -56,9 +59,9 @@ class OwnerAssignmentsTests(unittest.TestCase):
                 for index, (city, name, amount) in enumerate([
                     ('西宁', '刘述伟', 10), ('海东', '其他经理', 20), ('新地市', '未列名经理', 30)])]
         self.assertEqual(self.dashboard('manager_topup', rows)['monthly']['amount'], 60)
-        self.assertEqual(self.dashboard('manager_topup', rows, '邱桂')['monthly']['amount'], 10)
+        self.assertIsNone(self.dashboard('manager_topup', rows, '邱桂'))
         self.assertEqual(self.dashboard('manager_topup', rows, '曾园')['monthly']['amount'], 20)
-        self.assertEqual(self.dashboard('manager_topup', rows, 'unassigned')['monthly']['amount'], 30)
+        self.assertEqual(self.dashboard('manager_topup', rows, 'unassigned')['monthly']['amount'], 40)
 
     def test_assignments_persist_and_reject_invalid_owners(self):
         self.assertEqual(configuration.view()['settings']['ownerAssignments']['micro_topup']['渠道甲'], '邱桂')
@@ -92,6 +95,28 @@ class OwnerAssignmentsTests(unittest.TestCase):
                 handler.do_GET()
                 compute.assert_called_once_with('micro_topup', 2026, None, '邱桂')
                 handler._error.assert_not_called()
+
+    def test_purchase_channels_group_actual_names_and_keep_month_scope(self):
+        from datetime import date
+        from decimal import Decimal
+        points = [
+            {'date': date(2026, 11, 1), 'channel': '全国移动小额', 'amount': Decimal('0.10'), 'profit': Decimal('0.01'), 'count': 2},
+            {'date': date(2026, 11, 2), 'channel': '全国话费(快快收)', 'amount': Decimal('0.20'), 'profit': Decimal('0.02'), 'count': 3},
+            {'date': date(2026, 11, 3), 'channel': '润谱(54)', 'amount': Decimal('0.30'), 'profit': None, 'count': 4},
+            {'date': date(2026, 10, 1), 'channel': '润普', 'amount': Decimal('0.40'), 'profit': Decimal('0.04'), 'count': 1},
+            {'date': date(2026, 11, 4), 'channel': '其他供应商', 'amount': Decimal('0.50'), 'profit': Decimal('0.05'), 'count': 1},
+        ]
+        points.append({'date': date(2026, 11, 5), 'channel': '青海移动(文航)',
+                       'amount': Decimal('10'), 'profit': Decimal('1'), 'count': 2})
+        result = {row['name']: row for row in dashboards._micro_purchase_breakdown(points, '2026-11')}
+        self.assertEqual(result['青海移动（文航）']['amount'], 10)
+        self.assertEqual(result['工号']['count'], 2)
+        self.assertEqual(result['快快']['amount'], .2)
+        self.assertEqual(result['美成']['amount'], .3)
+        self.assertIsNone(result['美成']['profit'])
+        self.assertEqual(result['其他']['amount'], .5)
+        yearly = {row['name']: row for row in dashboards._micro_purchase_breakdown(points, '2026')}
+        self.assertEqual(yearly['美成']['amount'], .7)
 
     def test_owner_roster_has_one_backend_source(self):
         from owner_assignments import OWNERS, options

@@ -182,7 +182,7 @@ def save_ledger(request):
                 due = text(row.get('dueDate', ''))
                 if due:
                     date.fromisoformat(due)
-                clean[kind].append({'product': product, 'unitPrice': money(row.get('unitPrice')),
+                clean[kind].append({'product': product, 'unitPrice': money(row.get('unitPrice'), True),
                     'actualIncome': money(row.get('actualIncome'), True),
                     'refundDeduction': money(row.get('refundDeduction', 0)),
                     'costsConfirmed': row.get('costsConfirmed') is True, 'dueDate': due,
@@ -269,9 +269,9 @@ def save_ledger(request):
     from business_rules import rules_revision
     import configuration_store
     configuration_snapshot = configuration_store.for_date(month+'-01')
-    net_income = sum((Decimal(p['actualIncome']) if p['actualIncome'] is not None else Decimal(p['unitPrice']) * (p.get('bookingCount') or 0)) - Decimal(p['refundDeduction']) - Decimal(p.get('penaltyDeduction') or '0') for p in clean['products'])
+    net_income = sum((Decimal(p['actualIncome']) if p['actualIncome'] is not None else Decimal(p['unitPrice'] or '0') * (p.get('bookingCount') or 0)) - Decimal(p['refundDeduction']) - Decimal(p.get('penaltyDeduction') or '0') for p in clean['products'])
     expense = sum((cost_total(c) for c in clean['costs']),Decimal(0))
-    income_known = all(p['actualIncome'] is not None or p.get('bookingCount') is not None for p in clean['products'])
+    income_known = all(p['actualIncome'] is not None or (p['unitPrice'] is not None and p.get('bookingCount') is not None) for p in clean['products'])
     costs_known = all(cost_is_complete(c) for c in clean['costs'])
     clean['calculationAudit'] = {'status':'confirmed' if clean['products'] and income_known and costs_known and all(p['actualIncome'] is not None and p['costsConfirmed'] for p in clean['products']) else 'provisional','configurationVersion':configuration_snapshot['version'],
         'rulesHash':rules_revision(month+'-01'), 'netIncome':str(net_income) if income_known else None,'knownCost':str(expense),
@@ -280,6 +280,9 @@ def save_ledger(request):
     action = request.get('action', 'draft')
     if action not in ('draft', 'confirm'):
         raise ValueError('核算操作无效')
+    missing_prices = [p['product'] for p in clean['products'] if p['unitPrice'] is None and p['actualIncome'] is None]
+    if action == 'confirm' and missing_prices:
+        raise ValueError('以下产品上游结算单价待补：' + '、'.join(missing_prices) + '；可先保存草稿，补齐单价或确认收入后再确认核算')
     if action == 'confirm' and (not clean['products'] or not costs_known or not income_known or clean.get('penaltyIssues')):
         raise ValueError('请先补齐办理量、费用价格及计费笔数，并核对扣罚后再确认；可先保存草稿')
     clean['workflowStatus'] = 'confirmed' if action == 'confirm' else 'draft'
@@ -492,6 +495,59 @@ def statement_data(month, channel, base=None):
             details.append({'start': month+'-01', 'end': end, 'product': (cost['product']+' · ' if cost['product'] else '')+cost['label'],
                             'quantity': None, 'price': None, 'total': str(total)})
     return {**header, 'details': details, 'end': end, 'issuer': '四川中恒佳科技有限公司'}
+
+
+def upstream_statement_data(month, base=None):
+    """上游应收对账单：逐产品列净应收、退费扣款、扣罚、已回款与未回款。"""
+    import calendar
+    valid_month(month)
+    snapshot = load_ledger(month)
+    if not snapshot['version'] and base is not None:
+        data = {'products': [], 'costs': [], 'events': []}
+        generate_costs(month, data, [r for r in base if r['period'].startswith(month)])
+        import rights_penalties
+        data['penalties'] = [r for r in rights_penalties.list_records(month) if not r['deleted']]
+        rights_penalties.apply_snapshot(data, month, strict=True)
+        products = data.get('products', [])
+        events = data.get('events', [])
+    else:
+        products = snapshot['data'].get('products', [])
+        events = snapshot['data'].get('events', [])
+    if not products:
+        raise ValueError('该月份没有上游产品结算数据，请先保存月度核算或上传办理数据')
+    end = month + '-' + str(calendar.monthrange(int(month[:4]), int(month[5:]))[1])
+    details = []
+    total_net = Decimal(0)
+    total_received = Decimal(0)
+    for p in products:
+        unit_price = p.get('unitPrice')
+        booking_count = p.get('bookingCount')
+        income = None
+        if p.get('actualIncome') is not None:
+            income = Decimal(str(p['actualIncome']))
+        elif unit_price not in ('', None) and booking_count is not None:
+            income = Decimal(str(unit_price)) * int(booking_count)
+        deduction = Decimal(str(p.get('refundDeduction') or '0')) + Decimal(str(p.get('penaltyDeduction') or '0'))
+        net = (income - deduction) if income is not None else None
+        received = sum((Decimal(str(e['amount'])) for e in events
+                        if e.get('kind') == 'payment' and e.get('confirmed') and e.get('product') == p['product']), Decimal(0))
+        total_net += net or Decimal(0)
+        total_received += received
+        details.append({
+            'product': p['product'],
+            'quantity': booking_count,
+            'price': None if unit_price in ('', None) else str(Decimal(str(unit_price))),
+            'income': str(income) if income is not None else None,
+            'refundDeduction': str(Decimal(str(p.get('refundDeduction') or '0'))),
+            'penaltyDeduction': str(Decimal(str(p.get('penaltyDeduction') or '0'))),
+            'net': str(net) if net is not None else None,
+            'received': str(received),
+            'outstanding': str(net - received) if net is not None else None,
+        })
+    return {'month': month, 'end': end, 'issuer': '四川中恒佳科技有限公司',
+            'details': details, 'totalNet': str(total_net),
+            'totalReceived': str(total_received),
+            'totalOutstanding': str(total_net - total_received)}
 
 
 def save_price(request):
@@ -723,3 +779,192 @@ def get_voucher(voucher_id):
 def list_vouchers():
     with storage._connection() as db:
         return [dict(r) for r in db.execute('SELECT id,name,mime,created_at FROM rights_vouchers ORDER BY created_at DESC')]
+
+
+def _preview_cost_sources():
+    """预取结算预览所需的成本数据源（按年份缓存 rights_profit.view 的结果）。
+
+    返回 dict: year -> {'refunds': {product: {month: amount}}, 'assumptions': {product: {month: fields}},
+                       'development': {product: {month: {accountCost, unlockCost}}}}
+    """
+    import rights_profit
+    with storage._connection() as db:
+        ledger_months = [r['month'] for r in db.execute('SELECT month FROM rights_ledgers')]
+    years = sorted({m[:4] for m in ledger_months})
+    cache = {}
+    for year in years:
+        if not re.fullmatch(r'\d{4}', year):
+            continue
+        view = rights_profit.view(year)
+        # 实际退费（元，不乘系数）
+        refunds = {}
+        for product, months in (view.get('actualRefunds') or {}).items():
+            for month, entry in months.items():
+                amount = entry.get('amount')
+                if amount is not None:
+                    refunds.setdefault(product, {})[month] = Decimal(str(amount))
+        # 权益假设表（扣罚/破解/工号/坐席/流量包，manual_ 优先）
+        assumptions = view.get('products', {})
+        # 山西开发成本（工号=eligible×1，破解=eligible×0.5，单位与权益模型一致）
+        development = view.get('shanxiDevelopmentCosts', {})
+        cache[year] = {'refunds': refunds, 'assumptions': assumptions, 'development': development}
+    return cache
+
+
+def preview():
+    """结算预览：按产品汇总所有已保存月份的总收入、总成本、总利润、利润率，含每月明细。
+
+    收入口径与结算中心 compute() 一致：
+    - 产品月净收入 = (actualIncome 或 unitPrice*bookingCount) - refundDeduction - penaltyDeduction
+
+    成本口径 = 平台所有「实际录入/实际发生」的成本之和，按类别拆分：
+    - 推广费（投流）= 结算中心 costs（label 含"推广"）的 cost_total
+    - 破解费 = 结算中心 costs（label 含"破解"）的 cost_total
+    - 退费 = 上传的实际退费登记金额（不乘系数）
+    - 扣罚 = 权益假设表 penalty（manual_penalty 优先）
+    - 工号成本 = 山西产品取发展单数×1（development.accountCost），其他取假设表 accountCost
+    - 破解成本 = 山西产品取发展单数×0.5（development.unlockCost），其他取假设表 unlockCost
+    - 坐席成本 = 权益假设表 seatCost；流量包成本 = 权益假设表 trafficCost
+    均取实际录入值，不做预估、不乘系数。
+    """
+    with storage._connection() as db:
+        ledgers = [dict(r) for r in db.execute(
+            'SELECT month,payload FROM rights_ledgers ORDER BY month DESC')]
+    months = sorted({r['month'] for r in ledgers}, reverse=True)
+    cost_sources = _preview_cost_sources()
+    products = {}   # product -> {income, cost, profit, breakdown..., months: [...]}
+    totals = {'income': Decimal(0), 'cost': Decimal(0), 'profit': Decimal(0)}
+    for row in ledgers:
+        month = row['month']
+        year = month[:4]
+        src = cost_sources.get(year, {})
+        refunds = src.get('refunds', {})
+        assumptions = src.get('assumptions', {})
+        development = src.get('development', {})
+        data = json.loads(row['payload'])
+        prod_list = data.get('products', [])
+        costs = data.get('costs', [])
+        for p in prod_list:
+            name = p['product']
+            income = None
+            if p.get('actualIncome') is not None:
+                income = Decimal(str(p['actualIncome']))
+            elif p.get('unitPrice') not in ('', None) and p.get('bookingCount') is not None:
+                income = Decimal(str(p['unitPrice'])) * int(p['bookingCount'])
+            # 结算中心产品自身的退费/扣罚（收入侧扣减，仍单独列示）
+            refund_deduction = Decimal(str(p.get('refundDeduction') or '0'))
+            penalty_deduction = Decimal(str(p.get('penaltyDeduction') or '0'))
+            deduction = refund_deduction + penalty_deduction
+            net = (income - deduction) if income is not None else None
+
+            # 成本拆分
+            promo = Decimal(0); crack = Decimal(0); other_fee = Decimal(0); fee_penalty = Decimal(0)
+            for c in costs:
+                if c.get('product') != name:
+                    continue
+                total = cost_total(c)
+                label = (c.get('label') or '').strip()
+                if '破解' in label:
+                    crack += total
+                elif '推广' in label:
+                    promo += total
+                else:
+                    other_fee += total
+                fee_penalty += Decimal(str(c.get('penaltyDeduction') or '0'))
+            # 权益假设表字段（manual_ 优先）
+            asm = (assumptions.get(name) or {}).get(month, {})
+            def asm_val(field):
+                manual = asm.get('manual_' + field)
+                if manual is not None:
+                    return Decimal(str(manual))
+                val = asm.get(field)
+                return Decimal(str(val)) if val is not None else Decimal(0)
+            penalty_cost = asm_val('penalty')
+            seat_cost = asm_val('seatCost')
+            traffic_cost = asm_val('trafficCost')
+            # 工号/破解成本：山西取发展单数，其他取假设表
+            dev = (development.get(name) or {}).get(month, {})
+            if name and '山西' in name:
+                account_cost = Decimal(str(dev.get('accountCost') or 0))
+                unlock_cost = Decimal(str(dev.get('unlockCost') or 0))
+            else:
+                account_cost = asm_val('accountCost')
+                unlock_cost = asm_val('unlockCost')
+            # 实际退费（元）
+            refund_cost = refunds.get(name, {}).get(month, Decimal(0))
+            if refund_cost is None:
+                refund_cost = Decimal(0)
+
+            total_cost = (promo + crack + other_fee + refund_cost + penalty_cost
+                          + account_cost + unlock_cost + seat_cost + traffic_cost)
+            profit = (net - total_cost) if net is not None else None
+            margin = None
+            if profit is not None and net not in (None, 0):
+                margin = profit / net
+
+            entry = products.setdefault(name, {'product': name, 'income': Decimal(0),
+                'cost': Decimal(0), 'profit': Decimal(0), 'marginIncome': Decimal(0),
+                'marginProfit': Decimal(0), 'refund': Decimal(0), 'penalty': Decimal(0),
+                'promotion': Decimal(0), 'crack': Decimal(0), 'otherCost': Decimal(0),
+                'accountCost': Decimal(0), 'unlockCost': Decimal(0),
+                'seatCost': Decimal(0), 'trafficCost': Decimal(0), 'months': []})
+            entry['income'] += net or Decimal(0)
+            entry['cost'] += total_cost
+            entry['profit'] += profit or Decimal(0)
+            entry['refund'] += refund_cost
+            entry['penalty'] += penalty_cost + fee_penalty
+            entry['promotion'] += promo
+            entry['crack'] += crack
+            entry['otherCost'] += other_fee
+            entry['accountCost'] += account_cost
+            entry['unlockCost'] += unlock_cost
+            entry['seatCost'] += seat_cost
+            entry['trafficCost'] += traffic_cost
+            if net is not None:
+                entry['marginIncome'] += net
+            entry['marginProfit'] += profit or Decimal(0)
+            entry['months'].append({
+                'month': month,
+                'income': str(net) if net is not None else None,
+                'cost': str(total_cost),
+                'refund': str(refund_cost),
+                'penalty': str(penalty_cost + fee_penalty),
+                'promotion': str(promo),
+                'crack': str(crack),
+                'otherCost': str(other_fee),
+                'accountCost': str(account_cost),
+                'unlockCost': str(unlock_cost),
+                'seatCost': str(seat_cost),
+                'trafficCost': str(traffic_cost),
+                'profit': str(profit) if profit is not None else None,
+                'margin': str(margin.quantize(Decimal('0.0001'))) if margin is not None else None,
+            })
+            totals['income'] += net or Decimal(0)
+            totals['cost'] += total_cost
+            totals['profit'] += profit or Decimal(0)
+    rows = []
+    for name, entry in products.items():
+        margin = (entry['marginProfit'] / entry['marginIncome']) if entry['marginIncome'] not in (Decimal(0), None) and entry['marginIncome'] != Decimal(0) else None
+        rows.append({
+            'product': name,
+            'income': str(entry['income']),
+            'cost': str(entry['cost']),
+            'profit': str(entry['profit']),
+            'margin': str(margin.quantize(Decimal('0.0001'))) if margin is not None else None,
+            'refund': str(entry['refund']),
+            'penalty': str(entry['penalty']),
+            'promotion': str(entry['promotion']),
+            'crack': str(entry['crack']),
+            'otherCost': str(entry['otherCost']),
+            'accountCost': str(entry['accountCost']),
+            'unlockCost': str(entry['unlockCost']),
+            'seatCost': str(entry['seatCost']),
+            'trafficCost': str(entry['trafficCost']),
+            'months': sorted(entry['months'], key=lambda m: m['month'], reverse=True),
+        })
+    rows.sort(key=lambda r: Decimal(r['profit']), reverse=True)
+    total_margin = (totals['profit'] / totals['income']) if totals['income'] else None
+    return {'months': months, 'products': rows,
+            'totals': {'income': str(totals['income']), 'cost': str(totals['cost']),
+                       'profit': str(totals['profit']),
+                       'margin': str(total_margin.quantize(Decimal('0.0001'))) if total_margin is not None else None}}

@@ -17,7 +17,7 @@ from web_next import frontend_is_stale
 
 
 def main():
-    parser=argparse.ArgumentParser(description='业务数据平台')
+    parser=argparse.ArgumentParser(description='经营分析平台')
     parser.add_argument('--host',default=os.environ.get('DASHBOARD_HOST','127.0.0.1'))
     parser.add_argument('--port',type=int,default=int(os.environ.get('DASHBOARD_PORT','8766')))
     parser.add_argument('--no-browser',action='store_true')

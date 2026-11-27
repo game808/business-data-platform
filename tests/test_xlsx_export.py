@@ -35,6 +35,24 @@ class XlsxExportTests(unittest.TestCase):
         self.assertEqual(float(values["C6"]), 80)
         self.assertIn('rgb="FF3F9DD3"', styles)
 
+    def test_qinghai_exports_all_channels_and_exact_totals(self):
+        rows = [{"period": "2026-11", "distributor": f"渠道{i}", "amount": 100.25 + i,
+                 "count": i + 1, "profit": -999} for i in range(45)]
+        payload = build_micro_topup_monthly_xlsx({
+            "businessType": "qinghai_topup", "displayYear": "2026",
+            "distributorMonthlyRows": rows,
+        })
+        with zipfile.ZipFile(io.BytesIO(payload)) as archive:
+            sheet = ElementTree.fromstring(archive.read("xl/worksheets/sheet1.xml"))
+        text = ElementTree.tostring(sheet, encoding="unicode")
+        self.assertIn("充值笔数", text)
+        self.assertNotIn("利润", text)
+        self.assertIn("渠道44", text)
+        values = {cell.attrib["r"]: float(cell.findtext("x:v", namespaces=NS))
+                  for cell in sheet.findall(".//x:c", NS) if cell.find("x:v", NS) is not None}
+        self.assertEqual(values["C47"], sum(row["amount"] for row in rows))
+        self.assertEqual(values["D47"], sum(row["count"] for row in rows))
+
     def test_manager_summary_has_month_pairs_and_future_zeroes(self):
         dashboard = {
             "businessType": "manager_topup", "displayYear": "2026",

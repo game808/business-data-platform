@@ -4,7 +4,7 @@ import io
 import re
 import zipfile
 from datetime import datetime, timedelta
-from decimal import Decimal
+from decimal import Decimal, InvalidOperation
 from xml.etree import ElementTree as ET
 
 NS = 'http://schemas.openxmlformats.org/spreadsheetml/2006/main'
@@ -133,3 +133,135 @@ def build_statement_xlsx(data):
                     content = ET.tostring(workbook, encoding='utf-8', xml_declaration=True)
                 output.writestr(entry, content)
         return result.getvalue()
+
+
+def upstream_statement_filename(month):
+    year, month_number = month.split("-")
+    return f"{year}.{int(month_number)}月上游应收对账单.xlsx"
+
+
+def build_upstream_statement_xlsx(data):
+    """上游应收对账单 Excel：逐产品列净应收、扣款、已回款与未回款。"""
+    from html import escape
+    details = data.get('details', [])
+    if not details:
+        raise ValueError('无可生成的上游结算明细')
+    headers = ['产品名称', '计费人数', '结算单价（元）', '结算收入（元）', '退费扣款（元）',
+               '产品扣罚（元）', '净应收（元）', '已回款（元）', '未回款（元）']
+    col_count = len(headers)
+
+    def money_cell(value):
+        if value is None or value == '':
+            return None
+        try:
+            return Decimal(str(value))
+        except (InvalidOperation, ValueError):
+            return str(value)
+
+    def to_number(value):
+        try:
+            return Decimal(str(value))
+        except (InvalidOperation, ValueError):
+            return value
+
+    xml_rows = []
+    # 标题行
+    title = f"{data.get('issuer', '')}上游应收对账单"
+    xml_rows.append('<row r="1" ht="30" customHeight="1">' +
+                    _inline_cell('A1', title, 1) + '</row>')
+    # 结算期间
+    period = f"结算期间：{data.get('month', '')}-01 至 {data.get('end', '')}"
+    xml_rows.append('<row r="2" ht="22" customHeight="1">' +
+                    _inline_cell('A2', period, 2) + '</row>')
+    # 表头
+    header_cells = ''.join(_inline_cell(f'{_col_letter(i)}{3}', headers[i], 1)
+                           for i in range(col_count))
+    xml_rows.append(f'<row r="3" ht="24" customHeight="1">{header_cells}</row>')
+    # 明细
+    row_number = 4
+    numeric_cols = {2, 3, 4, 5, 6, 7, 8}  # 金额及人数列为数字
+    for d in details:
+        values = [d.get('product'), d.get('quantity') if d.get('quantity') is not None else '—',
+                  money_cell(d.get('price')), money_cell(d.get('income')),
+                  money_cell(d.get('refundDeduction')), money_cell(d.get('penaltyDeduction')),
+                  money_cell(d.get('net')), money_cell(d.get('received')),
+                  money_cell(d.get('outstanding'))]
+        cells = ''.join(
+            _number_cell(f'{_col_letter(i)}{row_number}', v, 4)
+            if i in numeric_cols and v is not None and not isinstance(v, str)
+            else _inline_cell(f'{_col_letter(i)}{row_number}', v if v is not None else '—', 3)
+            for i, v in enumerate(values))
+        xml_rows.append(f'<row r="{row_number}" ht="23" customHeight="1">{cells}</row>')
+        row_number += 1
+    # 合计行
+    total_values = ['合计', None, None, None, None, None,
+                    to_number(data.get('totalNet')), to_number(data.get('totalReceived')),
+                    to_number(data.get('totalOutstanding'))]
+    total_cells = ''.join(
+        _number_cell(f'{_col_letter(i)}{row_number}', v, 6)
+        if i >= 6 and v is not None and not isinstance(v, str)
+        else _inline_cell(f'{_col_letter(i)}{row_number}', v if v is not None else '—', 5)
+        for i, v in enumerate(total_values))
+    xml_rows.append(f'<row r="{row_number}" ht="24" customHeight="1">{total_cells}</row>')
+
+    merges = [f'A1:{_col_letter(col_count - 1)}1', f'A2:{_col_letter(col_count - 1)}2']
+    merge_xml = (f'<mergeCells count="{len(merges)}">' +
+                 ''.join(f'<mergeCell ref="{r}"/>' for r in merges) + '</mergeCells>')
+    col_widths = ''.join(
+        f'<col min="{i + 1}" max="{i + 1}" width="{18 if i == 0 else 13}" customWidth="1"/>'
+        for i in range(col_count))
+    sheet_xml = ('<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
+                 '<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">'
+                 '<sheetViews><sheetView workbookViewId="0" showGridLines="0">'
+                 '<pane ySplit="3" topLeftCell="A4" activePane="bottomLeft" state="frozen"/>'
+                 '</sheetView></sheetViews>'
+                 '<sheetFormatPr defaultRowHeight="20"/>'
+                 f'<cols>{col_widths}</cols>'
+                 f'<sheetData>{"".join(xml_rows)}</sheetData>{merge_xml}'
+                 '<pageMargins left="0.35" right="0.35" top="0.5" bottom="0.5" header="0.2" footer="0.2"/>'
+                 '<pageSetup orientation="landscape" fitToWidth="1" fitToHeight="0"/>'
+                 '</worksheet>')
+    styles_xml = '''<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">
+  <numFmts count="1"><numFmt numFmtId="164" formatCode="#,##0.00"/></numFmts>
+  <fonts count="3">
+    <font><sz val="11"/><name val="Arial"/><family val="2"/></font>
+    <font><b/><color rgb="FFFFFFFF"/><sz val="14"/><name val="Microsoft YaHei"/></font>
+    <font><b/><color rgb="FFFFFFFF"/><sz val="12"/><name val="Microsoft YaHei"/></font>
+  </fonts>
+  <fills count="5">
+    <fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill>
+    <fill><patternFill patternType="solid"><fgColor rgb="FF3F9DD3"/><bgColor indexed="64"/></patternFill></fill>
+    <fill><patternFill patternType="solid"><fgColor rgb="FFFFFBF5"/><bgColor indexed="64"/></patternFill></fill>
+    <fill><patternFill patternType="solid"><fgColor rgb="FFF5F9FC"/><bgColor indexed="64"/></patternFill></fill>
+  </fills>
+  <borders count="2"><border/><border><left style="thin"><color rgb="FFB7D7EB"/></left><right style="thin"><color rgb="FFB7D7EB"/></right><top style="thin"><color rgb="FFB7D7EB"/></top><bottom style="thin"><color rgb="FFB7D7EB"/></bottom></border></borders>
+  <cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs>
+  <cellXfs count="7">
+    <xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/>
+    <xf numFmtId="0" fontId="1" fillId="2" borderId="1" xfId="0" applyAlignment="1"><alignment horizontal="center" vertical="center"/></xf>
+    <xf numFmtId="0" fontId="0" fillId="4" borderId="1" xfId="0" applyAlignment="1"><alignment horizontal="center" vertical="center"/></xf>
+    <xf numFmtId="0" fontId="0" fillId="3" borderId="1" xfId="0" applyAlignment="1"><alignment horizontal="center" vertical="center"/></xf>
+    <xf numFmtId="164" fontId="0" fillId="3" borderId="1" xfId="0" applyNumberFormat="1" applyAlignment="1"><alignment horizontal="right" vertical="center"/></xf>
+    <xf numFmtId="0" fontId="2" fillId="2" borderId="1" xfId="0" applyAlignment="1"><alignment horizontal="center" vertical="center"/></xf>
+    <xf numFmtId="164" fontId="2" fillId="2" borderId="1" xfId="0" applyNumberFormat="1" applyAlignment="1"><alignment horizontal="right" vertical="center"/></xf>
+  </cellXfs>
+  <cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles>
+</styleSheet>'''
+    from xlsx_export import _package_workbook
+    return _package_workbook(sheet_xml, styles_xml, '上游应收对账单')
+
+
+def _col_letter(index):
+    from xlsx_export import _column_name
+    return _column_name(index + 1)
+
+
+def _inline_cell(reference, value, style):
+    from xlsx_export import _inline_cell as _ic
+    return _ic(reference, value, style)
+
+
+def _number_cell(reference, value, style):
+    from xlsx_export import _number_cell as _nc
+    return _nc(reference, value, style)

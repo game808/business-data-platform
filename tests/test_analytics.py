@@ -274,7 +274,7 @@ class AnalyticsTests(unittest.TestCase):
             "fileName": "客户经理.xlsx", "records": rows,
             "schema": {"businessType": "manager_topup"},
         })
-        self.assertEqual([row["客户经理"] for row in records], ["刘述伟", "刘述伟", "其他经理"])
+        self.assertEqual([row["客户经理"] for row in records], ["其他经理"])
         self.assertEqual(scope["excludedManagerRows"], 0)
 
     def test_henan_happy_profit_ignores_six_percent_fee(self):
@@ -511,9 +511,12 @@ class AnalyticsTests(unittest.TestCase):
         result = _build_rights_retention([newest, older], dashboard)
         row = result["rows"][0]
         self.assertEqual(row["baseCount"], 100)
-        self.assertEqual(row["stages"]["T1"]["retainedCount"], 75)
-        self.assertAlmostEqual(row["stages"]["T1"]["retentionRate"], 0.75)
-        self.assertAlmostEqual(row["stages"]["T2"]["retentionRate"], 0.6)
+        # T1 = 办理当月（原始办理量），T2 = 次月，T3 = 第 2 个月
+        self.assertEqual(row["stages"]["T1"]["retainedCount"], 100)
+        self.assertAlmostEqual(row["stages"]["T1"]["retentionRate"], 1.0)
+        self.assertEqual(row["stages"]["T2"]["retainedCount"], 75)
+        self.assertAlmostEqual(row["stages"]["T2"]["retentionRate"], 0.75)
+        self.assertAlmostEqual(row["stages"]["T3"]["retentionRate"], 0.6)
 
     def test_phone_retention_matches_booking_and_deduplicates_phone(self):
         dashboard = {
@@ -546,9 +549,9 @@ class AnalyticsTests(unittest.TestCase):
         }
         result = _build_rights_retention([retention, bookings], dashboard)
         rows = {row["product"]: row for row in result["rows"]}
-        self.assertEqual(rows["产品A"]["stages"]["T1"]["retainedCount"], 1)
-        self.assertAlmostEqual(rows["产品A"]["stages"]["T1"]["retentionRate"], 0.5)
-        self.assertEqual(rows["产品B"]["stages"]["T1"]["retainedCount"], 1)
+        self.assertEqual(rows["产品A"]["stages"]["T2"]["retainedCount"], 1)
+        self.assertAlmostEqual(rows["产品A"]["stages"]["T2"]["retentionRate"], 0.5)
+        self.assertEqual(rows["产品B"]["stages"]["T2"]["retainedCount"], 1)
         self.assertEqual(result["quality"]["duplicatePhoneRows"], 1)
         self.assertEqual(result["quality"]["unmatchedPhoneRows"], 1)
         self.assertEqual(result["quality"]["missingPhoneRows"], 1)
@@ -568,7 +571,7 @@ class AnalyticsTests(unittest.TestCase):
             "records": [{"手机号": "13800000001"}],
         }
         result = _build_rights_retention([retention, bookings], dashboard)
-        self.assertEqual(result["rows"][0]["stages"]["T1"]["retentionMonth"], "2026-09")
+        self.assertEqual(result["rows"][0]["stages"]["T2"]["retentionMonth"], "2026-09")
         self.assertEqual(result["quality"]["inferredCohortRows"], 1)
 
     def test_phone_retention_recognizes_headers_per_worksheet(self):
@@ -591,7 +594,7 @@ class AnalyticsTests(unittest.TestCase):
                 {"手机号": "13800000999", "发放时间": "2026-09-01", "__工作表__": "产品B"},
             ]}
         result = _build_rights_retention([retention, bookings], dashboard)
-        retained = {row["product"]: row["stages"]["T1"]["retainedCount"] for row in result["rows"]}
+        retained = {row["product"]: row["stages"]["T2"]["retainedCount"] for row in result["rows"]}
         self.assertEqual(retained, {"产品A": 1, "产品B": 1})
         self.assertEqual(result["quality"]["matchedPhoneRows"], 2)
         self.assertEqual(result["quality"]["unmatchedPhoneRows"], 1)

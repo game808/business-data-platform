@@ -127,22 +127,24 @@ class CalculationRegressions(unittest.TestCase):
     def test_retention_filename_prevents_latest_month_drift(self):
         result = self.retention([{'手机号': '13800000001', '产品名称': '产品A'}], '9月留存.xlsx')
         august = next(r for r in result['rows'] if r['cohortMonth'] == '2026-08' and r['product'] == '产品A')
-        self.assertEqual(august['stages']['T1']['retentionMonth'], '2026-09')
-        self.assertFalse(any(r['stages'] for r in result['rows'] if r['cohortMonth'] == '2026-09'))
+        self.assertEqual(august['stages']['T2']['retentionMonth'], '2026-09')
+        # 2026-09 作为办理月不应误纳留存（除补的 T1 办理当月外无留存）
+        september = next(r for r in result['rows'] if r['cohortMonth'] == '2026-09' and r['product'] == '产品A')
+        self.assertEqual(list(september['stages'].keys()), ['T1'])
 
     def test_retention_t2_and_ambiguous_month(self):
         result = self.retention([{'手机号': '13800000001', '产品名称': '产品B', '办理月份': '2026-08', '留存月份': '2026-10'}])
         row = next(r for r in result['rows'] if r['product'] == '产品B' and r['cohortMonth'] == '2026-08')
-        self.assertEqual(row['stages']['T2']['retainedCount'], 1)
+        self.assertEqual(row['stages']['T3']['retainedCount'], 1)
         unknown = self.retention([{'手机号': '13800000001'}])
         self.assertEqual(unknown['quality']['invalidRows'], 1)
-        self.assertFalse(any(r['stages'] for r in unknown['rows']))
+        self.assertFalse(any(k != 'T1' for r in unknown['rows'] for k in r['stages']))
 
     def test_invalid_aggregate_retention(self):
         for count in [-1, 0.5, 2]:
             result = self.retention([{'产品名称': '产品A', '办理月份': '2026-08', '留存月份': '2026-09', '留存量': count}])
             self.assertEqual(result['quality']['invalidRows'], 1)
-            self.assertFalse(any(r['stages'] for r in result['rows']))
+            self.assertFalse(any(k != 'T1' for r in result['rows'] for k in r['stages']))
 
     def test_milliseconds_and_legacy_midnight(self):
         self.assertEqual(str(settlement.pricing_timestamp('2026-09-14 14:30:00.123')[0]), '2026-09-14 14:30:00.123000')

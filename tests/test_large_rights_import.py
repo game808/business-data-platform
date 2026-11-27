@@ -82,8 +82,8 @@ class LargeRightsImportTests(unittest.TestCase):
         self.assertEqual(result['channelScope']['excludedRows'],0)
         august=next(r for r in result['retention']['rows'] if r['cohortMonth']=='2026-08')
         self.assertEqual(august['baseCount'],7173)
-        self.assertEqual(august['stages']['T1']['retainedCount'],4205)
-        self.assertAlmostEqual(august['stages']['T1']['retentionRate'],4205/7173)
+        self.assertEqual(august['stages']['T2']['retainedCount'],4205)
+        self.assertAlmostEqual(august['stages']['T2']['retentionRate'],4205/7173)
 
     def test_previous_fallback_32mb_limit_no_longer_rejects(self):
         payload = workbook([('Sheet1', [['日期', '金额'], ['2026-08-01', '10']])], 33*1024*1024)
@@ -125,7 +125,7 @@ class LargeRightsImportTests(unittest.TestCase):
         self.assertTrue(all(r['timestamp']=='2026-08-01 06:10:05' for r in dashboard['rightsSettlementRows']))
         retention = app._build_rights_retention([retained, {**dataset, 'records':new}], dashboard)
         self.assertEqual(retention['quality']['matchedPhoneRows'], 5)
-        self.assertTrue(all(r['stages']['T1']['retentionRate']==1 for r in retention['rows']))
+        self.assertTrue(all(r['stages']['T2']['retentionRate']==1 for r in retention['rows']))
         with tempfile.TemporaryDirectory() as tmp, patch.object(storage, 'DB_PATH', Path(tmp)/'test.db'):
             storage.init_storage()
             settlement.init_settlement()
@@ -213,10 +213,51 @@ class LargeRightsImportTests(unittest.TestCase):
             self.assertEqual(quality['unmatchedPhoneRows'],2)
             self.assertEqual(quality['invalidRows'],2)
             august=next(r for r in board['retention']['rows'] if r['cohortMonth']=='2026-08')
-            self.assertEqual(august['stages']['T1']['retentionRate'],1)
+            self.assertEqual(august['stages']['T2']['retentionRate'],1)
             september=next(r for r in board['retention']['rows'] if r['cohortMonth']=='2026-09')
-            self.assertEqual(september['stages'],{})
+            self.assertEqual(list(september['stages'].keys()),['T1'])
         storage._get_dataset_cached.cache_clear()
+
+    def test_retention_only_named_month_keeps_original_booking_timestamp(self):
+        product = '上海移动-航旅卡锦江荟组合包'
+        booking = {'手机号':'13800000000','办理时间':'2026-08-10','分销商':'其他','产品名称':product,'状态':'新增'}
+        retained = {**booking, '状态':'留存'}
+        dataset = {'id':'sh','fileName':'上海9月留存.xlsx','records':[retained], 'schema':{'businessType':'rights_product'}}
+        mapping = analytics.infer_business_mapping([retained], 'rights_product')
+        observed = app._embedded_rights_retention(dataset, mapping)
+        self.assertEqual(observed['records'][0]['办理月份'], '2026-08')
+        self.assertEqual(observed['records'][0]['留存月份'], '2026-09')
+        board = {'displayYear':'2026','entityMonthlyRows':[{'period':'2026-08','entity':product,'primary':1}]}
+        result = app._build_rights_retention([observed, {**dataset,'id':'new','records':[booking]}], board)
+        self.assertEqual(result['rows'][0]['stages']['T2']['retainedCount'], 1)
+        self.assertEqual(result['quality']['invalidRows'], 0)
+        self.assertEqual(retained['办理时间'], '2026-08-10')
+
+    def test_named_retention_month_does_not_override_explicit_observation(self):
+        row={'手机号':'13800000000','办理时间':'2026-08-10','观察月份':'2026-10','分销商':'其他','产品名称':'产品A','状态':'留存'}
+        mapping=analytics.infer_business_mapping([row],'rights_product')
+        observed=app._embedded_rights_retention({'fileName':'上海9月留存.xlsx','records':[row],'schema':{}},mapping)
+        self.assertEqual(observed['records'][0]['留存月份'],'2026-10')
+
+    def test_named_retention_only_file_resolves_cross_year(self):
+        row={'手机号':'13800000000','办理时间':'2026-12-10','分销商':'其他','产品名称':'产品A','状态':'留存'}
+        mapping=analytics.infer_business_mapping([row],'rights_product')
+        for filename in ('上海1月留存.xlsx','上海2027年1月留存.xlsx'):
+            observed=app._embedded_rights_retention({'fileName':filename,'records':[row],'schema':{}},mapping)
+            self.assertEqual(observed['records'][0]['办理月份'],'2026-12')
+            self.assertEqual(observed['records'][0]['留存月份'],'2027-01')
+
+    def test_phone_only_october_retention_matches_august_bookings(self):
+        product='河北移动-高铁随心行'
+        bookings=[{'手机号':'13800000000','办理时间':'2026-08-10','分销商':'渠道甲','产品名称':product,'状态':'新增'}]
+        retained={'id':'oct','fileName':'河北10月留存.xlsx','schema':{'businessType':'rights_retention'},
+                  'records':[{'充值账号':'13800000000','产品名称':product}, {'充值账号':'13900000000','产品名称':product}]}
+        board={'displayYear':'2026','entityMonthlyRows':[{'period':'2026-08','entity':product,'primary':1}]}
+        result=app._build_rights_retention([retained,{'id':'new','fileName':'8月新增.xlsx','records':bookings,'schema':{'businessType':'rights_product'}}],board)
+        self.assertEqual(result['rows'][0]['stages']['T3']['retentionMonth'],'2026-10')
+        self.assertEqual(result['rows'][0]['stages']['T3']['retainedCount'],1)
+        self.assertEqual(result['quality']['unmatchedPhoneRows'],1)
+        self.assertEqual(result['rows'][0]['baseCount'],1)
 
     def test_observation_date_wins_over_filewide_default_and_never_becomes_cohort(self):
         rows=[{'手机号':'13800000000','办理时间':'2026/8/1 6:10:05','分销商':'其他','产品名称':'产品A','状态':'新增'},
@@ -238,5 +279,20 @@ class LargeRightsImportTests(unittest.TestCase):
                                                              {'period':'2026-08','entity':'产品B','primary':1}]}
         result=app._build_rights_retention([observed,{**dataset,'records':new}],dashboard)
         a=next(r for r in result['rows'] if r['product']=='产品A')
-        self.assertEqual(a['stages']['T3']['retainedCount'],1)
+        self.assertEqual(a['stages']['T4']['retainedCount'],1)
         self.assertEqual(result['quality']['unmatchedPhoneRows'],0)
+
+    def test_upstream_billing_uses_actual_retention_separately_from_new_orders(self):
+        from rights_retention import rights_billing_counts
+        cohorts=[{'product':'河北移动','cohortMonth':'2026-08','baseCount':100,
+                  'stages':{'T1':{'retentionMonth':'2026-09','retainedCount':80},'T2':{'retentionMonth':'2026-10','retainedCount':70}}},
+                 {'product':'河北移动','cohortMonth':'2026-09','baseCount':30,
+                  'stages':{'T1':{'retentionMonth':'2026-10','retainedCount':20}}}]
+        september=rights_billing_counts(cohorts,'2026-09')['河北移动']
+        self.assertEqual((september['newCount'],september['retainedCount'],september['billableCount']),(30,80,110))
+        october=rights_billing_counts(cohorts,'2026-10')['河北移动']
+        self.assertEqual((october['newCount'],october['retainedCount'],october['billableCount']),(0,90,90))
+        self.assertIsNone(rights_billing_counts(cohorts,'2026-11')['河北移动']['billableCount'])
+        sh=[{'product':'上海移动','cohortMonth':'2026-08','baseCount':100,
+             'stages':{'T6':{'retentionMonth':'2027-02','retainedCount':50}}}]
+        self.assertEqual(rights_billing_counts(sh,'2027-02')['上海移动']['billableCount'],0)

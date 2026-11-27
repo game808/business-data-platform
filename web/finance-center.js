@@ -1,8 +1,10 @@
 'use strict';
 const ledger = document.getElementById('ledgerFrame');
 const statement = document.getElementById('statementFrame');
+const preview = document.getElementById('previewFrame');
 const ledgerPanel = document.getElementById('ledgerPanel');
 const statementPanel = document.getElementById('statementPanel');
+const previewPanel = document.getElementById('previewPanel');
 const statusMessage = document.getElementById('financeMessage');
 const parameters = new URLSearchParams(location.search);
 const validMonth = value => /^\d{4}-(0[1-9]|1[0-2])$/.test(value || '');
@@ -17,11 +19,13 @@ function openLedger() {
 }
 
 function open(tab) {
-  if (!ledgerViews.has(tab) && tab !== 'statements') return;
+  if (!ledgerViews.has(tab) && tab !== 'statements' && tab !== 'preview') return;
   active = tab;
   const showLedger = ledgerViews.has(tab);
+  const showPreview = tab === 'preview';
   ledgerPanel.hidden = !showLedger;
-  statementPanel.hidden = showLedger;
+  statementPanel.hidden = showLedger || showPreview;
+  previewPanel.hidden = !showPreview;
   const params = new URLSearchParams({next:'1', center:'1', month});
   if (showLedger) {
     if (!ledger.getAttribute('src')) {
@@ -33,6 +37,11 @@ function open(tab) {
       ledger.src = '/settlement?' + params;
     } else {
       openLedger();
+    }
+  } else if (showPreview) {
+    if (!preview.getAttribute('src')) {
+      preview.onload = () => {preview.hidden = false;};
+      preview.src = '/settlement-preview?' + params;
     }
   } else if (!statement.getAttribute('src')) {
     statement.onload = () => {statement.hidden = false;};

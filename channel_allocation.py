@@ -46,6 +46,10 @@ def _match_amount(value) -> float | None:
 
 def _manager_subchannel(city: str, manager: str, rule=None) -> str:
     rule = rule if rule is not None else load_rules()['changchuan']
+    from channel_filter import manager_qinghai_channel
+    channel = manager_qinghai_channel(city, manager)
+    if channel:
+        return channel
     if city in rule['directChannels']:
         return city
     return rule['leafChannel'] if manager == rule['leafManager'] else rule['managerChannel']
@@ -140,7 +144,8 @@ def _split_qinghai_changchuan(dataset: dict, manager_index: dict[str, dict]) -> 
         if not channel:
             channel = rule['managerChannel']
             defaulted += 1
-        elif channel not in set(rule['phoneChannels']) | {rule['managerChannel']}:
+        elif (channel not in set(rule['phoneChannels']) | {rule['managerChannel'], '刘述伟', '青海金拇指', '终端公司'}
+              and not channel.startswith('铁通')):
             channel = rule['managerChannel']
         rows.append({**row, distributor_column: channel, '__sourceRecord__':source_index+1})
         matched += 1

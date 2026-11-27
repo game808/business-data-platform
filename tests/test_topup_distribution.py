@@ -61,7 +61,7 @@ class TopupDistributionTests(unittest.TestCase):
         data = dataset(rows)
         original = copy.deepcopy(data)
         self.assertEqual(_topup_distribution(data), {
-            "micro_topup": 6, "qinghai_topup": 6, "sharedRows": 6, "includedRows": 6, "excludedRows": 0})
+            "micro_topup": 3, "qinghai_topup": 6, "sharedRows": 3, "includedRows": 6, "excludedRows": 0})
         kept, _ = _statistics_records(data, "qinghai_topup")
         self.assertEqual([r["分销商"] for r in kept],
                          ["快快收", "快快收", "四川千行", "青海享瑞杰", "四川千行你我A", "四川千行你我C"])
@@ -87,7 +87,7 @@ class TopupDistributionTests(unittest.TestCase):
         qinghai_rows, _ = _statistics_records(data, "qinghai_topup")
         micro_rows, _ = _statistics_records(data, "micro_topup")
         self.assertEqual(len(qinghai_rows), len(qinghai_names))
-        self.assertEqual(len(micro_rows), len(qinghai_names) - 1)
+        self.assertEqual(len(micro_rows), len(qinghai_names) - 3)
         self.assertEqual([item["分销商"] for item in qinghai_rows[:3]], ["河北美成"] * 3)
         self.assertEqual(qinghai_rows[5]["分销商"], "广州翼游")
         self.assertEqual(qinghai_rows[-2]["分销商"], "河北美成")
@@ -263,6 +263,35 @@ class TopupDistributionTests(unittest.TestCase):
         data = self.dashboards([dataset([known, missing])])["micro_topup"]
         self.assertEqual(data["monthly"]["amount"], 30)
         self.assertEqual(data["channelScope"]["qinghaiOnlyDistributors"], [])
+
+    def test_special_manager_rows_are_only_in_qinghai_with_canonical_channels(self):
+        import dashboards
+        topup = dataset([row('青海畅传', amount, str(index), '2026-11-01')
+                         for index, amount in enumerate([10, 20, 30, 50])])
+        manager = {'fileName': '客户经理.csv', 'schema': {'businessType': 'manager_topup'},
+                   'records': [{'日期': '2026-11-01', '地市': city, '客户经理': name,
+                                '充值金额': amount, '订单号': str(index)}
+                               for index, (city, name, amount) in enumerate([
+                                   ('铁通果洛', '铁通果洛', 10), ('海西', '刘述伟', 20),
+                                   ('青海', '金拇指', 30), ('终端公司', '马成君', 50), ('海东', '正常经理', 40)])]}
+        manager['records'][3]['订单号'] = "'3',微信订单号123"
+        manager['records'].append({'日期': '2026-11-01', '地市': '终端公司', '客户经理': '另一经理',
+                                   '充值金额': 60, '订单号': 'terminal-only'})
+        before = copy.deepcopy([topup, manager])
+        items = [{'datasetId': 'topup', 'businessType': 'topup_total'},
+                 {'datasetId': 'manager', 'businessType': 'manager_topup'}]
+        with patch.object(dashboards, 'list_datasets', return_value=items), \
+             patch.object(dashboards, 'get_dataset', side_effect=lambda key: {'topup': topup, 'manager': manager}[key]):
+            qinghai = dashboards._latest_dashboard('qinghai_topup', 2026)
+            managers = dashboards._latest_dashboard('manager_topup', 2026)
+        names = {group['distributor'] for group in qinghai['distributorMonthlyFaces']}
+        self.assertEqual(names, {'铁通', '刘述伟', '青海金拇指', '终端公司'})
+        self.assertEqual(qinghai['monthly']['amount'], 170)
+        terminal = next(group for group in qinghai['distributorMonthlyFaces'] if group['distributor'] == '终端公司')
+        self.assertEqual(terminal['amount'], 110)
+        self.assertEqual(terminal['count'], 2)
+        self.assertEqual(managers['monthly']['amount'], 40)
+        self.assertEqual([topup, manager], before)
 
     def test_upload_saves_total_once_and_reports_distribution(self):
         payload = b"test"

@@ -6,7 +6,7 @@ import sqlite3
 import logging
 import storage
 
-ALGORITHM_VERSION = 'measures-v8-all-micro-and-manager'
+ALGORITHM_VERSION = 'measures-v9-terminal-order-dedup'
 
 
 def digest(value):

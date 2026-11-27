@@ -11,8 +11,8 @@ assert.match(topupSource, /items=\{topupTabs\}/, 'React topup dashboards render 
 assert.match(topupSource, /<details className="face-group" key=\{g.distributor\}>/, 'distributor face values are collapsed by default');
 assert.match(topupSource, /<h2>整月逐日明细<\/h2>/, 'daily rows stay inside a collapsible section');
 assert.match(topupSource, /className="topup-metrics"/, 'topup summaries use the compact KPI row');
-assert.match(topupSource, /micro&&<Metric label=\{yearView\?'年度利润':'当月利润'\}/, 'only micro shows profit for the active period');
-assert.match(topupSource, /section==='year'&&micro&&|yearProfit=micro&&section==='year'/, 'annual profit belongs to the annual trend view');
+assert.match(topupSource, /<PurchaseMetric label=\{yearView\?'年度利润':'当月利润'\}/, 'only micro shows profit for the active period');
+assert.match(topupSource, /yearProfit=micro&&section==='year'/, 'annual profit belongs to the annual trend view');
 assert.match(topupSource, /\{manager&&<ManagerDetails key=\{owner\} data=\{data\} yearView=\{section==='year'\}\/>\}/, 'manager dashboard opens directly on manager details');
 const html = markup + fs.readFileSync(path.join(__dirname, '../web/dashboard.css'), 'utf8') + dashboardSource;
 const tokens = fs.readFileSync(path.join(__dirname, '../web/ui-tokens.css'), 'utf8');

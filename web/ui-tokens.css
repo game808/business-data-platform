@@ -96,7 +96,7 @@
   --shell-content-padding-mobile:16px;
   --dashboard-module-gap:20px;
   --dashboard-stack-gap:16px;
-  --overview-card-padding:14px;
+  --overview-card-padding:10px;
   --shell-nav-height:42px;
   --shell-nav-radius:10px;
   --shell-control-height:34px;
@@ -106,7 +106,7 @@
   --type-card-title:14.5px;
   --type-body:13px;
   --type-hero:84px;
-  --overview-number-size:clamp(24px,7cqi,34px);
+  --overview-number-size:clamp(20px,5.5cqi,26px);
   --type-kpi:25px;
   --type-secondary-kpi:22px;
   --type-card-label:11px;
@@ -211,7 +211,7 @@
   --shell-glass-control-radius:12px;
   --shell-rail-item-size:44px;
   --shell-rail-item-pitch:52px;
-  --overview-plot-height:clamp(56px,calc((100dvh - 600px) / 2),110px);
+  --overview-plot-height:clamp(52px,calc((100dvh - 580px) / 2),100px);
   --dashboard-table-row-height:45px;
   --chart-line:var(--color-chart-line-light);
   --subtle:var(--color-surface-muted-light);
