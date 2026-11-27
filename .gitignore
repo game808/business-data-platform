@@ -68,3 +68,6 @@ coverage/
 *.dmg
 *.pkg
 .DS_Store
+
+# 一次性核对与修正产物（业务数据，不入库）
+/outputs/
