@@ -14,7 +14,6 @@ function renderSettlementView(){
  $('products').closest('section').hidden=downstream;
  $('costs').closest('section').hidden=!downstream;
  $('payoutSection').hidden=!downstream;
- if($('penaltySnapshot'))$('penaltySnapshot').hidden=settlementView!=='profit';
  if(!loadedMonth){$('metrics').innerHTML='<p role="status" class="muted">正在读取本月结算数据…</p>';return;}
  const totals=ledger.products.map(compute).reduce((sum,p)=>{for(const key of ['estimate','income','net','cost','profit','invoices','payments'])sum[key]+=p[key];return sum;},{estimate:0,income:0,net:0,cost:0,profit:0,invoices:0,payments:0});
  const commonCosts=ledger.costs.filter(c=>!c.product).reduce((sum,c)=>sum+costValue(c),0);
