@@ -1,10 +1,10 @@
 import {Link} from '@tanstack/react-router'
-import {useEffect,useState,type Ref} from 'react'
+import {Fragment,useEffect,useState,type Ref} from 'react'
 import {ChartNoAxesCombined,PanelLeftClose,PanelLeftOpen} from 'lucide-react'
 import {navigation} from '../navigation'
 import {canOpen,type Account} from '../accounts'
 import {usePeriod} from '../period'
-import {IconButton} from './ui'
+import {IconButton,Tooltip} from './ui'
 
 type Props={sidebarRef?:Ref<HTMLElement>,account:Account,path:string,open:boolean,inert:boolean,name?:string,avatar?:string,onProfile:()=>void}
 export function Sidebar({path,open,inert,name,avatar,account,onProfile,sidebarRef}:Props){
@@ -21,7 +21,8 @@ export function Sidebar({path,open,inert,name,avatar,account,onProfile,sidebarRe
   <IconButton className="sidebar-toggle" variant="ghost" aria-label={toggleLabel} aria-expanded={!collapsed} aria-controls="sidebar-groups" title={toggleLabel} onClick={()=>setCollapsed(value=>!value)}>{collapsed?<PanelLeftOpen size={18}/>:<PanelLeftClose size={18}/>}</IconButton></div>
   <div className="sidebar-groups" id="sidebar-groups">{([['business','业务看板'],['utility','业务管理']] as const).map(([kind,label])=><nav key={kind} aria-label={label}><h2>{label}</h2>{navigation.filter(item=>item.group===kind&&canOpen(account,item.path)).map(item=>{
    const active=item.path===path||(item.path==='/'&&path==='/business')
-   return <Link key={item.path} to={item.path} search={period} className={`nav-item ${active?'active':''}`} aria-label={item.label} title={collapsed?item.label:undefined} aria-current={active?'page':undefined}><item.icon size={18} aria-hidden="true"/><span className="sidebar-label">{item.label}</span></Link>
+    const link=<Link to={item.path} search={period} className={`nav-item ${active?'active':''}`} aria-label={item.label} aria-current={active?'page':undefined}><item.icon size={18} aria-hidden="true"/><span className="sidebar-label">{item.label}</span></Link>
+    return <Fragment key={item.path}>{collapsed?<Tooltip label={item.label}>{link}</Tooltip>:link}</Fragment>
   })}</nav>)}</div>
   {account.role==='admin'&&<button className="sidebar-profile" aria-label="个人外观设置" onClick={onProfile}><span className="avatar">{avatar?<img src={avatar} alt=""/>:name?.slice(0,1)||'本'}</span><span className="sidebar-label">{name||'个人设置'}</span></button>}
  </aside>

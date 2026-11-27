@@ -1,0 +1,24 @@
+import {describe,it,expect,vi} from 'vitest'
+import {renderToStaticMarkup} from 'react-dom/server'
+import type {ReactNode} from 'react'
+
+vi.mock('@tanstack/react-router',()=>({
+ Link:({to,search:_search,children,...rest}:{to:string,search?:unknown,children?:ReactNode}&Record<string,any>)=><a href={to} {...rest}>{children}</a>,
+}))
+vi.mock('../period',()=>({usePeriod:()=>({year:'2026',month:'2026-11'})}))
+
+import {Sidebar} from './sidebar'
+import {TooltipProvider} from './ui'
+
+const account={username:'admin',role:'admin' as const,enabled:true,sections:['/','/rights','/qinghai','/micro','/manager','/finance','/configuration','/upload','/history','/account']}
+
+describe('侧栏收起状态',()=>{
+ it('收起时用统一 Tooltip 承载菜单名，不再依赖原生 title',()=>{
+  const html=renderToStaticMarkup(<TooltipProvider><Sidebar account={account} path="/" open={false} inert={false} name="管理员" onProfile={()=>{}}/></TooltipProvider>)
+  expect(html).toContain('is-collapsed')
+  expect(html).toContain('aria-label="首页"')
+  expect(html).not.toContain('title="首页"')
+  expect(html).toContain('aria-label="业务看板"')
+  expect(html).toContain('class="nav-item active"')
+ })
+})
