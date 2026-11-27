@@ -7,6 +7,7 @@ const configuration=read('web/configuration.js'),nextModule=read('web/next-modul
 const ownerAssignments=read('owner_assignments.py'),configurationPy=read('configuration.py');
 const appPy=read('app.py'),searchTs=read('frontend-next/src/search.ts');
 const globalPeriod=read('frontend-next/src/components/global-period.tsx');
+const ui=read('frontend-next/src/components/ui.tsx');
 assert.ok(main.includes('<a href="#/">返回首页</a>'),'错误页必须留在 hash 路由内');
 assert.ok(!main.includes('</p><a href="/">返回首页</a>'),'错误页不得跳转到服务根');
 assert.ok(main.includes('SessionExpired'),'会话失效必须先给提示再回登录页');
@@ -30,4 +31,6 @@ assert.ok(appPy.includes('ownerOptions'),'外壳信息接口要下发负责人�
 assert.ok(!searchTs.includes('邱桂'),'URL 解析不得再硬编码负责人');
 assert.ok(!configuration.includes('邱桂'),'配置中心不得再硬编码负责人');
 assert.ok(!globalPeriod.includes('邱桂'),'期间选择器不得再硬编码负责人');
+assert.ok(!ui.includes('TabsPrimitive'),'视图切换不得再产生悬空 tabpanel 引用');
+assert.ok(ui.includes('aria-pressed={active}'),'视图切换要用 aria-pressed 表达状态');
 console.log('UI interaction guards: error link, session guard, ui-info notice, lag badge, sticky headers, aria-sort, filter remount, penalty card, config error surface, readonly lock passed.');
