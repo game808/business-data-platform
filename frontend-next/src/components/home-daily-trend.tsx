@@ -1,4 +1,4 @@
-import {useEffect,useId,useRef,useState,type CSSProperties} from 'react'
+import {useEffect,useId,useRef,useState,type CSSProperties,type KeyboardEvent} from 'react'
 import {createPortal} from 'react-dom'
 import {money,num,type Dashboard,type PeriodRow} from '../api'
 
@@ -30,6 +30,8 @@ export default function HomeDailyTrend({data,pickerTarget}:{data:Dashboard;picke
  const host=useRef<HTMLDivElement>(null)
  const [visible,setVisible]=useState(false)
  const [active,setActive]=useState<number|null>(null)
+ const [cursor,setCursor]=useState(0)
+ const pointRefs=useRef<(SVGRectElement|null)[]>([])
  const [product,setProduct]=useState('')
  const month=data.monthly.latestPeriod
  const count=data.businessType==='rights_product'
@@ -76,6 +78,19 @@ export default function HomeDailyTrend({data,pickerTarget}:{data:Dashboard;picke
  const tickIndices=new Set(Array.from({length:tickCount},(_,i)=>tickCount===1?0:Math.round(i*(days.length-1)/(tickCount-1))))
  const selected=active===null?null:days[active]
  const valueText=(row:PeriodRow)=>count?num(row.count,true)+' 笔':money(row.amount)+' 元'
+ const firstWithData=Math.max(0,days.findIndex(day=>day.row))
+ useEffect(()=>{setCursor(firstWithData)},[signature])
+ function moveTo(index:number){
+  const next=Math.min(Math.max(index,0),Math.max(days.length-1,0))
+  setCursor(next);setActive(next)
+  pointRefs.current[next]?.focus()
+ }
+ function onDayKeyDown(event:KeyboardEvent<SVGRectElement>,index:number){
+  const target=event.key==='ArrowRight'?index+1:event.key==='ArrowLeft'?index-1:event.key==='Home'?0:event.key==='End'?days.length-1:null
+  if(target===null)return
+  event.preventDefault()
+  moveTo(target)
+ }
 
  const picker=products.length>0?<div className="home-product-picker">
    <select aria-label="每日趋势产品" value={chosen} onChange={event=>{setProduct(event.target.value);setActive(null)}}>
@@ -84,7 +99,7 @@ export default function HomeDailyTrend({data,pickerTarget}:{data:Dashboard;picke
    </select>
   </div>:null
 
- return <div ref={host} className="home-year-trend" aria-label={month+' 每日'+metric+'趋势'}>
+ return <div ref={host} className="home-year-trend" role="group" aria-label={month+' 每日'+metric+'趋势，可用左右方向键逐日查看'}>
   {pickerTarget?createPortal(picker,pickerTarget):pickerTarget===undefined?picker:null}
   {days.length===0?<p className="muted">暂无每日趋势数据</p>:<>
    <svg key={signature} viewBox="0 0 520 112" preserveAspectRatio="none" className={visible?'home-year-svg playing':'home-year-svg'} style={{'--chart-duration':duration+'ms'} as CSSProperties} onPointerLeave={()=>setActive(null)}>
@@ -106,7 +121,7 @@ export default function HomeDailyTrend({data,pickerTarget}:{data:Dashboard;picke
      </g>)}
     </g>
     {days.map(({period,row},i)=><g key={period}>
-     <rect x={i*slot} y="10" width={slot} height="102" fill="transparent" tabIndex={0} role="img" aria-label={period+'：'+(row?valueText(row):'暂无数据')} onPointerEnter={()=>setActive(i)} onFocus={()=>setActive(i)} onBlur={()=>setActive(null)}/>
+     <rect ref={node=>{pointRefs.current[i]=node}} x={i*slot} y="10" width={slot} height="102" fill="transparent" tabIndex={i===cursor?0:-1} role="img" aria-label={period+'：'+(row?valueText(row):'暂无数据')} onPointerEnter={()=>setActive(i)} onFocus={()=>{setActive(i);setCursor(i)}} onBlur={()=>setActive(null)} onKeyDown={event=>onDayKeyDown(event,i)}/>
     </g>)}
    </svg>
    <div className="home-year-months" aria-hidden="true" style={{gridTemplateColumns:'repeat('+days.length+',minmax(0,1fr))'}}>

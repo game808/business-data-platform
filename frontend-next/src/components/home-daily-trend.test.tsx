@@ -41,3 +41,10 @@ it('aggregates rights channels for one product while preserving dates without da
 it('shows a clear empty state without plotting invented values',()=>{
  expect(renderToStaticMarkup(<HomeDailyTrend data={{...data,currentMonthDailyRows:[]}}/>)).toContain('暂无每日趋势数据')
 })
+
+it('gives each daily chart a single keyboard stop with arrow navigation',()=>{
+ const html=renderToStaticMarkup(<HomeDailyTrend data={data}/>)
+ expect(html.match(/tabindex="0"/g)||[]).toHaveLength(1)
+ expect(html.match(/tabindex="-1"/g)||[]).toHaveLength(3)
+ expect(html).toContain('可用左右方向键逐日查看')
+})

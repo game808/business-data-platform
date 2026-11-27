@@ -8,6 +8,8 @@ const ownerAssignments=read('owner_assignments.py'),configurationPy=read('config
 const appPy=read('app.py'),searchTs=read('frontend-next/src/search.ts');
 const globalPeriod=read('frontend-next/src/components/global-period.tsx');
 const ui=read('frontend-next/src/components/ui.tsx');
+const dailyTrend=read('frontend-next/src/components/home-daily-trend.tsx');
+const trendChart=read('frontend-next/src/components/trend.tsx');
 assert.ok(main.includes('<a href="#/">返回首页</a>'),'错误页必须留在 hash 路由内');
 assert.ok(!main.includes('</p><a href="/">返回首页</a>'),'错误页不得跳转到服务根');
 assert.ok(main.includes('SessionExpired'),'会话失效必须先给提示再回登录页');
@@ -33,4 +35,7 @@ assert.ok(!configuration.includes('邱桂'),'配置中心不得再硬编码负�
 assert.ok(!globalPeriod.includes('邱桂'),'期间选择器不得再硬编码负责人');
 assert.ok(!ui.includes('TabsPrimitive'),'视图切换不得再产生悬空 tabpanel 引用');
 assert.ok(ui.includes('aria-pressed={active}'),'视图切换要用 aria-pressed 表达状态');
+assert.ok(dailyTrend.includes('tabIndex={i===cursor?0:-1}'),'每日趋势每卡只留一个 Tab 停点');
+assert.ok(dailyTrend.includes('onDayKeyDown'),'每日趋势要支持方向键');
+assert.ok(trendChart.includes('role="img"'),'趋势图要有图表角色');
 console.log('UI interaction guards: error link, session guard, ui-info notice, lag badge, sticky headers, aria-sort, filter remount, penalty card, config error surface, readonly lock passed.');
