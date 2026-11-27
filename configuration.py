@@ -20,6 +20,7 @@ def view(month=None):
     return {**current, 'version': latest['version'], 'baseVersion': current['version'], 'editingMonth': month, 'settings': {'rules': business_rules.effective_rules(settings.get('rules')),
                                   'ownerAssignments': latest['settings'].get('ownerAssignments', {}),
                                   'whitelist': {'microExcludedDistributors': list(channel_filter.MICRO_EXCLUDED_DISTRIBUTORS), **(settings.get('whitelist') or json.loads(channel_filter.WHITELIST_PATH.read_text(encoding='utf-8'))), 'excludedChannels': (settings.get('whitelist') or {}).get('excludedChannels', json.loads(channel_filter.WHITELIST_PATH.read_text(encoding='utf-8')).get('excludedChannels', []))}},
+            'ownerOptions': owner_assignments.options(),
             'ownerCandidates': owner_assignments.recognized_names(),
             'history': configuration_store.history()}
 

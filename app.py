@@ -178,7 +178,8 @@ class DashboardHandler(AccountAccess, BaseHTTPRequestHandler):
                 self._send(200, (WEB_ROOT / 'configuration.html').read_bytes(), 'text/html; charset=utf-8')
                 return
             if parsed.path == '/api/ui-info':
-                self._json(200, {'preview': False, 'migratedRoutes': ['home', 'qinghai', 'micro', 'manager', 'rights', 'configuration', 'upload', 'history', 'business'], 'businessTypes': list(DASHBOARD_TYPES)})
+                from owner_assignments import options as owner_options
+                self._json(200, {'preview': False, 'migratedRoutes': ['home', 'qinghai', 'micro', 'manager', 'rights', 'configuration', 'upload', 'history', 'business'], 'businessTypes': list(DASHBOARD_TYPES), 'ownerOptions': owner_options()})
                 return
             if parsed.path == '/api/profile':
                 self._json(200, profile_settings.view())

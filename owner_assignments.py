@@ -7,6 +7,11 @@ OWNERS = {
 }
 
 
+def options():
+    """负责人名单的唯一来源：看板筛选与配置中心都从这里取。"""
+    return {kind: list(owners) for kind, owners in OWNERS.items()}
+
+
 def validate(value):
     if not isinstance(value, dict) or set(value) - set(OWNERS):
         raise ValueError('负责人配置格式无效')

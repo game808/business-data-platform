@@ -35,7 +35,7 @@ function status(text,error=false){
 }
 async function api(url,options={}){const response=await fetch(url,{...options,headers:{'Content-Type':'application/json','X-Dashboard-Request':'1',...(options.headers||{})}});const data=await response.json();if(!response.ok)throw Error(data.error||'请求失败');if(options.method==='POST')window.dispatchEvent(new Event('platform:data-changed'));return data;}
 const allocationLabels={distributor:'待拆分的分销商',directChannels:'直接识别渠道（每行一个）',phoneChannels:'按号码匹配的渠道（每行一个）',managerChannel:'客户经理渠道名称',leafManager:'特殊客户经理姓名',leafChannel:'特殊客户经理归属渠道',matchToleranceSeconds:'时间匹配容差（秒，0–60）'};
-const ownerOptions={manager_topup:['邱桂','曾园'],micro_topup:['邱桂','曾园','张旭东','张旭腾','陈哲']};
+let ownerOptions={};
 function render(){
  const {rules:r,whitelist:w}=loaded.settings;
  for(const [kind,owners] of Object.entries(ownerOptions)){
@@ -89,7 +89,7 @@ const changeLabels={microExcludedDistributors:'小额话费排除名单',exclude
 const fieldLabels={deductionRate:'销售价扣费比例',directDistributors:'免扣费分销商',directChannelKeywords:'免扣费进货渠道关键字',qinghaiExempt:'青海渠道免扣费',defaultSource:'默认金额来源',distributors:'分销商单独金额规则',name:'名称',amount:'单价',effective:'生效日期',distributor:'分销商',source:'金额来源',multiplier:'倍数',qinghai_topup:'青海话费',micro_topup:'小额话费',manager_topup:'客户经理话费',rights_product:'权益产品',...allocationLabels};
 function describe(value,key=''){if(key==='deductionRate')return Number(value)*100+'%';if(typeof value==='boolean')return value?'是':'否';if(value==null)return '未设置';if(Array.isArray(value))return value.length?value.map(v=>describe(v)).join('；'):'未设置';if(typeof value==='object')return Object.entries(value).map(([k,v])=>(fieldLabels[k]||k)+'：'+describe(v,k)).join('；');return sources.find(([code])=>code===value)?.[1]||String(value);}
 function changes(before,after){const result=[];for(const group of ['rules','whitelist'])for(const [key,value] of Object.entries(after[group])){if(JSON.stringify(value)!==JSON.stringify(before[group][key]))result.push((changeLabels[key]||key)+'：'+describe(before[group][key])+' → '+describe(value));}if(JSON.stringify(before.ownerAssignments||{})!==JSON.stringify(after.ownerAssignments||{}))result.push('负责人归属：'+describe(before.ownerAssignments)+' → '+describe(after.ownerAssignments));return result;}
-async function load(confirmed=false){if(busy)return;if(dirty&&confirmed!==true&&!confirm('有未保存的配置，重新载入将丢弃这些修改，是否继续？'))return;busy=true;try{const month=$('effectiveFrom').value||new Date().toLocaleDateString('sv-SE',{timeZone:'Asia/Shanghai'}).slice(0,7);loaded=await api('/api/configuration?month='+encodeURIComponent(month));render();status('');}catch(e){status(e.message,true);}finally{busy=false;}}
+async function load(confirmed=false){if(busy)return;if(dirty&&confirmed!==true&&!confirm('有未保存的配置，重新载入将丢弃这些修改，是否继续？'))return;busy=true;try{const month=$('effectiveFrom').value||new Date().toLocaleDateString('sv-SE',{timeZone:'Asia/Shanghai'}).slice(0,7);loaded=await api('/api/configuration?month='+encodeURIComponent(month));ownerOptions=loaded.ownerOptions||{};render();status('');}catch(e){status(e.message,true);}finally{busy=false;}}
 document.querySelector('main').addEventListener('input',e=>{if(e.target.id==='note'||e.target.closest('#panels'))dirty=true;});
 document.querySelector('main').addEventListener('change',e=>{if(e.target.closest('#panels'))dirty=true;});
 $('panels').addEventListener('change',event=>{

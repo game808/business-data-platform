@@ -4,6 +4,9 @@ const main=read('frontend-next/src/main.tsx'),css=read('frontend-next/src/styles
 const table=read('frontend-next/src/components/data-table.tsx'),pages=read('frontend-next/src/pages.tsx');
 const dataPages=read('frontend-next/src/data-pages.tsx'),views=read('web/settlement-views.js');
 const configuration=read('web/configuration.js'),nextModule=read('web/next-module.js');
+const ownerAssignments=read('owner_assignments.py'),configurationPy=read('configuration.py');
+const appPy=read('app.py'),searchTs=read('frontend-next/src/search.ts');
+const globalPeriod=read('frontend-next/src/components/global-period.tsx');
 assert.ok(main.includes('<a href="#/">返回首页</a>'),'错误页必须留在 hash 路由内');
 assert.ok(!main.includes('</p><a href="/">返回首页</a>'),'错误页不得跳转到服务根');
 assert.ok(main.includes('SessionExpired'),'会话失效必须先给提示再回登录页');
@@ -21,4 +24,10 @@ assert.ok(!views.includes("$('penaltySnapshot').hidden=true"),'扣罚快照不�
 assert.ok(configuration.includes('function reviewError(text)'),'保存失败必须写到弹窗内');
 assert.ok(configuration.includes("reviewError(error&&text?text:'')"),'状态提示要同步到打开的确认弹窗');
 assert.ok(nextModule.includes('td input,td select,td textarea'),'只读锁必须覆盖表格内联控件');
+assert.ok(ownerAssignments.includes('def options()'),'负责人名单要有唯一后端来源');
+assert.ok(configurationPy.includes("'ownerOptions': owner_assignments.options()"),'配置接口要下发负责人名单');
+assert.ok(appPy.includes('ownerOptions'),'外壳信息接口要下发负责人名单');
+assert.ok(!searchTs.includes('邱桂'),'URL 解析不得再硬编码负责人');
+assert.ok(!configuration.includes('邱桂'),'配置中心不得再硬编码负责人');
+assert.ok(!globalPeriod.includes('邱桂'),'期间选择器不得再硬编码负责人');
 console.log('UI interaction guards: error link, session guard, ui-info notice, lag badge, sticky headers, aria-sort, filter remount, penalty card, config error surface, readonly lock passed.');

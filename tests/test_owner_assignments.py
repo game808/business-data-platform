@@ -92,3 +92,9 @@ class OwnerAssignmentsTests(unittest.TestCase):
                 handler.do_GET()
                 compute.assert_called_once_with('micro_topup', 2026, None, '邱桂')
                 handler._error.assert_not_called()
+
+    def test_owner_roster_has_one_backend_source(self):
+        from owner_assignments import OWNERS, options
+        payload = configuration.view()
+        self.assertEqual(payload['ownerOptions'], {kind: list(owners) for kind, owners in OWNERS.items()})
+        self.assertEqual(options(), payload['ownerOptions'])

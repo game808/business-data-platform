@@ -5,3 +5,10 @@ it('keeps numeric years parsed from links and derives the year from a month',()=
 it('keeps the selected month and year consistent and accepts overview links',()=>{
  expect(normalizeSearch({year:'2025',month:'2026-09',tab:'overview'})).toMatchObject({year:'2026',month:'2026-09',tab:'overview'})
 })
+
+it('accepts owner names without a client-side roster',()=>{
+ expect(normalizeSearch({owner:'新负责人'}).owner).toBe('新负责人')
+ expect(normalizeSearch({owner:'unassigned'}).owner).toBe('unassigned')
+ expect(normalizeSearch({owner:''}).owner).toBeUndefined()
+ expect(normalizeSearch({owner:'x'.repeat(51)}).owner).toBeUndefined()
+})
