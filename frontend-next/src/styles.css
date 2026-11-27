@@ -262,8 +262,8 @@ main{padding-top:24px}.page-heading,.business-page-heading{margin-bottom:24px}.p
 }
 
 
-.refresh-lag{display:block;padding:2px 7px;border-radius:5px;background:var(--warning-bg);color:var(--warning-text);font-weight:var(--weight-strong);white-space:normal;animation:refresh-lag-fade 6s ease forwards}
-@keyframes refresh-lag-fade{0%,70%{opacity:1;visibility:visible}100%{opacity:0;visibility:hidden}}
+.refresh-lag{display:block;padding:2px 7px;border-radius:5px;background:var(--warning-bg);color:var(--warning-text);font-weight:var(--weight-strong);white-space:normal;animation:refresh-lag-fade .4s ease}
+@keyframes refresh-lag-fade{0%{opacity:0;visibility:visible}100%{opacity:1;visibility:visible}}
 .movement-alert{background:var(--warning-bg);color:var(--warning-text)}
 .sidebar {
   width:var(--shell-sidebar-width);
@@ -815,3 +815,5 @@ body:has(.workspace,.account-entry) {background:var(--shell-glass-canvas) fixed}
 .profit-kpis.profit-actual-kpis{grid-template-columns:repeat(5,minmax(0,1fr))}@media(max-width:1100px){.profit-kpis.profit-actual-kpis{grid-template-columns:repeat(2,minmax(0,1fr))}}
 
 .rights-product-list{display:flex;flex-direction:column;border-top:1px solid var(--line);padding:3px 0}.rights-product-row{display:grid;grid-template-columns:64px repeat(3,minmax(0,1fr));gap:10px;align-items:baseline;padding:6px 0}.rights-product-row+.rights-product-row{border-top:1px solid var(--line)}.rights-product-name{font-size:var(--text-body);font-weight:var(--weight-strong);color:var(--ink);white-space:nowrap}.rights-product-metric{display:inline-flex;align-items:baseline;gap:5px;min-width:0;font-size:var(--text-meta);font-variant-numeric:tabular-nums;color:var(--ink);white-space:nowrap}.rights-product-metric em{font-style:normal;color:var(--muted);font-size:var(--text-meta)}.rights-product-metric b{font-weight:var(--weight-strong);font-size:var(--text-body)}.rights-product-metric b.positive{color:var(--trend-up)}.rights-product-metric b.negative{color:var(--trend-down)}.rights-product-metric.is-profit{text-align:right;justify-content:flex-end}.rights-product-metric.is-profit b{font-size:var(--text-section);letter-spacing:-.02em}
+.table-scroll{max-height:min(72vh,720px)}
+.table-scroll thead th{position:sticky;top:0;z-index:2;background:var(--paper)}
