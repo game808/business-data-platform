@@ -9,6 +9,7 @@ const appPy=read('app.py'),searchTs=read('frontend-next/src/search.ts');
 const globalPeriod=read('frontend-next/src/components/global-period.tsx');
 const ui=read('frontend-next/src/components/ui.tsx');
 const dailyTrend=read('frontend-next/src/components/home-daily-trend.tsx');
+const moduleWorkspace=read('frontend-next/src/module-workspace.tsx');
 const trendChart=read('frontend-next/src/components/trend.tsx');
 assert.ok(main.includes('<a href="#/">返回首页</a>'),'错误页必须留在 hash 路由内');
 assert.ok(!main.includes('</p><a href="/">返回首页</a>'),'错误页不得跳转到服务根');
@@ -38,4 +39,8 @@ assert.ok(ui.includes('aria-pressed={active}'),'视图切换要用 aria-pressed 
 assert.ok(dailyTrend.includes('tabIndex={i===cursor?0:-1}'),'每日趋势每卡只留一个 Tab 停点');
 assert.ok(dailyTrend.includes('onDayKeyDown'),'每日趋势要支持方向键');
 assert.ok(trendChart.includes('role="img"'),'趋势图要有图表角色');
+assert.ok(nextModule.includes('nextReadOnlyNotice'),'只读模式要有常驻说明');
+assert.ok(nextModule.includes('文件超过 20MB'),'下载超限要给子框架回执');
+assert.ok(nextModule.includes("addEventListener('change',reportDirty)"),'改动与勾选都要上报脏数据');
+assert.ok(moduleWorkspace.includes('dirty[key]&&'),'切换模块前要确认未保存修改');
 console.log('UI interaction guards: error link, session guard, ui-info notice, lag badge, sticky headers, aria-sort, filter remount, penalty card, config error surface, readonly lock passed.');

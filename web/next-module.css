@@ -110,3 +110,4 @@ html[data-next-embedded] .rights-channel-filters .range-btn {padding-inline:8px}
     html[data-next-embedded] :is(.card,.table-card) table {background:transparent}
   }
 }
+html[data-next-embedded] .next-readonly-notice{margin:0 0 12px;padding:10px 14px;border:1px solid var(--warning-soft);border-radius:var(--radius-sm);background:var(--warning-bg);color:var(--warning-text);font-size:var(--text-meta);font-weight:var(--weight-strong)}
