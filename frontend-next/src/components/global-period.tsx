@@ -18,6 +18,7 @@ function PeriodSelects({years,months,year,month}:{years:string[],months:string[]
   void navigate({to:path,search:{...period,year:nextYear||undefined,month:nextMonth,entity:undefined}})
  }
  const roster=useOwnerOptions()
+ const paths=path==='/manager'||path==='/micro'
  const owners=path==='/manager'?roster.manager_topup||[]:path==='/micro'?roster.micro_topup||[]:[]
  const yearOptions=[...new Set([...years,...(year?[year]:[])])].sort().reverse()
  const monthOptions=[...new Set([...months,...(month?[month]:[])])].sort().reverse()
@@ -30,11 +31,11 @@ function PeriodSelects({years,months,year,month}:{years:string[],months:string[]
    {!month&&<option value="" disabled>选择月份</option>}
    {monthOptions.map(m=><option key={m} value={m}>{Number(m.slice(5))}月</option>)}
   </select>
- {owners.length>0&&<select aria-label="负责人" value={period.owner||''} onChange={event=>void navigate({to:path,search:{...period,owner:event.target.value||undefined,entity:undefined}})}>
+ {paths&&(owners.length>0?<select aria-label="负责人" value={period.owner||''} onChange={event=>void navigate({to:path,search:{...period,owner:event.target.value||undefined,entity:undefined}})}>
   <option value="">全部负责人</option>
   {owners.map(owner=><option key={owner} value={owner}>{owner}</option>)}
   <option value="unassigned">未分配</option>
- </select>}
+ </select>:<select aria-label="负责人" disabled title="负责人名单由服务端下发；若一直为空，说明后端还没重启到新版本"><option>负责人名单未加载</option></select>)}
  </div>
 }
 
