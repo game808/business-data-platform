@@ -76,3 +76,34 @@ window.addEventListener('message', event => {
 });
 void refresh();
 open(parameters.get('tab'));
+
+const financeFrames=[ledger,statement,preview].filter(Boolean);
+const financePanels={ledger:ledgerPanel,statements:statementPanel,preview:previewPanel};
+window.addEventListener('message',event=>{
+ if(event.origin!==location.origin||!event.data)return;
+ if(event.data.kind==='next:size'){
+  const frame=financeFrames.find(item=>item.contentWindow===event.source);
+  const height=Number(event.data.height);
+  if(!frame||!Number.isFinite(height))return;
+  frame.style.height=Math.max(420,Math.min(4000,height))+'px';
+  return;
+ }
+ if(event.source!==window.parent||event.data.kind!=='finance:navigate')return;
+ const tab=event.data.tab;
+ const target=ledgerViews.has(tab)?ledger:tab==='preview'?preview:statement;
+ const panel=ledgerViews.has(tab)?ledgerPanel:tab==='preview'?previewPanel:statementPanel;
+ if(!target||!panel||target.getAttribute('src'))return;
+ if(statusMessage)statusMessage.textContent='正在打开…';
+ panel.setAttribute('aria-busy','true');
+ target.addEventListener('load',()=>{
+  panel.removeAttribute('aria-busy');
+  if(statusMessage&&statusMessage.textContent==='正在打开…')statusMessage.textContent='';
+ },{once:true});
+});
+if(typeof MutationObserver==='function'&&statusMessage){
+ const refreshButton=document.getElementById('refresh');
+ new MutationObserver(()=>{
+  if(!refreshButton)return;
+  refreshButton.hidden=!/失败/.test(statusMessage.textContent||'');
+ }).observe(statusMessage,{childList:true,characterData:true,subtree:true});
+}

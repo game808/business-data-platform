@@ -12,6 +12,7 @@ const dailyTrend=read('frontend-next/src/components/home-daily-trend.tsx');
 const moduleWorkspace=read('frontend-next/src/module-workspace.tsx');
 const settlementEnhancements=read('web/settlement-enhancements.js');
 const settlementCore=read('web/settlement-core.js');
+const financeCenter=read('web/finance-center.js'),financeCss=read('web/finance-center.css');
 const trendChart=read('frontend-next/src/components/trend.tsx');
 assert.ok(main.includes('<a href="#/">返回首页</a>'),'错误页必须留在 hash 路由内');
 assert.ok(!main.includes('</p><a href="/">返回首页</a>'),'错误页不得跳转到服务根');
@@ -50,4 +51,8 @@ assert.ok(settlementCore.includes("button.setAttribute('aria-busy','true')"),'�
 assert.ok(configuration.includes("invalid.closest('[data-panel]')"),'校验失败要先切到字段所在分类');
 assert.ok(configuration.includes('aria-invalid'),'校验失败的字段要被标记');
 assert.ok(configuration.includes('statusNode.scrollIntoView=()=>{}'),'普通状态提示不得抢走滚动位置');
+assert.ok(financeCenter.includes("kind==='next:size'"),'子框架要按内容高度自适应');
+assert.ok(financeCenter.includes('正在打开'),'切面板要有加载态');
+assert.ok(financeCenter.includes('MutationObserver'),'概览失败要露出刷新按钮');
+assert.ok(!financeCss.includes('min-height:1100px'),'iframe 不再固定 1100px 高');
 console.log('UI interaction guards: error link, session guard, ui-info notice, lag badge, sticky headers, aria-sort, filter remount, penalty card, config error surface, readonly lock passed.');

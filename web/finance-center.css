@@ -1,6 +1,6 @@
 body {margin:0;background:var(--canvas);color:var(--ink)}
 main {max-width:1500px;margin:auto;padding:20px}
 .hint {color:var(--muted)}
-iframe {width:100%;min-height:1100px;border:0;display:block}
+iframe {width:100%;min-height:420px;height:1100px;border:0;display:block}
 #financeMessage:empty {display:none}
 #financeMessage {padding:12px}
