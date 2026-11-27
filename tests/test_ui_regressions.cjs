@@ -47,4 +47,7 @@ assert.ok(nextModule.includes("addEventListener('change',reportDirty)"),'改动�
 assert.ok(moduleWorkspace.includes('dirty[key]&&'),'切换模块前要确认未保存修改');
 assert.ok(settlementEnhancements.includes('[data-mode],[data-price]'),'改价改名后要回到原输入框');
 assert.ok(settlementCore.includes("button.setAttribute('aria-busy','true')"),'同步/复制执行期间要禁用按钮');
+assert.ok(configuration.includes("invalid.closest('[data-panel]')"),'校验失败要先切到字段所在分类');
+assert.ok(configuration.includes('aria-invalid'),'校验失败的字段要被标记');
+assert.ok(configuration.includes('statusNode.scrollIntoView=()=>{}'),'普通状态提示不得抢走滚动位置');
 console.log('UI interaction guards: error link, session guard, ui-info notice, lag badge, sticky headers, aria-sort, filter remount, penalty card, config error surface, readonly lock passed.');
