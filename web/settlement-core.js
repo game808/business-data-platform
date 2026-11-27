@@ -81,3 +81,8 @@ if(typeof document!=='undefined'&&typeof $==='function'){
   };
  }
 }
+
+if(typeof $==='function'&&typeof openEditor==='function'){
+ const addProductButton=$('addProduct');
+ if(addProductButton)addProductButton.onclick=()=>openEditor('product');
+}
