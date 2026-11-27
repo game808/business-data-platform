@@ -16,7 +16,23 @@ function readRows(kind){return [...$(kind).children].map(tr=>Object.fromEntries(
 function lines(value){const values=value.split(/\r?\n/).map(s=>s.trim()).filter(Boolean);if(new Set(values).size!==values.length)throw Error('名单中存在重复名称，请检查');return values;}
 function aliases(value){const result={};for(const line of value.split(/\r?\n/).map(s=>s.trim()).filter(Boolean)){const i=line.indexOf('=');if(i<1||!line.slice(i+1).trim())throw Error('名称映射请按“原名称 = 标准名称”填写');const from=line.slice(0,i).trim(),to=line.slice(i+1).trim();if(Object.prototype.hasOwnProperty.call(result,from))throw Error('名称映射存在重复原名称');Object.defineProperty(result,from,{value:to,enumerable:true});}return result;}
 function aliasText(value){return Object.entries(value||{}).map(([a,b])=>a+' = '+b).join('\n');}
-function status(text,error=false){$('status').textContent=text;$('status').classList.toggle('error',error);}
+function reviewError(text){
+ const review=$('review');if(!review)return;
+ let line=$('reviewError');
+ if(!line&&!text)return;
+ if(!line){
+  line=document.createElement('p');line.id='reviewError';line.className='error';
+  line.setAttribute('role','alert');
+  review.querySelector('.dialog-actions').before(line);
+ }
+ line.textContent=text||'';line.hidden=!text;
+}
+function status(text,error=false){
+ $('status').textContent=text;
+ $('status').classList.toggle('error',error);
+ if(text)$('status').scrollIntoView({block:'nearest',behavior:'smooth'});
+ reviewError(error&&text?text:'');
+}
 async function api(url,options={}){const response=await fetch(url,{...options,headers:{'Content-Type':'application/json','X-Dashboard-Request':'1',...(options.headers||{})}});const data=await response.json();if(!response.ok)throw Error(data.error||'请求失败');if(options.method==='POST')window.dispatchEvent(new Event('platform:data-changed'));return data;}
 const allocationLabels={distributor:'待拆分的分销商',directChannels:'直接识别渠道（每行一个）',phoneChannels:'按号码匹配的渠道（每行一个）',managerChannel:'客户经理渠道名称',leafManager:'特殊客户经理姓名',leafChannel:'特殊客户经理归属渠道',matchToleranceSeconds:'时间匹配容差（秒，0–60）'};
 const ownerOptions={manager_topup:['邱桂','曾园'],micro_topup:['邱桂','曾园','张旭东','张旭腾','陈哲']};
