@@ -3,7 +3,7 @@ import {useFinanceMonth} from './period'
 import {useEffect,useRef,useState,lazy,Suspense} from 'react'
 import {createPortal} from 'react-dom'
 import {ListChecks,FileDown} from 'lucide-react'
-import {useNavigate,useRouterState} from '@tanstack/react-router'
+import {useBlocker,useNavigate,useRouterState} from '@tanstack/react-router'
 import {useQueryClient} from '@tanstack/react-query'
 import {Button,Card,Modal} from './components/ui'
 const CalculationDetails=lazy(()=>import('./components/calculation-details'))
@@ -17,6 +17,8 @@ export function ModuleWorkspaces({theme,readOnly,refreshVersion}:{theme:"light"|
  const financeMonth=useFinanceMonth()
  const showEmbeddedModule=Boolean(modules[path])&&(path!=='/finance'||!isReactFinance(financeTab(search.tab)))
  const [visited,setVisited]=useState<Record<string,string>>({}),[ready,setReady]=useState<Record<string,boolean>>({}),[dirty,setDirty]=useState<Record<string,boolean>>({}),[notice,setNotice]=useState(''),[confirm,setConfirm]=useState(false),[stale,setStale]=useState<Record<string,boolean>>({}),[download,setDownload]=useState<{url:string,name:string,key:string}>()
+ const unsaved=Object.values(dirty).some(Boolean)
+ useBlocker({disabled:!unsaved,shouldBlockFn:()=>{if(window.confirm('当前模块有未保存的修改，离开后将丢失，仍要离开？')){setDirty({});return false}return true}})
  useEffect(()=>()=>{if(download)URL.revokeObjectURL(download.url)},[download])
  const [traceOpen,setTraceOpen]=useState(false),[tracePeriod,setTracePeriod]=useState<{year?:string,month?:string}>({})
  const frames=useRef<Record<string,HTMLIFrameElement|null>>({}),lastRefresh=useRef(refreshVersion)
