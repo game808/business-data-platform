@@ -124,7 +124,7 @@ function AccountEditor({editing,onClose}:{editing:Account|null,onClose:()=>void}
  return <form className="account-form" onSubmit={submit}>
   <h3>{editing?'编辑 '+editing.username:'新建账号'}</h3>
   {!editing&&<label>账号<input name="username" autoComplete="off" autoCapitalize="none" required {...usernameLimits}/></label>}
-  <label>角色<select value={role} onChange={event=>setRole(event.target.value as Role)}>
+  <label>角色<select value={role} onChange={event=>{const next=event.target.value as Role;setRole(next);setSections(navigation.filter(item=>item.path!=='/account'&&roleAllows(next,item.path)).map(item=>item.path))}}>
    {Object.entries(roles).map(([value,label])=><option key={value} value={value}>{label}</option>)}
   </select></label>
   <p className="account-help">{roleDescriptions[role]}</p>
@@ -144,6 +144,7 @@ function AccountEditor({editing,onClose}:{editing:Account|null,onClose:()=>void}
   <label>{editing?'重设密码（选填）':'初始密码'}<input name="password" type="password" autoComplete="new-password" required={!editing} {...passwordLimits}/></label>
   <p className="account-help">密码至少 12 个字符。</p>
   <label className="account-check"><input name="enabled" type="checkbox" defaultChecked={editing?.enabled??true}/>启用账号</label>
+  <p className="account-help">取消勾选会立即停用该账号，其现有登录会话同时失效。</p>
   {error&&<p className="account-error" role="alert">{error}</p>}
   <div className="account-actions"><Button type="submit" disabled={busy}>{busy?'正在保存…':'保存'}</Button><Button type="button" variant="outline" disabled={busy} onClick={onClose}>取消</Button></div>
  </form>
