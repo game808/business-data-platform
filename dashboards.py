@@ -419,6 +419,9 @@ def _monthly_dataset_groups() -> list[dict]:
 
 
 
+_NON_DIGITS = re.compile(r"\D")
+
+
 def _business_record_key(business_type: str, row: dict) -> tuple[str, ...] | None:
     if business_type in TOPUP_BUSINESS_TYPES | {"manager_topup"}:
         order_id = _unique_text(row.get("__order_id__"))
@@ -427,7 +430,7 @@ def _business_record_key(business_type: str, row: dict) -> tuple[str, ...] | Non
         raw_phone = _unique_text(row.get("__phone__"))
         if not raw_phone:
             return None
-        digits = re.sub(r"\D", "", raw_phone)
+        digits = _NON_DIGITS.sub("", raw_phone)
         phone = digits[2:] if len(digits) == 13 and digits.startswith("86") else digits or raw_phone
         return (business_type, str(row.get("__date__") or "")[:7],
                 str(row.get("__product__") or "").strip(), phone)

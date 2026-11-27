@@ -91,8 +91,15 @@ def _split_qinghai_changchuan(dataset: dict, manager_index: dict[str, dict]) -> 
     structured_index = "orders" in manager_index
     order_index = manager_index.get("orders", {}) if structured_index else manager_index
     consumed = manager_index.setdefault("consumed", set()) if structured_index else set()
+    business_date_column = mapping['dateColumn']
+    temporal_rules = {}
     for source_index, row in enumerate(dataset["records"]):
-        if select_rules.is_temporal: rule = select_rules(parse_date(row.get(mapping['dateColumn'])))['changchuan']
+        if select_rules.is_temporal:
+            parsed_date = parse_date(row.get(business_date_column))
+            rule = temporal_rules.get(parsed_date)
+            if rule is None:
+                rule = select_rules(parsed_date)['changchuan']
+                temporal_rules[parsed_date] = rule
         original_channel = str(row.get(distributor_column) or "").strip()
         if original_channel != rule['distributor']:
             rows.append(row)
