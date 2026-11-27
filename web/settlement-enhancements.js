@@ -155,3 +155,18 @@ for(const [dialogId,cancelId] of [['editor','cancel'],['payoutDialog','cancelPay
  dialog.addEventListener('close',()=>{recognitionRequests[dialogId==='editor'?'event':'payout']=null;});
 }
 window.addEventListener('beforeunload',event=>{if(document.querySelector('dialog[open][data-changed="1"]')){event.preventDefault();event.returnValue='';}});
+
+if(typeof document!=='undefined'&&typeof document.addEventListener==='function'){
+ document.addEventListener('change',event=>{
+  const target=event.target;
+  if(!(target instanceof Element)||!target.matches('[data-mode],[data-price]'))return;
+  const mode=target.matches('[data-mode]'),index=mode?target.dataset.mode:target.dataset.price;
+  if(index==null)return;
+  requestAnimationFrame(()=>{
+   const next=document.querySelector('[data-'+(mode?'mode':'price')+'="'+index+'"]');
+   if(!next)return;
+   next.focus();
+   if(next instanceof HTMLInputElement&&next.type==='number')next.select();
+  });
+ });
+}

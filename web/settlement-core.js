@@ -67,3 +67,17 @@ if(new URLSearchParams(location.search).get('center')==='1'){
  $('month').hidden=true;$('load').hidden=true;$('savedMonths').closest('label').hidden=true;
  document.addEventListener('click',event=>{const a=event.target.closest('a[href]');if(a&&new URL(a.href,location.href).pathname==='/settlement-statements'){event.preventDefault();event.stopImmediatePropagation();window.parent.postMessage({kind:'finance:tab',tab:'statements',month:loadedMonth},location.origin);}},true);
 }
+
+if(typeof document!=='undefined'&&typeof $==='function'){
+ for(const id of ['syncCounts','copy']){
+  const button=$(id),original=button&&button.onclick;
+  if(!button||typeof original!=='function'||button.dataset.busyGuard==='1')continue;
+  button.dataset.busyGuard='1';
+  button.onclick=async event=>{
+   if(button.disabled)return;
+   button.disabled=true;button.setAttribute('aria-busy','true');
+   try{return await original.call(button,event);}
+   finally{button.disabled=false;button.removeAttribute('aria-busy');}
+  };
+ }
+}

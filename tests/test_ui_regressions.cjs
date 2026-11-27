@@ -10,6 +10,8 @@ const globalPeriod=read('frontend-next/src/components/global-period.tsx');
 const ui=read('frontend-next/src/components/ui.tsx');
 const dailyTrend=read('frontend-next/src/components/home-daily-trend.tsx');
 const moduleWorkspace=read('frontend-next/src/module-workspace.tsx');
+const settlementEnhancements=read('web/settlement-enhancements.js');
+const settlementCore=read('web/settlement-core.js');
 const trendChart=read('frontend-next/src/components/trend.tsx');
 assert.ok(main.includes('<a href="#/">返回首页</a>'),'错误页必须留在 hash 路由内');
 assert.ok(!main.includes('</p><a href="/">返回首页</a>'),'错误页不得跳转到服务根');
@@ -43,4 +45,6 @@ assert.ok(nextModule.includes('nextReadOnlyNotice'),'只读模式要有常驻说
 assert.ok(nextModule.includes('文件超过 20MB'),'下载超限要给子框架回执');
 assert.ok(nextModule.includes("addEventListener('change',reportDirty)"),'改动与勾选都要上报脏数据');
 assert.ok(moduleWorkspace.includes('dirty[key]&&'),'切换模块前要确认未保存修改');
+assert.ok(settlementEnhancements.includes('[data-mode],[data-price]'),'改价改名后要回到原输入框');
+assert.ok(settlementCore.includes("button.setAttribute('aria-busy','true')"),'同步/复制执行期间要禁用按钮');
 console.log('UI interaction guards: error link, session guard, ui-info notice, lag badge, sticky headers, aria-sort, filter remount, penalty card, config error surface, readonly lock passed.');
