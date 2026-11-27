@@ -95,8 +95,15 @@ def filter_channels(records, mapping, track_source=False):
     kept = []
     unlisted_included = 0
     scope_versions = {}
+    date_column = mapping.get('dateColumn')
+    manager_column = mapping['fields'].get('manager')
+    snapshots = {}
     for source_index, row in enumerate(records):
-        snapshot = timeline.at(parse_date(row.get(mapping.get('dateColumn'))))
+        parsed_date = parse_date(row.get(date_column))
+        snapshot = snapshots.get(parsed_date)
+        if snapshot is None:
+            snapshot = timeline.at(parsed_date)
+            snapshots[parsed_date] = snapshot
         v = snapshot['version']
         if v not in scope_versions:
             source = snapshot['settings'].get('whitelist') or default_config
@@ -117,7 +124,7 @@ def filter_channels(records, mapping, track_source=False):
             elif name == '海西刘述伟':
                 canonical = '刘述伟'
         if business_type == 'manager_topup':
-            manager = str(row.get(mapping['fields'].get('manager')) or '').strip()
+            manager = str(row.get(manager_column) or '').strip()
             if manager_qinghai_channel(canonical, manager):
                 continue
             if name in MANAGER_EXCLUDED_ENTITIES or canonical in MANAGER_EXCLUDED_ENTITIES or manager in MANAGER_EXCLUDED_ENTITIES:

@@ -396,8 +396,13 @@ def read_table(payload: bytes, filename: str) -> list[dict[str, Any]]:
 
 
 def parse_date(value: Any) -> date | None:
-    if value in (None, ""):
+    if value is None or value == "":
         return None
+    if type(value) is str:
+        text = value.strip()
+        if not text:
+            return None
+        return _parse_date_text(text) if len(text) <= 256 else _parse_date_text.__wrapped__(text)
     if isinstance(value, datetime):
         return value.date()
     if isinstance(value, date):
