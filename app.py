@@ -391,7 +391,7 @@ class DashboardHandler(AccountAccess, BaseHTTPRequestHandler):
                                  if owner else _cached_latest_dashboard(kind, target_year, month_text) if month_text else _cached_latest_dashboard(kind, target_year))
                     if dashboard is not None:
                         dashboards[kind] = dashboard
-                self._json(200, {"dashboards": dashboards})
+                self._json(200, {"dashboards": {kind: _browser_dashboard(value) for kind, value in dashboards.items()}})
                 return
             if parsed.path == '/api/calculation-details':
                 import calculation_trace
@@ -416,7 +416,7 @@ class DashboardHandler(AccountAccess, BaseHTTPRequestHandler):
                     dashboard = _cached_business_analysis(kind)
                     if dashboard is not None:
                         dashboards[kind] = dashboard
-                self._json(200, {"dashboards": dashboards})
+                self._json(200, {"dashboards": {kind: _browser_dashboard(value) for kind, value in dashboards.items()}})
                 return
             if parsed.path == "/api/export-summary":
                 query = parse_qs(parsed.query)
@@ -681,3 +681,10 @@ class DashboardHandler(AccountAccess, BaseHTTPRequestHandler):
             self._error(400, str(exc))
         except Exception as exc:
             self._error(500, str(exc))
+
+def _browser_dashboard(dashboard):
+    """浏览器只需要看板展示数据；rightsSettlementRows 达数 MB，仅服务端导出与利润页使用。"""
+    if not isinstance(dashboard, dict) or 'rightsSettlementRows' not in dashboard:
+        return dashboard
+    return {key: value for key, value in dashboard.items() if key != 'rightsSettlementRows'}
+

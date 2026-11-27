@@ -45,7 +45,8 @@ from rights_retention import _build_rights_retention
 
 from business_inputs import MAPPING_VERSION
 from app_paths import source_revision
-DASHBOARD_CACHE = DashboardCache(namespace='dashboard-result-' + source_revision())
+from calculation_cache import ALGORITHM_VERSION as CACHE_ALGORITHM_VERSION
+DASHBOARD_CACHE = DashboardCache(namespace='dashboard-result-' + CACHE_ALGORITHM_VERSION)
 MONTHLY_GROUP_CACHE = DashboardCache(limit=4)
 
 
@@ -152,6 +153,7 @@ def validate_rights_supplement(records, mapping):
 
 def _statistics_records(dataset: dict, business_type: str | None = None,
                         mapping: dict | None = None) -> tuple[list[dict], dict]:
+
     from business_rules import rule_selector
     select_rules = rule_selector()
     rules = select_rules()
@@ -469,10 +471,7 @@ def _canonical_dataset(dataset, mapping):
         canonical = [json.dumps({k:v for k,v in row.items() if k != '__source__'},ensure_ascii=False,sort_keys=True,default=str,separators=(',',':')) for rows in rows_by_year.values() for row in rows]
         return {'years':dict(rows_by_year),'fields':sorted(fields),
                 'fingerprint':hashlib.sha256('\n'.join(sorted(canonical)).encode()).hexdigest()}
-    if not dataset.get('sourceHash'): return build()
-    from calculation_cache import get_or_build
-    return get_or_build('canonical-dataset-v1',
-                        [dataset.get('id',''),dataset['sourceHash'],mapping,effective_supplement(dataset)],build)
+    return build()
 
 
 def preprocess_upload(dataset):
