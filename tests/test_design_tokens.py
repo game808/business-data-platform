@@ -123,3 +123,22 @@ class DesignTokenTests(unittest.TestCase):
         self.assertIn('--control-touch:44px', tokens)
         self.assertRegex(tokens, r'@media \(any-pointer:coarse\)\s*\{\s*:root \{ --control-height:var\(--control-touch\)')
         self.assertIn('min-block-size:var(--target-size)', Path('web/theme.css').read_text())
+
+    def test_next_interface_uses_shared_tokens_only(self):
+        root = Path('frontend-next/src')
+        declared = set(re.findall(r'(--[\w-]+)\s*:', Path('web/ui-tokens.css').read_text()))
+        sources = [*root.glob('*.css'), *root.glob('*.ts'), *root.glob('*.tsx'), *root.glob('components/*.tsx')]
+        self.assertTrue(sources)
+        for path in sources:
+            if '.test.' in path.name:
+                continue
+            source = path.read_text()
+            self.assertNotRegex(source, r'#[0-9a-fA-F]{3,8}\b', str(path))
+            self.assertNotRegex(source, r'\b(?:rgba?|hsla?)\(\s*\d', str(path))
+            runtime = {'--chart-duration', '--dashboard-sidebar-height'}
+            self.assertTrue(set(re.findall(r'var\((--[\w-]+)', source)) - runtime <= declared, str(path))
+        sheet = (root/'styles.css').read_text()
+        self.assertIn('.profit-positive{color:var(--trend-up)}', sheet)
+        self.assertIn('.profit-negative{color:var(--trend-down)}', sheet)
+        self.assertIn('background:var(--warning-bg)', sheet)
+        self.assertIn("'--avatar-fill'", Path('frontend-next/src/components/profile-settings.tsx').read_text())

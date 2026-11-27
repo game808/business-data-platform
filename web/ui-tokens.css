@@ -19,6 +19,7 @@
   --color-border-light:#e2e8f0;
   --color-input-border-light:var(--color-border-light);
   --color-white:#ffffff;
+  --color-avatar-fill:#f1effb;
   --color-page-light:#f2f5fa;
   --color-canvas-gradient-light:var(--shell-glass-canvas);
   --color-chart-line-light:var(--color-interface-blue);
@@ -177,6 +178,7 @@
   --channel-hover:var(--color-channel-hover-light);
   --control-line:var(--color-input-border-light);
   --paper:var(--color-white);
+  --avatar-fill:var(--color-avatar-fill);
   --canvas:var(--color-page-light);
   --canvas-gradient:var(--color-canvas-gradient-light);
   --sidebar-paper:var(--paper);
