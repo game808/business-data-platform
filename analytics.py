@@ -802,7 +802,7 @@ def _prepare_business_measures(records, business_type, date_column, fields):
     amount_key = fields.get('sales_price') or fields.get('amount') if business_type == 'micro_topup' else fields.get('amount')
     sales_key = fields.get('sales_price') or amount_key
     purchase_key = fields.get('purchase_price')
-    prepared, channel_cache = [], {}
+    prepared, channel_cache, profit_excluded_cache = [], {}, {}
     for source_index, row in enumerate(records):
         parsed = parse_date(row.get(date_column))
         if parsed is None: continue
@@ -839,6 +839,14 @@ def _prepare_business_measures(records, business_type, date_column, fields):
                         normalized = re.sub(r'\s+', '', purchase_channel).lower()
                         channel_cache[(id(rules),purchase_channel)] = any(re.sub(r'\s+', '', v).lower() in normalized for v in profit_rules['directChannelKeywords']) or (profit_rules['qinghaiExempt'] and matches_purchase_channel(purchase_channel, rules['purchaseChannelKeywords']['qinghai_topup']))
                     profit = sales - purchase if channel_cache[(id(rules),purchase_channel)] else sales - purchase - sales * Decimal(str(profit_rules['deductionRate']))
+                if profit is not None:
+                    excluded_profit = profit_excluded_cache.get(id(rules))
+                    if excluded_profit is None:
+                        excluded_profit = profit_excluded_cache[id(rules)] = {
+                            re.sub(r'\s+', '', value).lower()
+                            for value in (profit_rules.get('profitExcludedDistributors') or ())}
+                    if excluded_profit and normalized_distributor in excluded_profit:
+                        profit = None
         def dimension_value(key, raw):
             text = str(raw or '').strip() or '未分类'
             if business_type == 'rights_product' and key == 'product':

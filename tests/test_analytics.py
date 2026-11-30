@@ -1,8 +1,10 @@
+import copy
 import io
 import tempfile
 import unittest
 import zipfile
 from pathlib import Path
+from unittest.mock import patch
 
 from analytics import ROW_COUNT_METRIC, analyze, business_report, infer_business_mapping, infer_schema, parse_date, parse_number, read_csv_bytes, read_xlsx_bytes
 from app import _aggregate_standardized_rows, _build_rights_retention, _combine_business_datasets, _distributor_period_tables, _entity_tables, _filename_business_type, _fixed_dashboard, _manual_entry_record, _monthly_dataset_groups, _standardize_business_rows, _statistics_records
@@ -298,6 +300,35 @@ class AnalyticsTests(unittest.TestCase):
         self.assertEqual(profits["河南开心连连"], 15)
         self.assertAlmostEqual(profits["其他分销商"], 4)
         self.assertEqual(result["quality"]["missingProfitChannelRows"], 0)
+
+    def test_amount_only_distributor_counts_amount_without_profit(self):
+        """内部测试账号（山西退费充值）只计金额、不计利润。"""
+        import business_rules as rules_module
+        rows = [
+            {"日期": "2026-02-01", "分销商": "内部测试账号", "销售价": 100,
+             "进货价": 100, "面值": 100, "进货渠道": "全国移动小额"},
+            {"日期": "2026-02-02", "分销商": "正常分销商", "销售价": 100,
+             "进货价": 90, "面值": 100, "进货渠道": "其他渠道"},
+        ]
+        mapping = infer_business_mapping(rows, "micro_topup")
+        rules = copy.deepcopy(rules_module.load_rules())
+        rules['profitRules']['profitExcludedDistributors'] = ['内部测试账号']
+
+        class Selector:
+            is_temporal = False
+
+            def __call__(self, *args):
+                return rules
+
+        with patch.object(rules_module, 'rule_selector', return_value=Selector()):
+            result = business_report(
+                rows, business_type="micro_topup", date_column="日期",
+                fields=mapping["fields"], grain="month",
+            )
+        totals = {row["distributor"]: row for row in result["sections"]["distributorTotals"]}
+        self.assertEqual(totals["内部测试账号"]["amount"], 100)
+        self.assertIsNone(totals["内部测试账号"]["profit"])
+        self.assertAlmostEqual(totals["正常分销商"]["profit"], 4)  # 100-90-100×6% 手续费
 
     def test_micro_latest_day_totals_all_accumulated_files_and_channels(self):
         datasets = [

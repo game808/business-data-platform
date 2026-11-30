@@ -70,6 +70,7 @@ def validate_calculation(data):
     profit = data['profitRules']
     names(profit['directDistributors'])
     names(profit['directChannelKeywords'])
+    names(profit.get('profitExcludedDistributors') or [])
     if type(profit['qinghaiExempt']) is not bool:
         raise ValueError('青海渠道利润规则无效')
     try:
