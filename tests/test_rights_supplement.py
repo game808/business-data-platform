@@ -48,7 +48,7 @@ class RightsSupplementTest(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp, patch.object(storage,'DB_PATH',Path(tmp)/'test.db'):
             storage.init_storage()
             storage.save_dataset('primary','已有权益.csv',[row('13800138000')],{'businessType':'rights_product'})
-            # Different dates make the payload distinct; within-month identities still match.
+            # 同号同产品同月、办理时间不同 → 视为两次独立办理；完全相同才算重复。
             records=[{**row('13800138000'),'日期':'2026-08-02'}, row('13800138001')]
             payload=('日期,产品名称,手机号,分销商,状态\n'+'\n'.join(','.join(str(r[k]) for k in ['日期','产品名称','手机号','分销商','状态']) for r in records)).encode()
             handler=app.DashboardHandler.__new__(app.DashboardHandler)
@@ -64,5 +64,5 @@ class RightsSupplementTest(unittest.TestCase):
             self.assertEqual(saved['schema']['rightsImportMode'],'supplement_other')
             self.assertEqual(saved['records'][0]['分销商'],'测试渠道')
             dashboard=app._latest_dashboard('rights_product',2026)
-            self.assertEqual(dashboard['monthly']['count'],2)
-            self.assertEqual(dashboard['skippedDuplicateRowCount'],1)
+            self.assertEqual(dashboard['monthly']['count'],3)
+            self.assertEqual(dashboard['skippedDuplicateRowCount'],0)

@@ -433,8 +433,11 @@ def _business_record_key(business_type: str, row: dict) -> tuple[str, ...] | Non
             return None
         digits = _NON_DIGITS.sub("", raw_phone)
         phone = digits[2:] if len(digits) == 13 and digits.startswith("86") else digits or raw_phone
-        return (business_type, str(row.get("__date__") or "")[:7],
-                str(row.get("__product__") or "").strip(), phone)
+        # 同一号码同一业务在同一月份可能办理两次（两条独立订单），月份粒度的键会把
+        # 第二行当重复丢掉，导致办理量与退费额度都少算；改用办理时间（含秒）区分。
+        # 不含渠道：补充导入会把渠道统一改成「其他」，带上会让同一行无法去重。
+        return (business_type, str(row.get("__product__") or "").strip(), phone,
+                str(row.get("__date__") or ""))
     return None
 
 

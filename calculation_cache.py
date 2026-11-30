@@ -6,7 +6,7 @@ import sqlite3
 import logging
 import storage
 
-ALGORITHM_VERSION = 'measures-v10-prefix-cache'
+ALGORITHM_VERSION = 'measures-v12-rights-dedupe-time-and-allowance'
 
 
 def digest(value):

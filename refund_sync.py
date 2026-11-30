@@ -117,13 +117,14 @@ def booking_stamp(value):
     return f"{parsed.isoformat()} {hour:02d}:{minute}:{second}"
 
 
-def build_refund_audit(events, bookings, booking_timestamps=None):
+def build_refund_audit(events, bookings, booking_timestamps=None, booking_records=None):
     """All registrations, including supplements, consume one shared monthly allowance."""
     groups = {}
     booking_candidates = defaultdict(list)
     for (phone, product, month), dates in bookings.items():
         booking_candidates[(phone, product)].append({'month': month, 'dates': sorted(dates)})
     booking_timestamps = booking_timestamps or {}
+    booking_records = booking_records or {}
     for index, event in enumerate(events):
         phone, product, original = event['phone'], event['product'], event['original']
         # 同一号码可能办了多个业务；退费表的业务名称有时写错/笼统。若退费行的办理时间
@@ -180,7 +181,10 @@ def build_refund_audit(events, bookings, booking_timestamps=None):
         for month, bucket in sorted(group['months'].items()):
             cumulative += bucket['amount']
             age = month_distance(group['cohortMonth'], month) + 1 if group['cohortMonth'] and month else 0
-            allowance = Decimal(30) * age if reliable_base and age > 0 else None
+            # 该办理月同一业务办了 N 次，就有 N 份 30 元/月 的额度。
+            allowance_per_month = Decimal(30) * max(1, booking_records.get(
+                (group['phone'], group['product'], group['cohortMonth']), 1))
+            allowance = allowance_per_month * age if reliable_base and age > 0 else None
             excess = max(Decimal(0), cumulative - allowance) if allowance is not None else None
             peak_excess = max(peak_excess, excess or Decimal(0))
             months.append({'month': month, 'registrationCount': bucket['count'],
@@ -206,7 +210,7 @@ def build_refund_audit(events, bookings, booking_timestamps=None):
     return {'monthlyAllowance': '30.00', 'checkedGroups': len(groups),
         'overRefundGroups': over_count, 'pendingGroups': pending_count,
         'rows': rows,
-        'definition': '按产品、手机号核对：号码与办理产品名称一致即视为匹配，办理月份以办理记录为准（退费表原办理时间对不上不视为异常）。办理当月30元，次月累计60元，第三个月累计90元，依此类推。同号补退全部累计；逐月检查历史累计是否超额，后续月份额度增长不消除历史超退提醒。仅超退及金额/日期无法识别需人工核实，不自动修改退费或结算。'}
+        'definition': '按产品、手机号核对：号码与办理产品名称一致即视为匹配；能被办理时间唯一对上的退费行，以该条办理记录的业务与月份为准。每笔办理当月30元、次月累计60元、第三个月累计90元，同号同业务同月办理多次则额度按条数叠加。同号补退全部累计；逐月检查历史累计是否超额，后续月份额度增长不消除历史超退提醒。仅超退及金额/日期无法识别需人工核实，不自动修改退费或结算。'}
 
 
 def sync_export(path):
@@ -236,6 +240,7 @@ def sync_export(path):
 def build_refund_summary(datasets, display_year):
     """只用每个来源最新完整快照。关联失败/金额异常保留并计入质量提示，不伪造退费率。"""
     bookings = defaultdict(set)
+    booking_records = defaultdict(int)
     booking_timestamps = defaultdict(dict)
     booking_channels = defaultdict(set)
     booking_months = defaultdict(set)
@@ -261,6 +266,7 @@ def build_refund_summary(datasets, display_year):
             if phone and date:
                 booking_key = (phone, product, f'{date.year:04d}-{date.month:02d}')
                 bookings[booking_key].add(date.isoformat())
+                booking_records[booking_key] += 1
                 stamp = booking_stamp(row.get(mapping["dateColumn"]))
                 if stamp:
                     booking_timestamps[phone].setdefault(stamp, set()).add((product, f'{date.year:04d}-{date.month:02d}'))
@@ -463,7 +469,7 @@ def build_refund_summary(datasets, display_year):
         for (cohort_month, period, product), refund_count in sorted(cohort_daily_counts.items())
     ]
     return {"rows": rows, "cohortRows": cohort_rows,
-            "audit": build_refund_audit(audit_events, bookings, booking_timestamps),
+            "audit": build_refund_audit(audit_events, bookings, booking_timestamps, booking_records),
             "cohortDailyRows": cohort_daily_rows,
             "bookingChannelRows": booking_channel_rows,
             "sources": sources, "quality": quality,

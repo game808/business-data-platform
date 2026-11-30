@@ -111,9 +111,12 @@ class CalculationRegressions(unittest.TestCase):
             settlement.save_ledger(self.request(events))
 
     def test_cross_product_bookings_and_duplicate_same_product(self):
-        rows = [self.row('2026-09-01'), self.row('2026-09-01', product='产品B'), self.row('2026-09-02')]
+        # 同号同产品同月但办理时间不同 → 视为两次独立办理都要保留；
+        # 完全相同的办理时间才算重复（同一行重复上传）。
+        rows = [self.row('2026-09-01'), self.row('2026-09-01', product='产品B'),
+                self.row('2026-09-02'), dict(self.row('2026-09-01'))]
         dataset, _ = app._combine_business_datasets([self.bookings(rows)], 'rights_product', 2026)
-        self.assertEqual(len(dataset['records']), 2)
+        self.assertEqual(len(dataset['records']), 3)
         self.assertEqual(dataset['skippedDuplicateRowCount'], 1)
 
     def retention(self, records, filename='留存.xlsx'):
