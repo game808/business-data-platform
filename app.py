@@ -529,6 +529,7 @@ class DashboardHandler(AccountAccess, BaseHTTPRequestHandler):
                 return
             if self.path == '/api/configuration':
                 self._json(200, configuration.save(json.loads(payload)))
+                threading.Thread(target=dashboards.prewarm, kwargs={'reason': '配置保存'}, daemon=True).start()
                 return
             if self.path == '/api/settlement/channel-company':
                 self._json(200, settlement.save_channel_company(json.loads(payload)))
@@ -598,6 +599,9 @@ class DashboardHandler(AccountAccess, BaseHTTPRequestHandler):
                 response = _dataset_response(dataset_id, dataset)
                 upload_progress.update(self.headers.get("X-Upload-Id"), "done")
                 self._json(200, response)
+                threading.Thread(target=dashboards.prewarm,
+                                 kwargs={'business_types': _prewarm_targets(response.get('businessType')),
+                                         'reason': '上传完成'}, daemon=True).start()
                 return
             if self.path == "/api/upload":
                 filename = unquote(self.headers.get("X-Filename", "upload.csv"))
@@ -681,6 +685,16 @@ class DashboardHandler(AccountAccess, BaseHTTPRequestHandler):
             self._error(400, str(exc))
         except Exception as exc:
             self._error(500, str(exc))
+
+
+def _prewarm_targets(business_type):
+    """上传后只预热会被这次数据影响的看板。"""
+    kind = str(business_type or '')
+    if kind.startswith('rights'):
+        return ('rights_product',)
+    if kind in {'micro_topup', 'qinghai_topup', 'manager_topup'}:
+        return (kind,)
+    return dashboards.PREWARM_TYPES
 
 def _browser_dashboard(dashboard):
     """浏览器只需要看板展示数据；rightsSettlementRows 达数 MB，仅服务端导出与利润页使用。"""

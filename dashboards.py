@@ -10,6 +10,7 @@ from __future__ import annotations
 import calendar
 import hashlib
 import json
+import threading
 import re
 from collections import Counter, defaultdict
 from datetime import date, datetime, timedelta
@@ -723,6 +724,33 @@ def _business_prefix(business_type: str, target_year: int | None = None, owner: 
             return None
         return {'combined': combined, 'channel_scope': channel_scope}
     return PREFIX_CACHE.get((business_type, target_year, owner), revision, build)
+
+
+PREWARM_TYPES = ('qinghai_topup', 'micro_topup', 'manager_topup', 'rights_product')
+_PREWARM_LOCK = threading.Lock()
+
+
+def prewarm(business_types=None, reason=''):
+    """后台预热看板缓存：上传/改配置后主动算好，避免首次打开等几十秒。"""
+    import logging
+    log = logging.getLogger(__name__)
+    if not _PREWARM_LOCK.acquire(blocking=False):
+        log.info('缓存预热已在进行，跳过（%s）', reason)
+        return
+    try:
+        for business_type in (business_types or PREWARM_TYPES):
+            latest = _cached_latest_dashboard(business_type)
+            if not latest:
+                continue
+            year = latest.get('displayYear')
+            target_year = int(year) if str(year or '').isdigit() else None
+            months = sorted({row.get('period') for row in (latest.get('monthlyRows') or []) if row.get('period')})
+            for month in months[-2:]:
+                _cached_latest_dashboard(business_type, target_year, month)
+    except Exception:
+        log.warning('缓存预热失败，不影响已保存的数据（%s）', reason, exc_info=True)
+    finally:
+        _PREWARM_LOCK.release()
 
 
 def _latest_dashboard(business_type: str, target_year: int | None = None, target_month: str | None = None, owner: str = "", use_prefix_cache: bool = False) -> dict | None:
