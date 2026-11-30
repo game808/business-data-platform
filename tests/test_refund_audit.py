@@ -34,6 +34,27 @@ class RefundAuditTests(unittest.TestCase):
         self.assertEqual(Decimal(row['maxExcessAmount']), 30)
         self.assertEqual(Decimal(row['excessAmount']), 0)
 
+    def test_refund_rows_are_attributed_to_their_own_business_by_timestamp(self):
+        """同号办了两个山西业务：退费表业务名称写错时，按办理时间归到各自的业务，不合并判多退。"""
+        longteng, jinjiang = '山西移动-龙腾出行机场随心行联合会员', '山西移动-锦江荟金卡会员联合会员'
+        events = [
+            dict(phone='13800000002', product=longteng, original=date(2026, 9, 14),
+                 registered=date(2026, 11, 3), amount=Decimal('90'),
+                 rawOriginal='2026-09-14 09:25:51.000001'),
+            dict(phone='13800000002', product=longteng, original=date(2026, 10, 18),
+                 registered=date(2026, 11, 3), amount=Decimal('60'),
+                 rawOriginal='2026-10-18 12:14:51'),
+        ]
+        bookings = {('13800000002', longteng, '2026-09'): {'2026-09-14'},
+                    ('13800000002', jinjiang, '2026-10'): {'2026-10-18'}}
+        stamps = {'13800000002': {
+            '2026-09-14 11:40:41': {(longteng, '2026-09')},
+            '2026-10-18 12:14:51': {(jinjiang, '2026-10')},
+        }}
+        result = build_refund_audit(events, bookings, stamps)
+        self.assertEqual(result['checkedGroups'], 2)
+        self.assertEqual(result['overRefundGroups'], 0)
+
     def test_unmatched_records_are_pending_not_false_overpayments(self):
         result = self.audit([('2026-09-10', '100')], matched=False)
         self.assertEqual(result['pendingGroups'], 1)

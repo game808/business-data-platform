@@ -104,14 +104,36 @@ def refund_amount(value):
     return amount.quantize(Decimal('1'), rounding=ROUND_HALF_UP) if amount is not None else None
 
 
-def build_refund_audit(events, bookings):
+def booking_stamp(value):
+    """办理时间归一到「YYYY-MM-DD HH:MM:SS」，用于把退费行精确归属到具体办理记录。"""
+    text = str(value or "").strip()
+    parsed = parse_date(text)
+    if parsed is None:
+        return None
+    match = re.search(r"(\d{1,2}):(\d{2})(?::(\d{2}))?", text)
+    if not match:
+        return parsed.isoformat()
+    hour, minute, second = int(match.group(1)), match.group(2), match.group(3) or "00"
+    return f"{parsed.isoformat()} {hour:02d}:{minute}:{second}"
+
+
+def build_refund_audit(events, bookings, booking_timestamps=None):
     """All registrations, including supplements, consume one shared monthly allowance."""
     groups = {}
     booking_candidates = defaultdict(list)
     for (phone, product, month), dates in bookings.items():
         booking_candidates[(phone, product)].append({'month': month, 'dates': sorted(dates)})
+    booking_timestamps = booking_timestamps or {}
     for index, event in enumerate(events):
         phone, product, original = event['phone'], event['product'], event['original']
+        # 同一号码可能办了多个业务；退费表的业务名称有时写错/笼统。若退费行的办理时间
+        # 能唯一对上某条办理记录，就以那条记录的业务名称与办理月份为准，避免把两笔
+        # 不同业务的退费并到同一额度里误判多退。
+        stamp = booking_stamp(event.get('rawOriginal'))
+        matched = booking_timestamps.get(phone, {}).get(stamp) if phone and stamp else None
+        if matched and len(matched) == 1:
+            product, matched_month = next(iter(matched))
+            product, original = product, (parse_date(matched_month + '-01') or original)
         # 匹配只看号码 + 产品名称；办理月份优先用退费表填写的原办理时间（若可匹配），
         # 否则回退到该号码该产品最早的办理月份，避免「时间对不上」误报为未匹配。
         candidates = booking_candidates.get((phone, product), [])
@@ -214,6 +236,7 @@ def sync_export(path):
 def build_refund_summary(datasets, display_year):
     """只用每个来源最新完整快照。关联失败/金额异常保留并计入质量提示，不伪造退费率。"""
     bookings = defaultdict(set)
+    booking_timestamps = defaultdict(dict)
     booking_channels = defaultdict(set)
     booking_months = defaultdict(set)
     booking_datasets = datasets if any(d.get('schema', {}).get('businessType') == 'rights_refund' for d in datasets) else ()
@@ -238,6 +261,9 @@ def build_refund_summary(datasets, display_year):
             if phone and date:
                 booking_key = (phone, product, f'{date.year:04d}-{date.month:02d}')
                 bookings[booking_key].add(date.isoformat())
+                stamp = booking_stamp(row.get(mapping["dateColumn"]))
+                if stamp:
+                    booking_timestamps[phone].setdefault(stamp, set()).add((product, f'{date.year:04d}-{date.month:02d}'))
                 booking_months[(phone, product)].add(f'{date.year:04d}-{date.month:02d}')
                 channel = str(row.get(channel_column) or "").strip() if channel_column else ""
                 booking_channels[booking_key].add(channel or "未填写渠道")
@@ -437,7 +463,7 @@ def build_refund_summary(datasets, display_year):
         for (cohort_month, period, product), refund_count in sorted(cohort_daily_counts.items())
     ]
     return {"rows": rows, "cohortRows": cohort_rows,
-            "audit": build_refund_audit(audit_events, bookings),
+            "audit": build_refund_audit(audit_events, bookings, booking_timestamps),
             "cohortDailyRows": cohort_daily_rows,
             "bookingChannelRows": booking_channel_rows,
             "sources": sources, "quality": quality,
