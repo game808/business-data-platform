@@ -737,6 +737,8 @@ def prewarm(business_types=None, reason=''):
     """后台预热看板缓存：上传/改配置后主动算好，避免首次打开等几十秒。"""
     import logging
     log = logging.getLogger(__name__)
+    if isinstance(business_types, str):
+        business_types, reason = None, business_types
     if not _PREWARM_LOCK.acquire(blocking=False):
         log.info('缓存预热已在进行，跳过（%s）', reason)
         return
