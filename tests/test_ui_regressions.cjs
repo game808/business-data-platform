@@ -61,4 +61,5 @@ assert.ok(accountsPage.includes('取消勾选会立即停用该账号'),'停用�
 assert.ok(accountsPage.includes('setSections(navigation.filter'),'切角色要重置板块权限');
 assert.ok(sheetCss.includes('position:sticky;top:0;z-index:3;background:var(--paper);padding:8px 0'),'利润表工具栏要吸顶');
 assert.ok(moduleWorkspace.includes('useBlocker'),'离开模块前要拦截未保存修改');
+assert.ok(configuration.includes("profitExcludedDistributors:lines($('profitExcluded').value)"),'配置中心要能维护只计金额不计利润的分销商');
 console.log('UI interaction guards: error link, session guard, ui-info notice, lag badge, sticky headers, aria-sort, filter remount, penalty card, config error surface, readonly lock passed.');
