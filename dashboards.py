@@ -706,14 +706,40 @@ def _refund_attention(refunds):
             'overRefundGroups': sum(bool(row.get('overRefund')) for row in unresolved)}
 
 
-def _latest_dashboard(business_type: str, target_year: int | None = None, target_month: str | None = None, owner: str = "") -> dict | None:
-    datasets, channel_scope = _business_sources(business_type)
-    if owner:
-        from owner_assignments import select_datasets
-        datasets = select_datasets(datasets, business_type, owner)
-    combined = _combine_business_datasets(datasets, business_type, target_year)
-    if not combined:
-        return None
+PREFIX_CACHE = DashboardCache(limit=3, namespace='dashboard-prefix-' + CACHE_ALGORITHM_VERSION)
+
+
+def _business_prefix(business_type: str, target_year: int | None = None, owner: str = ""):
+    """昂贵且与月份无关的前半段：口径过滤 + 合并；换月份只重算后半段。"""
+    def revision():
+        return (get_business_revision(business_type), rules_revision(), whitelist_revision(WHITELIST_PATH))
+    def build():
+        datasets, channel_scope = _business_sources(business_type)
+        if owner:
+            from owner_assignments import select_datasets
+            datasets = select_datasets(datasets, business_type, owner)
+        combined = _combine_business_datasets(datasets, business_type, target_year)
+        if not combined:
+            return None
+        return {'combined': combined, 'channel_scope': channel_scope}
+    return PREFIX_CACHE.get((business_type, target_year, owner), revision, build)
+
+
+def _latest_dashboard(business_type: str, target_year: int | None = None, target_month: str | None = None, owner: str = "", use_prefix_cache: bool = False) -> dict | None:
+    if use_prefix_cache and business_type in TOPUP_BUSINESS_TYPES:
+        prefix = _business_prefix(business_type, target_year, owner)
+        if not prefix:
+            return None
+        combined, channel_scope = prefix['combined'], prefix['channel_scope']
+        datasets = ()
+    else:
+        datasets, channel_scope = _business_sources(business_type)
+        if owner:
+            from owner_assignments import select_datasets
+            datasets = select_datasets(datasets, business_type, owner)
+        combined = _combine_business_datasets(datasets, business_type, target_year)
+        if not combined:
+            return None
     dashboard = _fixed_dashboard(*combined, target_month=target_month)
     from calculation_cache import ALGORITHM_VERSION
     source_dataset, source_mapping = combined
@@ -760,9 +786,9 @@ def _cached_latest_dashboard(business_type: str, target_year: int | None = None,
         )
     if owner:
         return DASHBOARD_CACHE.get((business_type, target_year, target_month, owner), revision,
-                                   lambda: _latest_dashboard(business_type, target_year, target_month, owner))
+                                   lambda: _latest_dashboard(business_type, target_year, target_month, owner, use_prefix_cache=True))
     return DASHBOARD_CACHE.get((business_type, target_year, target_month) if target_month else (business_type, target_year), revision,
-                               lambda: _latest_dashboard(business_type, target_year, target_month) if target_month else _latest_dashboard(business_type, target_year))
+                               lambda: _latest_dashboard(business_type, target_year, target_month, use_prefix_cache=True) if target_month else _latest_dashboard(business_type, target_year, use_prefix_cache=True))
 
 
 def _cached_business_analysis(business_type: str) -> dict | None:

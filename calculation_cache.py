@@ -6,7 +6,7 @@ import sqlite3
 import logging
 import storage
 
-ALGORITHM_VERSION = 'measures-v9-terminal-order-dedup'
+ALGORITHM_VERSION = 'measures-v10-prefix-cache'
 
 
 def digest(value):
