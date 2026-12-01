@@ -648,8 +648,8 @@ var state = {dimensions: [], fixedDashboards: {}, fixedDashboardCache: {}, fixed
       function rightsDailyFilterControls(){
         if(!Array.isArray(data.rightsDailyDistributors)||!Array.isArray(data.rightsDailyProducts))return "<span class='kpi-note negative'>后台版本未更新，请重新启动统计网站</span>";
         function options(values,selected,allLabel){return "<option value=''>"+allLabel+"</option>"+(values||[]).map(function(value){return "<option value='"+escapeHtml(value)+"' "+(value===selected?"selected":"")+">"+escapeHtml(value)+"</option>";}).join("");}
-        return "<label class='compact-filter'><span>分销商</span><select id='rightsDailyDistributorFilter'>"+options(data.rightsDailyDistributors,state.rightsDailyDistributorFilter,"全部分销商")+"</select></label>"+
-          "<label class='compact-filter'><span>产品</span><select id='rightsDailyProductFilter'>"+options(rightsAvailableProducts(),state.rightsDailyProductFilter,"全部产品")+"</select></label>";
+        return "<label class='compact-filter'><select id='rightsDailyDistributorFilter' aria-label='分销商筛选'>"+options(data.rightsDailyDistributors,state.rightsDailyDistributorFilter,"全部分销商")+"</select></label>"+
+          "<label class='compact-filter'><select id='rightsDailyProductFilter' aria-label='产品筛选'>"+options(rightsAvailableProducts(),state.rightsDailyProductFilter,"全部产品")+"</select></label>";
       }
       function rightsAvailableProducts(){
         if(!state.rightsDailyDistributorFilter)return data.rightsDailyProducts||[];
@@ -772,8 +772,8 @@ var state = {dimensions: [], fixedDashboards: {}, fixedDashboardCache: {}, fixed
       var rightsDailyTitle=rightsDailyDetail?
         (state.rightsDailyDistributorFilter?escapeHtml(state.rightsDailyDistributorFilter)+" 各产品 ":"下游渠道各产品 ")+escapeHtml(data.daily.latestPeriod.slice(0,7))+" 每日发展量":
         (state.rightsDailyDistributorFilter?escapeHtml(state.rightsDailyDistributorFilter)+" 各产品":("各"+escapeHtml(data.entityDailyLabel||data.entityLabel)))+" "+escapeHtml(data.daily.latestPeriod.slice(0,7))+" 每日"+escapeHtml(data.entityPrimaryLabel)+"统计";
-      var rightsDailyViewControl="<div class='control-cluster view-mode-control'><span>查看模式</span>"+segmentedControl([{value:"summary",label:"渠道汇总"},{value:"detail",label:"渠道产品明细"}],state.rightsDailyView,"rights-daily-view","每日展示维度")+"</div>";
-      var rightsDailyRangeControl="<div class='control-cluster time-range-control'><span>时间范围</span>"+segmentedControl([{value:7,label:"近7天"},{value:15,label:"近15天"},{value:0,label:"整月"}],state.dailyDayRange,"daily-range","每日数据范围")+"</div>";
+      var rightsDailyViewControl="<div class='control-cluster view-mode-control'>"+segmentedControl([{value:"summary",label:"渠道汇总"},{value:"detail",label:"渠道产品明细"}],state.rightsDailyView,"rights-daily-view","每日展示维度")+"</div>";
+      var rightsDailyRangeControl="<div class='control-cluster time-range-control'>"+segmentedControl([{value:7,label:"近7天"},{value:15,label:"近15天"},{value:0,label:"整月"}],state.dailyDayRange,"daily-range","每日数据范围")+"</div>";
       var rightsMonthlyOverview=state.fixedSection==="year"&&type==="rights_product"&&data.entityMonthlyRows?
         "<article class='card table-card report-section'><div class='table-toolbar'><div><h3>各产品 "+escapeHtml(data.entityYear)+" 年每月办理量</h3></div>"+monthTableControls()+"</div><div class='table-scroll'><table class='"+monthPivotClass()+"'>"+entityMonthPivot(filteredMonthlyRows,data.entityLabel)+"</table></div></article>":"";
       function supplementalTrendCard(id,title,note,unit){return "<article class='card trend-card report-section'><div class='trend-card-head'><div><h3>"+title+"</h3></div></div><div class='trend-chart-wrap'><canvas id='"+id+"' data-unit='"+unit+"' aria-label='"+title+"'></canvas><div class='chart-hover-dot' aria-hidden='true'></div><div class='chart-tooltip' role='status'></div></div></article>";}
@@ -861,7 +861,7 @@ var state = {dimensions: [], fixedDashboards: {}, fixedDashboardCache: {}, fixed
       if(section==="overview"){
         sectionContent="<div class='kpis fixed-kpis "+(isCount?"rights-product-kpis":showsProfit(type)?"micro-profit-kpis":"")+"'>"+cards+"</div>"+dailyTrendSection()+(isCount?"":currentMonthRanking());
        }else if(section==="month"){
-         sectionContent=(showsProfit(type)?periodKpiStrip(data.monthly,"当月",true):"")+distributorFacesSection()+(type==="manager_topup"?currentMonthRanking():"")+currentMonthDailyTable()+(type==="rights_product"?rightsEntitySections:"");
+         sectionContent=(showsProfit(type)?periodKpiStrip(data.monthly,"当月",true):"")+distributorFacesSection()+(type==="manager_topup"?currentMonthRanking():"")+(type==="rights_product"?rightsEntitySections:"")+currentMonthDailyTable();
       }else if(section==="year"){
         sectionContent=(isCount?rightsProductComparison(data):periodKpiStrip(data.yearly,"本年"))+qinghaiYearSummarySection()+(type==="rights_product"?rightsMonthlyOverview:type==="manager_topup"?managerFilter+managerEntitySections:distributorSections);
       }else if(section==="refund"){
