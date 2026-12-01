@@ -437,7 +437,6 @@ var state = {dimensions: [], fixedDashboards: {}, fixedDashboardCache: {}, fixed
       function options(values,selected){return values.map(function(value){return "<option value='"+escapeHtml(value)+"' "+(value===selected?"selected":"")+">"+escapeHtml(value)+"</option>";}).join("");}
       var observed=rows[0].retentionMonth,asOf=rows.map(function(row){return row.refundAsOf||"";}).sort().pop();
       var monthPicker="<div class='retention-controls'><div class='field'><label for='rightsCohortMonth'>办理月份</label><select id='rightsCohortMonth'>"+options(selection.months,state.rightsCohortMonth)+"</select></div></div>";
-      var controls=monthPicker;
       function retentionValue(row,key){return row[key]==null?"<span class='empty-value' title='尚未导入该周期数据'>—</span>":key==="retentionRate"?plainPercent(row[key]):number(row[key],false)+" 笔";}
       function refundValue(row,key){
         if(!row.product.startsWith("山西"))return "<span class='kpi-note'>不适用</span>";
@@ -447,7 +446,6 @@ var state = {dimensions: [], fixedDashboards: {}, fixedDashboardCache: {}, fixed
       var refundMode=mode==="refund";
       var heading=refundMode?"山西产品退费情况":"全部产品留存";
       var displayRows=refundMode?selection.allRows:rows;
-      if(refundMode)controls="";
       var stageColumns=[];
       displayRows.forEach(function(row){(row.refundStages||[]).forEach(function(stage){var seq=parseInt(String(stage.stage||"").replace(/[^0-9]/g,""),10);if(!isNaN(seq)&&seq>0&&stage.status!=="not_due"&&stageColumns.indexOf(seq)<0)stageColumns.push(seq);});});
       stageColumns.sort(function(left,right){return left-right;});
@@ -484,7 +482,9 @@ var state = {dimensions: [], fixedDashboards: {}, fixedDashboardCache: {}, fixed
       var definition=String(refundMode?(data.cohortOverview.definition||""):((data.retention||{}).definition||""));
       var infoButton=!refundMode&&definition?"<button class='info-tip' type='button' aria-label='查看留存计算说明' data-tooltip='"+escapeHtml(definition)+"'>i</button>":"";
       var definitionFooter=refundMode?"<div class='cohort-definition'>"+escapeHtml(definition)+(asOf?"<br>山西退费最新登记日："+escapeHtml(asOf):"")+"</div>":"";
-      return "<article class='card table-card report-section "+(refundMode?"":"retention-card")+"'><div class='table-toolbar'><div><h3>"+heading+infoButton+"</h3></div>"+controls+"</div>"+table+(issues?"<div class='cohort-issues'>"+issues+"</div>":"")+definitionFooter+"</article>";
+      var toolbarContent=refundMode?"":monthPicker+infoButton;
+      var toolbar=toolbarContent?"<div class='table-toolbar'>"+toolbarContent+"</div>":"";
+      return "<article class='card table-card report-section "+(refundMode?"":"retention-card")+"' aria-label='"+escapeHtml(heading)+"'>"+toolbar+table+(issues?"<div class='cohort-issues'>"+issues+"</div>":"")+definitionFooter+"</article>";
     }
 
     var fixedPartialView=null;
