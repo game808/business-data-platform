@@ -99,3 +99,9 @@ html[data-next-embedded] #upstream input[type=number] {min-width:7em}
 .owner-assignment-table th:first-child{white-space:normal;min-width:180px;text-align:left}
 .owner-assignment-table tbody th{font-weight:var(--weight-regular);overflow-wrap:anywhere}
 .owner-assignment-table input[type=checkbox]{width:18px;height:18px;min-width:18px;margin:0;cursor:pointer;accent-color:var(--brand)}
+
+/* 紧凑密度：配置页表格与面板收紧 */
+.configuration-panel{padding:16px 18px}
+td,th{padding:8px 10px}
+th{height:34px}
+html[data-next-embedded] .configuration-panel{padding:14px 16px}
