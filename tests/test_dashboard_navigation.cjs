@@ -67,7 +67,8 @@ assert.match(html, /未知产品/, 'blank refund products should use a clear fal
 assert.match(html, /sync-log-panel[\s\S]*数据同步记录/, 'refund source logs should be collapsed into a synchronization panel');
 assert.match(html, /refundTrendChart/, 'refund view should include its trend chart');
 assert.match(html, /retentionCohortChart/, 'retention view should include its cohort comparison chart');
-assert.match(html, /M1–M12 退费热力矩阵[\s\S]*未到期[^\n]*不等同于零退费/, 'refund view should distinguish future stages in a 12-month heatmap');
+assert.doesNotMatch(html, /M1–M12 退费热力矩阵/, 'refund view should not repeat the 12-month matrix, the table already lists monthly rates');
+assert.match(html, /原办理量<\/th>"\+stageHeaders\+/, 'refund table should render dynamic monthly refund-rate columns after the booking count');
 assert.match(html, /data-refund-row[^\n]*aria-controls/, 'refund product rows should expose accessible detail controls');
 assert.match(html, /当月退费笔数[\s\S]*当月退费率[\s\S]*累计退费率/, 'refund expansion should expose monthly and cumulative metrics');
 assert.match(html, /stage\.issues&&stage\.issues\.length\?stageIssues\(stage\)/, 'refund anomalies should remain attached to their exact maturity month');
