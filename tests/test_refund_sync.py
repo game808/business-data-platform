@@ -23,6 +23,22 @@ def source(rows):
         "sourceProvince": "山西", "productAliases": PRODUCT_NAMES}}
 
 
+class RefundColumnTests(unittest.TestCase):
+    def test_refund_number_is_kept_apart_from_booking_number(self):
+        """退费号码与办理号码不一致时，两者都要保留：办理号用于匹配办理记录，退费号用于匹配充值凭证。"""
+        rows = [{"办理时间": "2026-08-08", "办理号码": "13800000001", "产品名称": "龙腾出行机场随心行联合会员",
+                 "退费时间": "2026-09-03", "退费金额": "30", "退费号码": "13900000000"}]
+        normalized = normalize_refund_columns(rows)
+        self.assertEqual(normalized[0]["受理号码（业务号码）"], "13800000001")
+        self.assertEqual(normalized[0]["退费号码"], "13900000000")
+
+    def test_refund_table_without_refund_number_still_works(self):
+        rows = [{"办理时间": "2026-08-08", "办理号码": "13800000001", "产品名称": "龙腾出行机场随心行联合会员",
+                 "退费时间": "2026-09-03", "退费金额": "30"}]
+        normalized = normalize_refund_columns(rows)
+        self.assertNotIn("退费号码", normalized[0])
+
+
 class RefundTests(unittest.TestCase):
     def test_refund_time_and_refund_phone_headers(self):
         from app import _detect_upload_business_type

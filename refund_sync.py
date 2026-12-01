@@ -33,6 +33,10 @@ def shift_month(month: str, offset: int) -> str:
     absolute = year * 12 + number - 1 + offset
     return f"{absolute // 12:04d}-{absolute % 12 + 1:02d}"
 
+REFUND_OPTIONAL_ALIASES = {
+    "退费号码": ("退费号码", "退款号码", "退费手机号", "退费账号", "退款账号", "退费充值号码"),
+}
+
 REFUND_COLUMN_ALIASES = {
     "统计日期": ("统计日期", "受理日期", "退费登记日期", "退款登记日期", "退费时间", "退费日期", "退款时间", "退款日期"),
     "受理号码（业务号码）": ("受理号码（业务号码）", "受理号码", "业务号码", "办理号码", "手机号", "手机号码", "用户号码", "退费号码", "退款号码"),
@@ -53,10 +57,19 @@ def normalize_refund_columns(records):
         if source is None:
             raise ValueError(f"退费表缺少必要字段：{canonical}，未保存")
         resolved[canonical] = source
+    optional = {}
+    for canonical, aliases in REFUND_OPTIONAL_ALIASES.items():
+        source = next((name for name in aliases if name in columns), None)
+        if source:
+            optional[canonical] = source
     normalized = []
     for row in records:
         item = dict(row)
         for canonical, source in resolved.items():
+            item[canonical] = row.get(source)
+            if source != canonical:
+                item.pop(source, None)
+        for canonical, source in optional.items():
             item[canonical] = row.get(source)
             if source != canonical:
                 item.pop(source, None)
@@ -330,7 +343,8 @@ def build_refund_summary(datasets, display_year):
             amount = refund_amount(row.get(fields["amount"]))
             if registered.year == int(display_year) or (original and original.year == int(display_year)):
                 audit_events.append({**evidence, 'phone': phone, 'product': canonical, 'original': original,
-                    'registered': registered, 'amount': refund_amount_precise(row.get(fields['amount']))})
+                    'registered': registered, 'amount': refund_amount_precise(row.get(fields['amount'])),
+                    'refundPhone': phone_key(row.get('退费号码')) or phone})
             # 匹配只看号码 + 产品名称：优先用退费表原办理时间的月份（若可匹配），
             # 否则回退到该号码该产品最早的办理月份，时间对不上不视为未匹配。
             original_month = f'{original.year:04d}-{original.month:02d}' if original else None
