@@ -85,7 +85,8 @@ assert.match(html, /control-cluster view-mode-control[\s\S]*control-cluster time
 assert.match(html, /\.compact-filter select,\.daily-toolbar-controls \.range-switch \{ min-height:calc\(var\(--target-size\) \+ 8px\)/, 'channel filters and segmented controls should share a common height');
 assert.match(html, /\.daily-pivot th:last-child,\.daily-pivot td:last-child \{[^}]*position:sticky[^}]*right:0[^}]*background:var\(--daily-total-surface\)/, 'monthly totals should remain visible in a highlighted sticky column');
 assert.match(html, /class='channel-toggle'[\s\S]*aria-expanded='"\+expanded\+"'[\s\S]*class='channel-caret'/, 'the full channel-name cell should be an accessible expand control');
-assert.match(html, /daily-detail-panel[\s\S]*默认收起/, 'daily detail tables should be collapsed by default');
+assert.match(html, /daily-detail-panel/, 'daily detail tables should still be rendered');
+assert.doesNotMatch(html, /默认收起 · 最新日期在前/, 'card headers should no longer carry the collapsed-by-default hint line');
 assert.match(html, /function metricCell\(value\)[\s\S]*isZero\?"—"/, 'zero-value channel cells should use a neutral dash');
 assert.match(html, /\.product-kpi \.kpi-label \{[^}]*text-overflow:ellipsis[^}]*white-space:nowrap/, 'long product names should truncate without changing card height');
 const source = html.slice(html.indexOf('var fixedDashboardRequest=0;'), html.indexOf('function renderFixedDashboard(){'));
