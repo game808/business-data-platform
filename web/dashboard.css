@@ -455,7 +455,11 @@
     .stage-status { display:inline-flex;padding:2px 7px;border-radius:var(--radius-pill);color:var(--muted);background:var(--subtle);font-size:var(--text-meta);font-weight:var(--weight-strong); }
     .stage-status.pending { color:var(--muted);background:var(--line); }
     .refund-heatmap { margin:16px;border:1px solid var(--line);border-radius:var(--radius-md);overflow:hidden; }
-    .refund-heatmap-head { padding:13px 14px;border-bottom:1px solid var(--line);background:var(--subtle); }
+    .refund-heatmap-head { display:flex;flex-wrap:wrap;align-items:flex-end;justify-content:space-between;gap:12px;padding:13px 14px;border-bottom:1px solid var(--line);background:var(--subtle); }
+    .refund-heatmap-title { min-width:0; }
+    .refund-heatmap-filter { display:flex;align-items:center;gap:8px;white-space:nowrap;color:var(--muted);font-size:var(--text-meta); }
+    .refund-heatmap-filter select { min-height:34px;padding:0 26px 0 10px;border:1px solid var(--line);border-radius:var(--control-radius);background:var(--paper);color:var(--ink);font-size:var(--text-meta);font-weight:var(--weight-strong); }
+    .refund-heatmap td:first-child small { display:block;margin-top:2px;color:var(--muted);font-size:var(--text-meta); }
     .refund-heatmap-head strong { display:block;font-size:var(--text-body); }
     .refund-heatmap-head span { display:block;margin-top:3px;color:var(--muted);font-size:var(--text-meta); }
     .refund-heatmap table { min-width:1700px;table-layout:fixed; }
