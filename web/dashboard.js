@@ -1,4 +1,4 @@
-var state = {dimensions: [], fixedDashboards: {}, fixedDashboardCache: {}, fixedDashboardCacheGeneration: 0, fixedType: "rights_product", fixedYear: "", fixedMonth: "", fixedSection: "overview", fixedTrendMetricByType: {rights_product:"count",micro_topup:"amount",qinghai_topup:"amount",manager_topup:"amount"}, fixedChartScaleModeByType:{}, monthlyCellMode:"compact", managerCityFilter: "", managerSearch:"", rightsDailyDistributorFilter: "", rightsDailyProductFilter: "", rightsDailyView: "detail", rightsExpandedDistributors: {}, refundExpandedRows:{},heatmapMonthFilter:"", retentionProductFilter: "", retentionChartMonthFilter: "", retentionMonthFilter: "", retentionStageRange: 3, dailyDayRange: 7, monthlyMonthRange: 3, modalReturnFocus: null, sourceDetailsHtml:""};
+var state = {dimensions: [], fixedDashboards: {}, fixedDashboardCache: {}, fixedDashboardCacheGeneration: 0, fixedType: "rights_product", fixedYear: "", fixedMonth: "", fixedSection: "overview", fixedTrendMetricByType: {rights_product:"count",micro_topup:"amount",qinghai_topup:"amount",manager_topup:"amount"}, fixedChartScaleModeByType:{}, monthlyCellMode:"compact", managerCityFilter: "", managerSearch:"", rightsDailyDistributorFilter: "", rightsDailyProductFilter: "", rightsDailyView: "detail", rightsExpandedDistributors: {}, refundExpandedRows:{}, retentionProductFilter: "", retentionChartMonthFilter: "", retentionMonthFilter: "", retentionStageRange: 3, dailyDayRange: 7, monthlyMonthRange: 3, modalReturnFocus: null, sourceDetailsHtml:""};
 
     const standardNumberFormat = new Intl.NumberFormat('zh-CN', {maximumFractionDigits:2, notation:'standard'});
 
@@ -440,7 +440,8 @@ var state = {dimensions: [], fixedDashboards: {}, fixedDashboardCache: {}, fixed
       if(months.indexOf(state.rightsCohortMonth)<0)state.rightsCohortMonth=months[0]||"";
       var monthRows=all.filter(function(row){return row.cohortMonth===state.rightsCohortMonth;});
       monthRows.sort(function(a,b){return (b.bookingCount-a.bookingCount)||a.product.localeCompare(b.product,"zh-CN");});
-      return {months:months,rows:monthRows};
+      var allRows=all.slice().sort(function(a,b){return (b.cohortMonth||"").localeCompare(a.cohortMonth||"")||(b.bookingCount-a.bookingCount)||a.product.localeCompare(b.product,"zh-CN");});
+      return {months:months,rows:monthRows,allRows:allRows};
     }
 
     function notifyWorkspace(){
@@ -475,7 +476,8 @@ var state = {dimensions: [], fixedDashboards: {}, fixedDashboardCache: {}, fixed
       if(!rows.length)return "<article class='card quality'>"+(mode==='refund'?'暂无山西产品原办理数据，请先导入山西产品办理明细。':'暂无可匹配的产品月度办理数据')+"</article>";
       function options(values,selected){return values.map(function(value){return "<option value='"+escapeHtml(value)+"' "+(value===selected?"selected":"")+">"+escapeHtml(value)+"</option>";}).join("");}
       var observed=rows[0].retentionMonth,asOf=rows.map(function(row){return row.refundAsOf||"";}).sort().pop();
-      var controls="<div class='retention-controls'><div class='field'><label for='rightsCohortMonth'>办理月份</label><select id='rightsCohortMonth'>"+options(selection.months,state.rightsCohortMonth)+"</select></div></div>";
+      var monthPicker="<div class='retention-controls'><div class='field'><label for='rightsCohortMonth'>办理月份</label><select id='rightsCohortMonth'>"+options(selection.months,state.rightsCohortMonth)+"</select></div></div>";
+      var controls=monthPicker;
       function retentionValue(row,key){return row[key]==null?"<span class='empty-value' title='尚未导入该周期数据'>—</span>":key==="retentionRate"?plainPercent(row[key]):number(row[key],false)+" 笔";}
       function refundValue(row,key){
         if(!row.product.startsWith("山西"))return "<span class='kpi-note'>不适用</span>";
@@ -484,8 +486,9 @@ var state = {dimensions: [], fixedDashboards: {}, fixedDashboardCache: {}, fixed
       }
       var refundMode=mode==="refund";
       var heading=refundMode?"山西产品退费情况":"全部产品留存";
-      var note=refundMode?"原办理量固定为分母 · M1 为办理当月、M2 为次月 · M1–M12 分月退费率直接列出，便于横向对比月度变化 · 展开查看渠道及分月明细":"全部产品直接展示 · 暂无数据以 — 标示";
-      var displayRows=refundMode?rows.filter(function(row){return row.product.startsWith("山西");}):rows;
+      var note=refundMode?"原办理量固定为分母 · 列出所有办理月份 · M1 为办理当月、M2 为次月，逐月退费率横向可对比 · 展开查看渠道及分月明细":"全部产品直接展示 · 暂无数据以 — 标示";
+      var displayRows=refundMode?selection.allRows:rows;
+      if(refundMode)controls="";
       var stageColumns=[];
       displayRows.forEach(function(row){(row.refundStages||[]).forEach(function(stage){var seq=parseInt(String(stage.stage||"").replace(/[^0-9]/g,""),10);if(!isNaN(seq)&&seq>0&&stage.status!=="not_due"&&stageColumns.indexOf(seq)<0)stageColumns.push(seq);});});
       stageColumns.sort(function(left,right){return left-right;});
@@ -512,18 +515,15 @@ var state = {dimensions: [], fixedDashboards: {}, fixedDashboardCache: {}, fixed
       }
       function refundHeatmap(refundRows){
         var headers=Array.from({length:12},function(_,index){var caption=index===0?"<small>办理当月</small>":index===1?"<small>次月</small>":"";return "<th>M"+(index+1)+caption+"</th>";}).join("");
-        var cohorts=Array.from(new Set(refundRows.map(function(row){return row.cohortMonth;}).filter(Boolean))).sort().reverse();
-        var active=state.heatmapMonthFilter&&cohorts.indexOf(state.heatmapMonthFilter)>=0?state.heatmapMonthFilter:"";
-        var visible=active?refundRows.filter(function(row){return row.cohortMonth===active;}):refundRows;
-        var filter="<label class='refund-heatmap-filter'><span>办理月份</span><select id='heatmapMonthFilter' aria-label='热力矩阵办理月份筛选'><option value=''>全部</option>"+cohorts.map(function(month){return "<option value='"+escapeHtml(month)+"' "+(month===active?"selected":"")+">"+escapeHtml(month)+"</option>";}).join("")+"</select></label>";
-        var heatRows=visible.length?visible.map(function(row){return "<tr><td><strong>"+escapeHtml(String(row.product||"").trim()||"未知产品")+"</strong><small>"+escapeHtml(row.cohortMonth||"")+"</small></td>"+(row.refundStages||[]).map(function(stage){if(stage.status==="not_due")return "<td class='refund-heat-cell pending'><strong>未到期</strong><small>"+escapeHtml(stage.refundMonth)+"</small></td>";var intensity=Math.min(.32,.04+(stage.refundRate||0)*2.4),issueText=(stage.issues||[]).join("；");return "<td class='refund-heat-cell' style='--heat:"+intensity.toFixed(3)+"'><strong>"+plainPercent(stage.refundRate||0)+"</strong><small>"+escapeHtml(stage.refundMonth)+"</small><small class='refund-heat-amount'>"+number(stage.refundAmount||0,false)+" 元</small>"+(issueText?"<span class='heat-warning' title='"+escapeHtml(issueText)+"' aria-label='"+escapeHtml(issueText)+"'>!</span>":"")+"</td>";}).join("")+"</tr>";}).join(""):"<tr><td colspan='13' class='quality'>该办理月份暂无退费周期数据</td></tr>";
-        return "<section class='refund-heatmap'><div class='refund-heatmap-head'><div class='refund-heatmap-title'><strong>M1–M12 退费热力矩阵</strong><span>M1 为办理当月；每格退费率均使用该产品原办理量作为固定分母；未到期不等同于零退费</span></div>"+filter+"</div><div class='table-scroll'><table><thead><tr><th>产品名称 / 办理月份</th>"+headers+"</tr></thead><tbody>"+heatRows+"</tbody></table></div></section>";
+        var filter="<label class='refund-heatmap-filter'><span>办理月份</span><select id='rightsCohortMonth' aria-label='热力矩阵办理月份'>"+options(selection.months,state.rightsCohortMonth)+"</select></label>";
+        var heatRows=refundRows.length?refundRows.map(function(row){return "<tr><td><strong>"+escapeHtml(String(row.product||"").trim()||"未知产品")+"</strong><small>"+escapeHtml(row.cohortMonth||"")+"</small></td>"+(row.refundStages||[]).map(function(stage){if(stage.status==="not_due")return "<td class='refund-heat-cell pending'><strong>未到期</strong><small>"+escapeHtml(stage.refundMonth)+"</small></td>";var intensity=Math.min(.32,.04+(stage.refundRate||0)*2.4),issueText=(stage.issues||[]).join("；");return "<td class='refund-heat-cell' style='--heat:"+intensity.toFixed(3)+"'><strong>"+plainPercent(stage.refundRate||0)+"</strong><small>"+escapeHtml(stage.refundMonth)+"</small><small class='refund-heat-amount'>"+number(stage.refundAmount||0,false)+" 元</small>"+(issueText?"<span class='heat-warning' title='"+escapeHtml(issueText)+"' aria-label='"+escapeHtml(issueText)+"'>!</span>":"")+"</td>";}).join("")+"</tr>";}).join(""):"<tr><td colspan='13' class='quality'>该办理月份暂无退费周期数据</td></tr>";
+        return "<section class='refund-heatmap'><div class='refund-heatmap-head'><div class='refund-heatmap-title'><strong>M1–M12 退费热力矩阵</strong><span>仅展示当前办理月份 · M1 为办理当月，每格退费率均使用该产品原办理量作为固定分母；未到期不等同于零退费</span></div>"+filter+"</div><div class='table-scroll'><table><thead><tr><th>产品名称 / 办理月份</th>"+headers+"</tr></thead><tbody>"+heatRows+"</tbody></table></div></section>";
       }
       var table;
       if(refundMode){
         var stageHeaders=stageColumns.map(function(seq){return "<th class='num' title='M"+seq+"退费率＝该月龄退费笔数÷原办理量'>M"+seq+"</th>";}).join("");
         var refundBody=displayRows.map(function(row,index){var detailId="refundStageDetail"+index,expanded=!!state.refundExpandedRows[detailId],amountText=row.refundAmount==null?"待导入":number(row.refundAmount,false)+" 元";return "<tr><td><button class='refund-row-toggle' type='button' data-refund-row='"+detailId+"' aria-controls='"+detailId+"' aria-expanded='"+expanded+"'>"+escapeHtml(String(row.product||"").trim()||"未知产品")+"</button></td><td>"+escapeHtml(row.cohortMonth)+"</td><td class='num'>"+number(row.bookingCount,false)+" 笔</td>"+stageColumns.map(function(seq){return stageRateCell(row,seq);}).join("")+"<td class='num'>"+refundValue(row,"refundRate")+"</td><td class='num'>"+amountText+"</td></tr>"+stageDetail(row,index);}).join("");
-        table="<div class='table-scroll'><table class='cohort-table'><thead><tr><th>产品名称</th><th>办理月份</th><th class='num'>原办理量</th>"+stageHeaders+"<th class='num'>累计退费率</th><th class='num'>累计退费金额</th></tr></thead><tbody>"+refundBody+"</tbody></table></div>"+refundHeatmap(displayRows);
+        table="<div class='table-scroll'><table class='cohort-table'><thead><tr><th>产品名称</th><th>办理月份</th><th class='num'>原办理量</th>"+stageHeaders+"<th class='num'>累计退费率</th><th class='num'>累计退费金额</th></tr></thead><tbody>"+refundBody+"</tbody></table></div>"+refundHeatmap(rows.filter(function(row){return row.product.startsWith("山西");}));
       }else{
         table="<div class='table-scroll'><table class='cohort-table'><thead><tr><th>分省产品</th><th class='num'>"+escapeHtml(state.rightsCohortMonth)+" 办理量</th><th class='num'>"+escapeHtml(observed)+" 次月留存量</th><th class='num'>次月留存率</th></tr></thead><tbody>"+displayRows.map(function(row){return "<tr><td>"+escapeHtml(String(row.product||"").trim()||"未知产品")+"</td><td class='num'>"+number(row.bookingCount,false)+" 笔</td><td class='num'>"+retentionValue(row,"retainedCount")+"</td><td class='num'>"+retentionValue(row,"retentionRate")+"</td></tr>";}).join("")+"</tbody></table></div>";
       }
@@ -1026,7 +1026,7 @@ var state = {dimensions: [], fixedDashboards: {}, fixedDashboardCache: {}, fixed
           return;
         }
         if(input.id==='retentionChartMonthFilter'){state.retentionChartMonthFilter=input.value;updateFixedRegion('retention-chart');return;}
-        var fields={managerCityFilter:'managerCityFilter',managerRankingCityFilter:'managerCityFilter',rightsCohortMonth:'rightsCohortMonth',heatmapMonthFilter:'heatmapMonthFilter',rightsDailyDistributorFilter:'rightsDailyDistributorFilter',rightsDailyProductFilter:'rightsDailyProductFilter',retentionProductFilter:'retentionProductFilter',retentionMonthFilter:'retentionMonthFilter'};
+        var fields={managerCityFilter:'managerCityFilter',managerRankingCityFilter:'managerCityFilter',rightsCohortMonth:'rightsCohortMonth',rightsDailyDistributorFilter:'rightsDailyDistributorFilter',rightsDailyProductFilter:'rightsDailyProductFilter',retentionProductFilter:'retentionProductFilter',retentionMonthFilter:'retentionMonthFilter'};
         if(fields[input.id]){state[fields[input.id]]=input.value;updateFixedRegion(input.id==='managerRankingCityFilter'?'ranking':(input.id==='retentionProductFilter'||input.id==='retentionMonthFilter')?'retention':null);}
       });
       var timers={};
