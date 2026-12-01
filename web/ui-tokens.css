@@ -177,6 +177,7 @@
   --annual-zero:var(--color-annual-zero-light);
   --channel-hover:var(--color-channel-hover-light);
   --control-line:var(--color-input-border-light);
+  --input-start-padding:12px;
   --paper:var(--color-white);
   --avatar-fill:var(--color-avatar-fill);
   --canvas:var(--color-page-light);

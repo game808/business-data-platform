@@ -26,7 +26,7 @@ h2,.section-heading h2,.modal-heading h2{font-size:var(--text-section);line-heig
 .detail-grid small,.hero-number small,.kpi strong small{font-size:var(--text-meta);line-height:var(--line-meta)}
 .tab{height:var(--control-height);min-height:var(--control-height);padding:0 12px;gap:var(--control-gap);border-radius:var(--control-radius);font-size:var(--text-body);line-height:var(--line-body);font-weight:var(--weight-medium);display:inline-flex;align-items:center;justify-content:center}
 .button{height:var(--target-size);min-height:var(--target-size);line-height:var(--line-body)}
-input:not([type=checkbox]):not([type=radio]):not([type=file]),select{height:var(--target-size);min-height:var(--target-size);padding:0 12px;padding-inline-start:12px;border-radius:var(--control-radius);font-size:var(--text-body);line-height:var(--line-body)}
+input:not([type=checkbox]):not([type=radio]):not([type=file]),select{height:var(--target-size);min-height:var(--target-size);padding:0 12px;padding-inline-start:var(--input-start-padding,12px);border-radius:var(--control-radius);font-size:var(--text-body);line-height:var(--line-body)}
 textarea{font-size:var(--text-body);line-height:var(--line-body);border-radius:var(--control-radius)}
 .segmented .button,.pagination .button,.pagination select,.row-actions .button{height:var(--target-size);min-height:var(--target-size);font-size:var(--text-meta);line-height:var(--line-meta);padding:0 10px}
 .pagination .button{width:var(--control-compact);padding:0}
