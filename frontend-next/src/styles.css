@@ -817,3 +817,9 @@ body:has(.workspace,.account-entry) {background:var(--shell-glass-canvas) fixed}
 .rights-product-list{display:flex;flex-direction:column;border-top:1px solid var(--line);padding:3px 0}.rights-product-row{display:grid;grid-template-columns:64px repeat(3,minmax(0,1fr));gap:10px;align-items:baseline;padding:6px 0}.rights-product-row+.rights-product-row{border-top:1px solid var(--line)}.rights-product-name{font-size:var(--text-body);font-weight:var(--weight-strong);color:var(--ink);white-space:nowrap}.rights-product-metric{display:inline-flex;align-items:baseline;gap:5px;min-width:0;font-size:var(--text-meta);font-variant-numeric:tabular-nums;color:var(--ink);white-space:nowrap}.rights-product-metric em{font-style:normal;color:var(--muted);font-size:var(--text-meta)}.rights-product-metric b{font-weight:var(--weight-strong);font-size:var(--text-body)}.rights-product-metric b.positive{color:var(--trend-up)}.rights-product-metric b.negative{color:var(--trend-down)}.rights-product-metric.is-profit{text-align:right;justify-content:flex-end}.rights-product-metric.is-profit b{font-size:var(--text-section);letter-spacing:-.02em}
 .table-scroll{max-height:min(72vh,720px)}
 .table-scroll thead th{position:sticky;top:0;z-index:2;background:var(--paper)}
+
+/* 紧凑密度：表格与卡片同屏显示更多行（控件触达尺寸保持不变） */
+.table-scroll th,.table-scroll td,.faces-card th,.faces-card td{padding:6px 12px;line-height:18px}
+.table-toolbar{padding:12px 16px;gap:10px}
+.profit-sheet{padding:12px}
+.table-scroll{max-height:min(78vh,820px)}
