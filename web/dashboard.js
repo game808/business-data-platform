@@ -1,4 +1,4 @@
-var state = {dimensions: [], fixedDashboards: {}, fixedDashboardCache: {}, fixedDashboardCacheGeneration: 0, fixedType: "rights_product", fixedYear: "", fixedMonth: "", fixedSection: "overview", fixedTrendMetricByType: {rights_product:"count",micro_topup:"amount",qinghai_topup:"amount",manager_topup:"amount"}, fixedChartScaleModeByType:{}, monthlyCellMode:"compact", managerCityFilter: "", managerSearch:"", rightsDailyDistributorFilter: "", rightsDailyProductFilter: "", rightsDailyView: "detail", rightsExpandedDistributors: {}, refundExpandedRows:{}, retentionProductFilter: "", retentionChartMonthFilter: "", retentionMonthFilter: "", retentionStageRange: 3, dailyDayRange: 7, monthlyMonthRange: 3, modalReturnFocus: null, sourceDetailsHtml:""};
+var state = {dimensions: [], fixedDashboards: {}, fixedDashboardCache: {}, fixedDashboardCacheGeneration: 0, fixedType: "rights_product", fixedYear: "", fixedMonth: "", fixedSection: "overview", fixedTrendMetricByType: {rights_product:"count",micro_topup:"amount",qinghai_topup:"amount",manager_topup:"amount"}, fixedChartScaleModeByType:{}, monthlyCellMode:"compact", managerCityFilter: "", managerSearch:"", rightsDailyDistributorFilter: "", rightsDailyProductFilter: "", rightsDailyView: "detail", rightsExpandedDistributors: {}, refundExpandedRows:{}, retentionProductFilter: "", retentionMonthFilter: "", retentionStageRange: 3, dailyDayRange: 7, monthlyMonthRange: 3, modalReturnFocus: null, sourceDetailsHtml:""};
 
     const standardNumberFormat = new Intl.NumberFormat('zh-CN', {maximumFractionDigits:2, notation:'standard'});
 
@@ -169,46 +169,6 @@ var state = {dimensions: [], fixedDashboards: {}, fixedDashboardCache: {}, fixed
         dot.style.left=point.x+"px";dot.style.top=point.y+"px";dot.classList.add("show");
       });
       canvas.addEventListener("pointerleave",function(){var tooltip=canvas.parentElement.querySelector(".chart-tooltip"),dot=canvas.parentElement.querySelector(".chart-hover-dot");if(tooltip)tooltip.classList.remove("show");if(dot)dot.classList.remove("show");});
-    }
-
-    function retentionCohortSeries(rows){
-      var products={};
-      (rows||[]).forEach(function(row){if(!(Number(row.baseCount)>0))return;var product=String(row.product||"").trim()||"未知产品";var group=products[product]||(products[product]={base:0,stages:{}});
-        for(var stage=1;stage<=12;stage++){var item=(row.stages||{})['T'+stage];if(!item||item.retentionRate==null||item.retainedCount==null)continue;group.base+=Number(row.baseCount);group.stages[stage]={base:Number(row.baseCount),retained:Number(item.retainedCount)};}
-      });
-      return Object.keys(products).sort().map(function(product){var group=products[product];return {product:product,points:Array.from({length:12},function(_,index){var item=group.stages[index+1];return item?{stage:index+1,value:item.retained/item.base*100,base:item.base,retained:item.retained}:null;})};});
-    }
-
-    function retentionCohortChart(rows,duration){
-      var series=retentionCohortSeries(rows),colors=dashboardSeriesColors;
-      var max=Math.max(100,Math.ceil(Math.max.apply(null,[0].concat(series.flatMap(function(s){return s.points.filter(Boolean).map(function(p){return p.value;});})))/20)*20),left=58,right=978,top=18,bottom=258;
-      function x(stage){return left+(right-left)*(stage-1)/11;}function y(value){return bottom-(bottom-top)*value/max;}
-      var svg='<svg class="retention-cohort-chart" style="--retention-duration:'+(duration===800?800:1200)+'ms" viewBox="0 0 1000 300" role="img" aria-label="各产品 T1 至 T12 留存率对比"><title>各产品留存率对比，缺失周期不连接</title>';
-      for(var tick=0;tick<=5;tick++){var value=max*tick/5,py=y(value);svg+='<line x1="'+left+'" x2="'+right+'" y1="'+py+'" y2="'+py+'" class="retention-grid"/><text x="46" y="'+(py+4)+'" text-anchor="end">'+number(value,false)+'%</text>';}
-      for(var t=1;t<=12;t++)svg+='<text x="'+x(t)+'" y="282" text-anchor="middle">T'+t+'</text>';
-      series.forEach(function(s,index){var color=colors[index%colors.length],path='',connected=false;s.points.forEach(function(p){if(!p){connected=false;return;}path+=(connected?' L':' M')+x(p.stage)+' '+y(p.value);connected=true;});svg+='<path class="retention-animated-line" pathLength="1" d="'+path+'" fill="none" stroke="'+color+'" stroke-width="2.5"/>';
-        s.points.forEach(function(p){if(!p)return;var text=s.product+' · T'+p.stage+'：'+number(p.value,false)+'%（'+number(p.retained,false)+' / '+number(p.base,false)+' 笔）';svg+='<circle class="retention-animated-point" style="--point-progress:'+((p.stage-1)/11).toFixed(4)+'" tabindex="0" cx="'+x(p.stage)+'" cy="'+y(p.value)+'" r="4" fill="'+color+'" stroke="var(--paper)" stroke-width="1.5"><title>'+escapeHtml(text)+'</title></circle>';});
-      });
-      return '<div class="retention-cohort-legend">'+series.map(function(s,i){return '<span><i style="background:'+colors[i%colors.length]+'"></i>'+escapeHtml(s.product)+(s.points.some(Boolean)?'':' · 待数据')+'</span>';}).join('')+'</div><div class="retention-cohort-scroll">'+svg+'</svg></div>';
-    }
-
-    var retentionMotionObserver=null;
-    function startRetentionMotion(){
-      if(retentionMotionObserver){retentionMotionObserver.disconnect();retentionMotionObserver=null;}
-      var chart=document.querySelector('.retention-cohort-chart');
-      if(!chart||window.matchMedia('(prefers-reduced-motion: reduce)').matches)return;
-      chart.classList.add('retention-motion-pending');
-      function play(){requestAnimationFrame(function(){requestAnimationFrame(function(){
-        if(!chart.isConnected)return;
-        chart.classList.remove('retention-motion-pending');chart.classList.add('retention-motion-play');
-      });});}
-      if(typeof IntersectionObserver==='undefined'){play();return;}
-      retentionMotionObserver=new IntersectionObserver(function(entries){
-        if(entries.some(function(entry){return entry.isIntersecting;})){
-          retentionMotionObserver.disconnect();retentionMotionObserver=null;play();
-        }
-      },{threshold:.05});
-      retentionMotionObserver.observe(chart);
     }
 
     var canvasMotionPending=new Set();
@@ -863,18 +823,6 @@ var state = {dimensions: [], fixedDashboards: {}, fixedDashboardCache: {}, fixed
         }).join('');
         return '<article id="refundAuditPanel" class="card table-card report-section"><div class="table-toolbar"><div><h3>退费及补退金额核对</h3><span class="kpi-note">每月30元 · 办理当月30元，次月累计60元，第三个月累计90元 · 同号补退全部累计，不去重</span></div></div><div class="refund-audit-controls refund-status-filters" role="group" aria-label="核对状态">'+statusFilters+'</div><div class="refund-audit-controls"><input id="refundAuditSearch" aria-label="搜索退费核对号码或产品" placeholder="搜索手机号或产品" value="'+escapeHtml(state.refundAuditSearch||'')+'"></div><div class="table-scroll"><table><thead><tr><th>产品 / 手机号</th><th>原办理月 / 日期</th><th>最后退费月 / 登记条数</th><th class="num">已退累计（元）</th><th class="num">可退累计（元）</th><th class="num">超退金额（元）</th><th>核对状态</th><th>操作</th></tr></thead><tbody>'+(rows||'<tr><td colspan="8">'+(audit.checkedGroups?'当前筛选下没有记录':'导入退费明细后自动核对，原办理明细需先上传')+'</td></tr>')+'</tbody></table></div><div class="refund-audit-controls"><button type="button" data-refund-audit-page="'+(page-1)+'" '+(page===1?'disabled':'')+'>上一页</button><span>第 '+page+' / '+pages+' 页 · '+filtered.length+' 组记录 · 每页50组</span><button type="button" data-refund-audit-page="'+(page+1)+'" '+(page===pages?'disabled':'')+'>下一页</button></div><p class="kpi-note" style="padding:0 20px 16px">'+escapeHtml(audit.definition)+'</p></article>';
       }
-      function retentionTrendSection(duration){
-        var allRows=((data.retention||{}).rows||[]).filter(function(row){return !(String(row.product||"").indexOf("四川医保宝")>=0);});
-        var months=Array.from(new Set(allRows.map(function(row){return row.cohortMonth;}))).sort().reverse();
-        if(state.retentionChartMonthFilter&&months.indexOf(state.retentionChartMonthFilter)<0)state.retentionChartMonthFilter='';
-        var selected=state.retentionChartMonthFilter||months[0]||'';
-        if(!state.retentionChartMonthFilter&&months[0])state.retentionChartMonthFilter=months[0];
-        var rows=allRows.filter(function(row){return row.cohortMonth===selected;});
-        var options="<option value=''>全部月份</option>"+months.map(function(month){return "<option value='"+escapeHtml(month)+"' "+(month===selected?'selected':'')+">"+escapeHtml(month)+"</option>";}).join('');
-        var note='横轴为 T1–T12 月（T1 为办理当月） · 每条曲线代表一个产品 · 未到期或未导入周期留空';
-        return '<article class="card report-section retention-cohort-card"><div class="table-toolbar"><div><h3>各产品留存率对比</h3><span class="kpi-note">'+note+'</span></div><div class="retention-controls"><div class="field"><label for="retentionChartMonthFilter">办理月份</label><select id="retentionChartMonthFilter">'+options+'</select></div></div></div>'+retentionCohortChart(rows,duration)+'</article>';
-      }
-
       function refundSection(){
         var refunds=data.refunds;
         if(type!=="rights_product"||!refunds||!refunds.sources.length)return "";
@@ -900,13 +848,11 @@ var state = {dimensions: [], fixedDashboards: {}, fixedDashboardCache: {}, fixed
         var selector,html;
         if(kind==='audit'&&state.fixedSection==='refund'){selector='#refundAuditPanel';html=refundAuditSection();}
         else if(kind==='ranking'&&state.fixedSection==='overview'&&type==='manager_topup'){selector='.overview-ranking';html=currentMonthRanking();}
-        else if(kind==='retention-chart'&&state.fixedSection==='retention'){selector='.retention-cohort-card';html=retentionTrendSection(800);}
         else if(kind==='retention'&&state.fixedSection==='retention'){selector='#retentionStagesPanel';html=retentionSection();}
         else return false;
         var panel=body.querySelector(selector);if(!panel)return false;
         var template=document.createElement('template');template.innerHTML=html;
         var fresh=template.content.querySelector(selector),oldTable=panel.querySelector('.table-scroll'),newTable=fresh&&fresh.querySelector('.table-scroll');
-        if(kind==='retention-chart'&&fresh){panel.replaceWith(fresh);startRetentionMotion();fresh.querySelector('#retentionChartMonthFilter').focus({preventScroll:true});return true;}
         if(!oldTable||!newTable)return false;
         oldTable.replaceChildren(...newTable.childNodes);
         if(kind==='audit'){
@@ -926,7 +872,7 @@ var state = {dimensions: [], fixedDashboards: {}, fixedDashboardCache: {}, fixed
       }else if(section==="refund"){
         sectionContent=refundTrendSection()+rightsCohortOverview(data,"refund")+refundAuditSection();
       }else if(section==="retention"){
-        sectionContent=retentionTrendSection()+retentionSection();
+        sectionContent=retentionSection();
       }else if(section==="profit"&&showsProfit(type)){
         sectionContent="<div class='kpis fixed-kpis'><article class='card kpi'><div class='kpi-label'>最新日期总利润</div><div class='kpi-value "+(daily.profit<0?"negative":"positive")+"'>"+number(daily.profit,false)+"</div><div class='kpi-note'>"+escapeHtml(daily.latestPeriod)+" · 全部有效渠道</div></article><article class='card kpi'><div class='kpi-label'>当月累计利润</div><div class='kpi-value "+(monthly.profit<0?"negative":"positive")+"'>"+number(monthly.profit,false)+"</div><div class='kpi-note'>"+escapeHtml(monthly.latestPeriod)+" · 有效利润明细汇总</div></article></div>"+dailyTrendSection("profit")+currentMonthDailyTable();
       }
@@ -947,7 +893,6 @@ var state = {dimensions: [], fixedDashboards: {}, fixedDashboardCache: {}, fixed
         if(citySelect)(data.managerCities||[]).forEach(function(city){var option=document.createElement('option');option.value=city;option.textContent=city;option.selected=city===selectedCity;citySelect.appendChild(option);});
       }
       requestAnimationFrame(function(){
-        startRetentionMotion();
         drawFixedDailyTrend();
         drawQinghaiYearAmountTrend();
         var refundCanvas=document.getElementById("refundTrendChart");
@@ -1019,7 +964,6 @@ var state = {dimensions: [], fixedDashboards: {}, fixedDashboardCache: {}, fixed
           }
           return;
         }
-        if(input.id==='retentionChartMonthFilter'){state.retentionChartMonthFilter=input.value;updateFixedRegion('retention-chart');return;}
         var fields={managerCityFilter:'managerCityFilter',managerRankingCityFilter:'managerCityFilter',rightsCohortMonth:'rightsCohortMonth',rightsDailyDistributorFilter:'rightsDailyDistributorFilter',rightsDailyProductFilter:'rightsDailyProductFilter',retentionProductFilter:'retentionProductFilter',retentionMonthFilter:'retentionMonthFilter'};
         if(fields[input.id]){state[fields[input.id]]=input.value;updateFixedRegion(input.id==='managerRankingCityFilter'?'ranking':(input.id==='retentionProductFilter'||input.id==='retentionMonthFilter')?'retention':null);}
       });

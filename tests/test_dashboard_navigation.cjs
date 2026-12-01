@@ -66,7 +66,7 @@ assert.match(html, /warning-badge[\s\S]*未匹配[\s\S]*金额待核对/, 'refun
 assert.match(html, /未知产品/, 'blank refund products should use a clear fallback label');
 assert.match(html, /sync-log-panel[\s\S]*数据同步记录/, 'refund source logs should be collapsed into a synchronization panel');
 assert.match(html, /refundTrendChart/, 'refund view should include its trend chart');
-assert.match(html, /retentionCohortChart/, 'retention view should include its cohort comparison chart');
+assert.doesNotMatch(html, /retentionCohortChart|各产品留存率对比/, 'retention view should no longer render the cohort curve chart');
 assert.doesNotMatch(html, /M1–M12 退费热力矩阵/, 'refund view should not repeat the 12-month matrix, the table already lists monthly rates');
 assert.match(html, /原办理量<\/th>"\+stageHeaders\+/, 'refund table should render dynamic monthly refund-rate columns after the booking count');
 assert.match(html, /data-refund-row[^\n]*aria-controls/, 'refund product rows should expose accessible detail controls');

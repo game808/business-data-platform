@@ -71,15 +71,6 @@ html[data-next-embedded] #fixedSubnav .fixed-subnav-btn{border-radius:var(--radi
 html[data-next-embedded] .fixed-subnav-filters .year-filter{min-width:125px;padding:5px 8px;gap:2px}
 html[data-next-embedded] .fixed-subnav-filters .year-filter select{height:var(--target-size);min-height:var(--target-size)}
 html[data-next-embedded]{scroll-padding-top:110px}
-.retention-cohort-legend{display:flex;flex-wrap:wrap;gap:12px 20px;padding:0 20px 12px;font-size:var(--text-meta);color:var(--ink)}.retention-cohort-legend span{display:inline-flex;align-items:center;gap:7px}.retention-cohort-legend i{width:20px;height:3px;border-radius:var(--radius-sm)}.retention-cohort-scroll{overflow-x:auto;padding:0 12px 8px}.retention-cohort-chart{display:block;width:100%;min-width:620px;height:auto;max-height:380px;overflow:visible}.retention-cohort-chart text{fill:var(--muted);font:var(--text-meta) var(--font-sans)}.retention-grid{stroke:var(--line);stroke-width:1;stroke-dasharray:4 5}.retention-cohort-chart circle:hover,.retention-cohort-chart circle:focus-visible{r:6;stroke:var(--focus-ring)}
-.retention-animated-line{stroke-dasharray:1;stroke-dashoffset:0}
-.retention-motion-pending .retention-animated-line{stroke-dashoffset:1}
-.retention-motion-pending .retention-animated-point{opacity:0}
-.retention-motion-play .retention-animated-line{animation:retention-line-draw var(--retention-duration,1200ms) ease-out both}
-.retention-motion-play .retention-animated-point{animation:retention-point-reveal var(--retention-duration,1200ms) ease-out both;animation-delay:calc(var(--retention-duration,1200ms)*.1*var(--point-progress,0))}
-@keyframes retention-line-draw{from{stroke-dashoffset:1}to{stroke-dashoffset:0}}
-@keyframes retention-point-reveal{from{opacity:0}to{opacity:1}}
-@media(prefers-reduced-motion:reduce){.retention-cohort-chart .retention-animated-line,.retention-cohort-chart .retention-animated-point{animation:none;opacity:1;stroke-dashoffset:0}}
 html[data-shell-period="1"] .fixed-subnav-filters{display:none!important}
 html[data-next-embedded] .rights-channel-filters .compact-filter select {
   min-height:var(--target-size);
