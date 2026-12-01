@@ -1,4 +1,4 @@
-var state = {dimensions: [], fixedDashboards: {}, fixedDashboardCache: {}, fixedDashboardCacheGeneration: 0, fixedType: "rights_product", fixedYear: "", fixedMonth: "", fixedSection: "overview", fixedTrendMetricByType: {rights_product:"count",micro_topup:"amount",qinghai_topup:"amount",manager_topup:"amount"}, fixedChartScaleModeByType:{}, monthlyCellMode:"compact", managerCityFilter: "", managerSearch:"", rightsDailyDistributorFilter: "", rightsDailyProductFilter: "", rightsDailyView: "detail", rightsExpandedDistributors: {}, refundExpandedRows:{}, retentionProductFilter: "", retentionMonthFilter: "", retentionStageRange: 3, dailyDayRange: 7, monthlyMonthRange: 3, modalReturnFocus: null, sourceDetailsHtml:""};
+var state = {dimensions: [], fixedDashboards: {}, fixedDashboardCache: {}, fixedDashboardCacheGeneration: 0, fixedType: "rights_product", fixedYear: "", fixedMonth: "", fixedSection: "overview", fixedTrendMetricByType: {rights_product:"count",micro_topup:"amount",qinghai_topup:"amount",manager_topup:"amount"}, fixedChartScaleModeByType:{}, monthlyCellMode:"compact", managerCityFilter: "", managerSearch:"", rightsDailyDistributorFilter: "", rightsDailyProductFilter: "", rightsDailyView: "detail", rightsExpandedDistributors: {}, refundExpandedRows:{},refundMonthFilter:"",refundProductFilter:"", retentionProductFilter: "", retentionMonthFilter: "", retentionStageRange: 3, dailyDayRange: 7, monthlyMonthRange: 3, modalReturnFocus: null, sourceDetailsHtml:""};
 
     const standardNumberFormat = new Intl.NumberFormat('zh-CN', {maximumFractionDigits:2, notation:'standard'});
 
@@ -445,7 +445,26 @@ var state = {dimensions: [], fixedDashboards: {}, fixedDashboardCache: {}, fixed
       }
       var refundMode=mode==="refund";
       var heading=refundMode?"山西产品退费情况":"全部产品留存";
-      var displayRows=refundMode?selection.allRows:rows;
+      var refundMonths=[],refundProducts=[];
+      if(refundMode){
+        selection.allRows.forEach(function(row){
+          if(row.cohortMonth&&refundMonths.indexOf(row.cohortMonth)<0)refundMonths.push(row.cohortMonth);
+          var name=String(row.product||"").trim();
+          if(name&&refundProducts.indexOf(name)<0)refundProducts.push(name);
+        });
+        refundMonths.sort().reverse();refundProducts.sort();
+        if(state.refundMonthFilter&&refundMonths.indexOf(state.refundMonthFilter)<0)state.refundMonthFilter="";
+        if(state.refundProductFilter&&refundProducts.indexOf(state.refundProductFilter)<0)state.refundProductFilter="";
+      }
+      var displayRows=refundMode?selection.allRows.filter(function(row){
+        if(state.refundMonthFilter&&row.cohortMonth!==state.refundMonthFilter)return false;
+        if(state.refundProductFilter&&String(row.product||"").trim()!==state.refundProductFilter)return false;
+        return true;
+      }):rows;
+      var refundControls="";
+      if(refundMode){
+        refundControls="<div class='retention-controls'><div class='field'><select id='refundMonthFilter' aria-label='办理月份'><option value=''>全部月份</option>"+refundMonths.map(function(month){return "<option value='"+escapeHtml(month)+"' "+(month===state.refundMonthFilter?"selected":"")+">"+escapeHtml(month)+"</option>";}).join("")+"</select></div><div class='field'><select id='refundProductFilter' aria-label='产品筛选'><option value=''>全部产品</option>"+refundProducts.map(function(name){return "<option value='"+escapeHtml(name)+"' "+(name===state.refundProductFilter?"selected":"")+">"+escapeHtml(name)+"</option>";}).join("")+"</select></div></div>";
+      }
       var stageColumns=[];
       displayRows.forEach(function(row){(row.refundStages||[]).forEach(function(stage){var seq=parseInt(String(stage.stage||"").replace(/[^0-9]/g,""),10);if(!isNaN(seq)&&seq>0&&stage.status!=="not_due"&&stageColumns.indexOf(seq)<0)stageColumns.push(seq);});});
       stageColumns.sort(function(left,right){return left-right;});
@@ -482,9 +501,9 @@ var state = {dimensions: [], fixedDashboards: {}, fixedDashboardCache: {}, fixed
       var definition=String(refundMode?(data.cohortOverview.definition||""):((data.retention||{}).definition||""));
       var infoButton=!refundMode&&definition?"<button class='info-tip' type='button' aria-label='查看留存计算说明' data-tooltip='"+escapeHtml(definition)+"'>i</button>":"";
       var definitionFooter=refundMode?"<div class='cohort-definition'>"+escapeHtml(definition)+(asOf?"<br>山西退费最新登记日："+escapeHtml(asOf):"")+"</div>":"";
-      var toolbarContent=refundMode?"":monthPicker+infoButton;
+      var toolbarContent=refundMode?refundControls:monthPicker+infoButton;
       var toolbar=toolbarContent?"<div class='table-toolbar'>"+toolbarContent+"</div>":"";
-      return "<article class='card table-card report-section "+(refundMode?"":"retention-card")+"' aria-label='"+escapeHtml(heading)+"'>"+toolbar+table+(issues?"<div class='cohort-issues'>"+issues+"</div>":"")+definitionFooter+"</article>";
+      return "<article "+(refundMode?"id='rightsRefundCohortCard' ":"")+"class='card table-card report-section "+(refundMode?"":"retention-card")+"' aria-label='"+escapeHtml(heading)+"'>"+toolbar+table+(issues?"<div class='cohort-issues'>"+issues+"</div>":"")+definitionFooter+"</article>";
     }
 
     var fixedPartialView=null;
@@ -840,6 +859,7 @@ var state = {dimensions: [], fixedDashboards: {}, fixedDashboardCache: {}, fixed
         var selector,html;
         if(kind==='audit'&&state.fixedSection==='refund'){selector='#refundAuditPanel';html=refundAuditSection();}
         else if(kind==='ranking'&&state.fixedSection==='overview'&&type==='manager_topup'){selector='.overview-ranking';html=currentMonthRanking();}
+        else if(kind==='refund-cohort'&&state.fixedSection==='refund'){selector='#rightsRefundCohortCard';html=rightsCohortOverview(data,"refund");}
         else if(kind==='retention'&&state.fixedSection==='retention'){selector='#retentionStagesPanel';html=retentionSection();}
         else return false;
         var panel=body.querySelector(selector);if(!panel)return false;
@@ -956,8 +976,8 @@ var state = {dimensions: [], fixedDashboards: {}, fixedDashboardCache: {}, fixed
           }
           return;
         }
-        var fields={managerCityFilter:'managerCityFilter',managerRankingCityFilter:'managerCityFilter',rightsCohortMonth:'rightsCohortMonth',rightsDailyDistributorFilter:'rightsDailyDistributorFilter',rightsDailyProductFilter:'rightsDailyProductFilter',retentionProductFilter:'retentionProductFilter',retentionMonthFilter:'retentionMonthFilter'};
-        if(fields[input.id]){state[fields[input.id]]=input.value;updateFixedRegion(input.id==='managerRankingCityFilter'?'ranking':(input.id==='retentionProductFilter'||input.id==='retentionMonthFilter')?'retention':null);}
+        var fields={managerCityFilter:'managerCityFilter',managerRankingCityFilter:'managerCityFilter',rightsCohortMonth:'rightsCohortMonth',refundMonthFilter:'refundMonthFilter',refundProductFilter:'refundProductFilter',rightsDailyDistributorFilter:'rightsDailyDistributorFilter',rightsDailyProductFilter:'rightsDailyProductFilter',retentionProductFilter:'retentionProductFilter',retentionMonthFilter:'retentionMonthFilter'};
+        if(fields[input.id]){state[fields[input.id]]=input.value;updateFixedRegion(input.id==='managerRankingCityFilter'?'ranking':(input.id==='retentionProductFilter'||input.id==='retentionMonthFilter')?'retention':(input.id==='refundMonthFilter'||input.id==='refundProductFilter')?'refund-cohort':null);}
       });
       var timers={};
       body.addEventListener('input',function(event){
