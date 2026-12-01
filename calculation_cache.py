@@ -6,7 +6,7 @@ import sqlite3
 import logging
 import storage
 
-ALGORITHM_VERSION = 'measures-v12-rights-dedupe-time-and-allowance'
+ALGORITHM_VERSION = 'measures-v13-rights-dedupe-second'
 
 
 def digest(value):

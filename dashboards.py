@@ -436,8 +436,10 @@ def _business_record_key(business_type: str, row: dict) -> tuple[str, ...] | Non
         # 同一号码同一业务在同一月份可能办理两次（两条独立订单），月份粒度的键会把
         # 第二行当重复丢掉，导致办理量与退费额度都少算；改用办理时间（含秒）区分。
         # 不含渠道：补充导入会把渠道统一改成「其他」，带上会让同一行无法去重。
+        # 只精确到秒：导出的办理时间常带 1 微秒级浮动（Excel 浮点误差），同一笔记录
+        # 在两次导出里会变成 08:36:17 与 08:36:17.000001，按完整时间比对就漏去重。
         return (business_type, str(row.get("__product__") or "").strip(), phone,
-                str(row.get("__date__") or ""))
+                str(row.get("__date__") or "")[:19])
     return None
 
 
