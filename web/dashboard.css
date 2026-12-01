@@ -810,10 +810,11 @@
 .retention-controls{gap:10px}
 
 /* 工具栏回归单行：标题在左、控件在右，避免第二行留空 */
-.table-card>.table-toolbar{flex-direction:row;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px}
+.table-card>.table-toolbar{flex-direction:row;align-items:center;justify-content:flex-start;flex-wrap:wrap;gap:10px}
 .table-card>.table-toolbar>.daily-toolbar-controls,.table-card>.table-toolbar>.retention-controls{margin-left:auto}
 .table-card>.table-toolbar .control-cluster{white-space:nowrap}
 
 /* 筛选块靠左上（替代原卡片标题位置） */
 .table-card>.table-toolbar>.retention-controls:first-child{margin-left:0}
 .table-card>.table-toolbar>.retention-controls{align-self:flex-start}
+.table-card>.table-toolbar>.retention-controls+.info-tip{margin-left:2px}
