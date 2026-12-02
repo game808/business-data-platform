@@ -5,7 +5,7 @@ const table=read('frontend-next/src/components/data-table.tsx'),pages=read('fron
 const dataPages=read('frontend-next/src/data-pages.tsx'),views=read('web/settlement-views.js');
 const configuration=read('web/configuration.js'),nextModule=read('web/next-module.js');
 const ownerAssignments=read('owner_assignments.py'),configurationPy=read('configuration.py');
-const appPy=read('app.py'),searchTs=read('frontend-next/src/search.ts');
+const appPy=read('app.py'),httpRoutes=read('http_routes.py'),searchTs=read('frontend-next/src/search.ts');
 const globalPeriod=read('frontend-next/src/components/global-period.tsx');
 const ui=read('frontend-next/src/components/ui.tsx');
 const dailyTrend=read('frontend-next/src/components/home-daily-trend.tsx');
@@ -34,7 +34,7 @@ assert.ok(configuration.includes("reviewError(error&&text?text:'')"),'状态提�
 assert.ok(nextModule.includes('td input,td select,td textarea'),'只读锁必须覆盖表格内联控件');
 assert.ok(ownerAssignments.includes('def options()'),'负责人名单要有唯一后端来源');
 assert.ok(configurationPy.includes("'ownerOptions': owner_assignments.options()"),'配置接口要下发负责人名单');
-assert.ok(appPy.includes('ownerOptions'),'外壳信息接口要下发负责人名单');
+assert.ok((appPy+httpRoutes).includes('ownerOptions'),'外壳信息接口要下发负责人名单');
 assert.ok(!searchTs.includes('邱桂'),'URL 解析不得再硬编码负责人');
 assert.ok(!configuration.includes('邱桂'),'配置中心不得再硬编码负责人');
 assert.ok(!globalPeriod.includes('邱桂'),'期间选择器不得再硬编码负责人');
@@ -59,7 +59,8 @@ assert.ok(!financeCss.includes('min-height:1100px'),'iframe 不再固定 1100px 
 assert.ok(settlementCore.includes('addProductButton'),'添加产品要复用表单弹层，不用 prompt');
 assert.ok(accountsPage.includes('取消勾选会立即停用该账号'),'停用账号要说明后果');
 assert.ok(accountsPage.includes('setSections(navigation.filter'),'切角色要重置板块权限');
-assert.ok(sheetCss.includes('position:sticky;top:0;z-index:3;background:var(--paper);padding:8px 0'),'利润表工具栏要吸顶');
+assert.ok(sheetCss.includes('position:sticky;top:0;z-index:3'),'利润表工具栏要吸顶');
+assert.ok(sheetCss.includes('.profit-sheet .table-toolbar{justify-content:flex-start;background:transparent'),'利润表工具栏要透明靠左');
 assert.ok(moduleWorkspace.includes('useBlocker'),'离开模块前要拦截未保存修改');
 assert.ok(configuration.includes("profitExcludedDistributors:lines($('profitExcluded').value)"),'配置中心要能维护只计金额不计利润的分销商');
 assert.ok(sheetCss.includes('padding-inline-start:var(--input-start-padding,12px)'),'带图标的输入框要保留起始内边距');
