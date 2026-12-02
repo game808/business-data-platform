@@ -823,3 +823,13 @@ body:has(.workspace,.account-entry) {background:var(--shell-glass-canvas) fixed}
 .table-toolbar{padding:12px 16px;gap:10px}
 .profit-sheet{padding:12px}
 .table-scroll{max-height:min(78vh,820px)}
+
+/* 利润表工具栏：去掉标题与白底，筛选靠左 */
+.profit-sheet .table-toolbar{justify-content:flex-start;background:transparent;padding:4px 0}
+.profit-sheet .table-toolbar>div{flex:none}
+.profit-sheet .table-toolbar label{gap:6px;color:var(--muted)}
+
+/* 利润表：整块去掉白色卡片底，只保留表格本身的可读底 */
+.profit-sheet{background:transparent;border-color:transparent;box-shadow:none}
+.profit-sheet thead th,.profit-sheet tbody td{background:var(--paper)}
+.profit-sheet tbody tr:nth-child(even) td{background:var(--subtle)}
