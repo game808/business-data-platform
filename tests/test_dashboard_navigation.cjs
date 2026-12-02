@@ -37,7 +37,7 @@ assert.match(html, /\.fixed-subnav-btn\.active \{[^}]*background:transparent[^}]
 assert.match(html, /\.top-nav \{[^}]*background:var\(--nav-paper\)/, 'primary navigation should have a distinct inverse visual level in both themes');
 assert.match(html, /\.category-tabs \{[^}]*background:var\(--subtle\)/, 'business categories should have a distinct token-based visual level');
 assert.match(html, /function periodKpiStrip[\s\S]*table-kpi-strip/, 'monthly and yearly tables should expose a KPI summary strip');
-assert.match(html, /sectionContent=\(showsProfit\(type\)\?periodKpiStrip\(data\.monthly,"当月",true\):""\)\+distributorFacesSection\(\)/, 'micro month details keep one KPI row at the top');
+assert.match(html, /sectionContent=sectionGroup\('汇总',\(showsProfit\(type\)\?periodKpiStrip\(data\.monthly,"当月",true\):""\)\+distributorFacesSection\(\)/, 'micro month details keep one KPI row inside the summary group');
 assert.doesNotMatch(html, /value:"profit",label:"利润分析"/, 'topup dashboards must not expose the removed profit tab');
 assert.match(html, /if\(type!=="rights_product"\)return \[\{value:"month",label:"月度明细"\},\{value:"year",label:"年度趋势"\}\]/, 'three topup dashboards expose only two views');
 assert.match(html, /state\.fixedSection=items\[0\]\.value/, 'invalid sections fall back to the first available view');

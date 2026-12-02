@@ -478,6 +478,7 @@ var state = {dimensions: [], fixedDashboards: {}, fixedDashboardCache: {}, fixed
         var issueText=(stage.issues||[]).join("；");
         return "<td class='num' title='"+escapeHtml(String(stage.refundMonth||"")+(issueText?" · "+issueText:""))+"'>"+plainPercent(stage.refundRate)+"</td>";
       }
+      function sectionGroup(title,content){return content?"<section class='dash-group'><h4 class='dash-group-title'>"+title+"</h4>"+content+"</section>":'';}
       function periodChip(text){return text?"<span class='card-period'>"+escapeHtml(text)+"</span>":'';}
       function refundRegistrationInfo(item){return item.refundPhoneCount==null?"":"<small class='muted'>涉及 "+number(item.refundPhoneCount,false)+" 个号码 · 追加登记 "+number(item.supplementRegistrationCount||0,false)+" 笔</small>";}
       function stageIssues(stage){return (stage.issues||[]).map(function(issue){return "<span class='warning-badge'>⚠ "+escapeHtml(issue)+"</span>";}).join("");}
@@ -693,7 +694,7 @@ var state = {dimensions: [], fixedDashboards: {}, fixedDashboardCache: {}, fixed
         var latestVisibleDay=days[days.length-1];
         order.sort(function(a,b){var aRow=grouped[a][latestVisibleDay]||{primary:0},bRow=grouped[b][latestVisibleDay]||{primary:0};return (bRow.primary-aRow.primary)||a.localeCompare(b,"zh-CN");});
         var entityHeader=type==="rights_product"&&state.rightsDailyDistributorFilter?"产品":(data.entityDailyLabel||data.entityLabel);
-        var html="<thead><tr><th>"+escapeHtml(entityHeader)+"</th>"+days.map(function(day){return "<th>"+Number(day)+"日</th>";}).join("")+"<th>月合计</th></tr></thead><tbody>";
+        var html="<thead><tr><th>"+escapeHtml(entityHeader)+"</th>"+days.map(function(day){return "<th>"+Number(day)+"日</th>";}).join("")+"<th class='num'>月合计"+(data.entityCountMode?'（笔）':'（元）')+"</th></tr></thead><tbody>";
         html+=order.length?order.map(function(entity){var monthTotal=Object.keys(grouped[entity]).reduce(function(sum,day){return sum+(grouped[entity][day].primary||0);},0);return "<tr><td class='entity-cell'>"+escapeHtml(entity)+"</td>"+days.map(function(day){var row=grouped[entity][day]||{primary:0,count:0},isZero=!row.primary;var main=isZero?"<span class='annual-zero-count' aria-label='0 笔'>—</span>":number(row.primary,false);var count=isZero||data.entityCountMode?"":"<span>"+number(row.count,false)+" 笔</span>";return "<td class='month-cell "+(isZero?"zero-cell":"")+"'>"+"<strong>"+main+"</strong>"+count+"</td>";}).join("")+"<td class='month-cell total-cell'>"+"<strong>"+number(monthTotal,false)+"</strong></td></tr>";}).join(""):"<tr><td colspan='"+(days.length+2)+"' class='quality'>当前筛选条件下没有办理数据</td></tr>";
         return html+"</tbody>";
       }
@@ -716,7 +717,7 @@ var state = {dimensions: [], fixedDashboards: {}, fixedDashboardCache: {}, fixed
         function metricCell(value){var isZero=!value;return "<td class='month-cell "+(isZero?"zero-cell":"")+"'>"+"<strong>"+(isZero?"<span class='annual-zero-count' aria-label='0 笔'>—</span>":number(value,false))+"</strong></td>";}
 
         var channels=Object.keys(channelProducts).sort(function(a,b){return (monthTotal(b,null)-monthTotal(a,null))||a.localeCompare(b,"zh-CN");});
-        var html="<thead><tr><th>渠道 / 产品</th>"+days.map(function(day){return "<th>"+Number(day)+"日</th>";}).join("")+"<th>月合计</th></tr></thead><tbody>";
+        var html="<thead><tr><th>渠道 / 产品</th>"+days.map(function(day){return "<th>"+Number(day)+"日</th>";}).join("")+"<th class='num'>月合计"+(data.entityCountMode?'（笔）':'（元）')+"</th></tr></thead><tbody>";
         channels.forEach(function(channel,index){
           var hasChoice=Object.prototype.hasOwnProperty.call(state.rightsExpandedDistributors,channel),expanded=hasChoice?state.rightsExpandedDistributors[channel]:false;
           html+="<tr class='channel-total-row'><td><button class='channel-toggle' type='button' data-rights-channel='"+encodeURIComponent(channel)+"' aria-expanded='"+expanded+"'><span class='channel-caret' aria-hidden='true'>"+(expanded?"▾":"▸")+"</span><span>"+escapeHtml(channel)+"</span></button></td>";
@@ -749,8 +750,9 @@ var state = {dimensions: [], fixedDashboards: {}, fixedDashboardCache: {}, fixed
         var latestVisibleMonth=months[months.length-1];
         order.sort(function(a,b){var aRow=grouped[a][latestVisibleMonth]||{primary:0,count:0},bRow=grouped[b][latestVisibleMonth]||{primary:0,count:0};return (bRow.primary-aRow.primary)||(bRow.count-aRow.count)||a.localeCompare(b,"zh-CN");});
         var rangeCaption=state.monthlyMonthRange<12?"近"+state.monthlyMonthRange+"个月":"近12个月";
-        var head='<thead><tr><th rowspan=\'2\'>'+escapeHtml(label||data.entityLabel)+'</th>'+months.map(function(month){return "<th rowspan='2' class='num'>"+Number(month)+"月</th>";}).join("");
-        head+=(state.monthlyMonthRange<12?"<th class='range-total-head num'>区间合计</th>":"")+"<th class='total-head num'>年合计</th></tr><tr>"+(state.monthlyMonthRange<12?"<th class='range-total-head caption'>"+rangeCaption+"</th>":"")+"<th class='total-head caption'>全年</th></tr></thead><tbody>";
+        var unitSuffix=data.entityCountMode?'（笔）':'（元）';
+        var head='<thead><tr><th rowspan=\'2\'>'+escapeHtml(label||data.entityLabel)+unitSuffix+'</th>'+months.map(function(month){return "<th rowspan='2' class='num'>"+Number(month)+"月</th>";}).join("");
+        head+=(state.monthlyMonthRange<12?"<th class='range-total-head num'>区间合计"+unitSuffix+"</th>":"")+"<th class='total-head num'>年合计"+unitSuffix+"</th></tr><tr>"+(state.monthlyMonthRange<12?"<th class='range-total-head caption'>"+rangeCaption+"</th>":"")+"<th class='total-head caption'>全年</th></tr></thead><tbody>";
         var body=order.map(function(entity){return "<tr><td class='entity-cell'>"+escapeHtml(entity)+"</td>"+months.map(function(month){var row=grouped[entity][month]||{primary:0,count:0,periodRate:null,yoyRate:null};var samePeriod=row.period===monthly.latestPeriod,scope=samePeriod?"（同期） ":" ",change=Math.abs(row.periodRate||0)>=.2?(row.periodRate>0?" change-up":" change-down"):"",tooltip=data.entityCountMode?"":("办理笔数："+number(row.count,false)+" 笔；环比："+rate(row.periodRate)+"；同比："+rate(row.yoyRate)),extra=!data.entityCountMode&&state.monthlyCellMode==="full"?"<span>"+number(row.count,false)+" 笔</span><small>环比"+scope+trend(row.periodRate)+" · 同比 "+scope+trend(row.yoyRate)+"</small>":"";return "<td class='month-cell"+change+"'"+(tooltip?" title='"+escapeHtml(tooltip)+"'":"")+"><strong>"+(data.entityCountMode?countCell(row.primary):"金额 "+number(row.primary,false))+"</strong>"+extra+"</td>";}).join("")+(state.monthlyMonthRange<12?totalCell(entityTotal(entity,months),monthRangeNote(),"range-total-cell"):"")+totalCell(entityTotal(entity,yearMonths),"年度累计","total-cell")+"</tr>";}).join("");
         var foot="<tr class='summary-row'><td class='entity-cell'>每月合计</td>"+months.map(function(month){return totalCell(columnTotal([month]),Number(month)+"月合计","");}).join("")+(state.monthlyMonthRange<12?totalCell(columnTotal(months),monthRangeNote(),"range-total-cell"):"")+totalCell(columnTotal(yearMonths),"年度累计","total-cell")+"</tr></tbody>";
         return head+body+foot;
@@ -866,13 +868,13 @@ var state = {dimensions: [], fixedDashboards: {}, fixedDashboardCache: {}, fixed
       }};
       var section=state.fixedSection,sectionContent="";
       if(section==="overview"){
-        sectionContent="<div class='kpis fixed-kpis "+(isCount?"rights-product-kpis":showsProfit(type)?"micro-profit-kpis":"")+"'>"+cards+"</div>"+dailyTrendSection()+(isCount?"":currentMonthRanking());
+        sectionContent=sectionGroup('汇总',"<div class='kpis fixed-kpis "+(isCount?"rights-product-kpis":showsProfit(type)?"micro-profit-kpis":"")+"'>"+cards+"</div>")+sectionGroup('趋势',dailyTrendSection()+(isCount?"":currentMonthRanking()));
        }else if(section==="month"){
-         sectionContent=(showsProfit(type)?periodKpiStrip(data.monthly,"当月",true):"")+distributorFacesSection()+(type==="manager_topup"?currentMonthRanking():"")+(type==="rights_product"?rightsEntitySections:"")+currentMonthDailyTable();
+         sectionContent=sectionGroup('汇总',(showsProfit(type)?periodKpiStrip(data.monthly,"当月",true):"")+distributorFacesSection()+(type==="manager_topup"?currentMonthRanking():""))+sectionGroup('明细',(type==="rights_product"?rightsEntitySections:"")+currentMonthDailyTable());
       }else if(section==="year"){
-        sectionContent=(isCount?rightsProductComparison(data):periodKpiStrip(data.yearly,"本年"))+qinghaiYearSummarySection()+(type==="rights_product"?rightsMonthlyOverview:type==="manager_topup"?managerFilter+managerEntitySections:distributorSections);
+        sectionContent=sectionGroup('汇总',(isCount?rightsProductComparison(data):periodKpiStrip(data.yearly,"本年")))+sectionGroup('明细',(type==="rights_product"?rightsMonthlyOverview:type==="manager_topup"?managerFilter+managerEntitySections:distributorSections))+sectionGroup('趋势',qinghaiYearSummarySection());
       }else if(section==="refund"){
-        sectionContent=refundTrendSection()+rightsCohortOverview(data,"refund")+refundAuditSection();
+        sectionContent=sectionGroup('趋势',refundTrendSection())+sectionGroup('明细',rightsCohortOverview(data,"refund")+refundAuditSection());
       }else if(section==="retention"){
         sectionContent=retentionSection();
       }else if(section==="profit"&&showsProfit(type)){

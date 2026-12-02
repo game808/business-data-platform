@@ -857,3 +857,14 @@
 
 /* 卡片右上角「当前期间」标注 */
 .card-period{margin-left:auto;flex:none;color:var(--muted);font-size:var(--text-meta);white-space:nowrap;font-variant-numeric:tabular-nums}
+
+/* KPI 统一规格：label 12px 灰 / value 20-24px 等宽 / 脚注 11px，卡片定高 */
+.kpi{min-height:96px;padding:14px 16px}
+.kpi-label{font-size:var(--text-meta);color:var(--muted);margin-bottom:6px}
+.kpi-value{font-size:var(--text-section);line-height:1.2;font-variant-numeric:tabular-nums}
+.kpi-note{font-size:var(--text-meta);color:var(--muted);margin-top:4px}
+
+/* 分组标题：汇总 / 明细 / 趋势 */
+.dash-group{margin-bottom:14px}
+.dash-group:last-child{margin-bottom:0}
+.dash-group-title{margin:0 0 8px 2px;color:var(--muted);font-size:var(--text-meta);font-weight:var(--weight-strong);letter-spacing:.08em}
