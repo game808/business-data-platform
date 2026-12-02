@@ -312,7 +312,9 @@ class DashboardHandler(AccountAccess, BaseHTTPRequestHandler):
                     previous = _cached_latest_dashboard('rights_product', int(previous_year)) or {}
                     cohorts.extend(previous.get('retention', {}).get('rows', []))
                 result['billingCounts'] = rights_billing_counts(cohorts, month)
+                before_costs = len(result['data'].get('costs') or [])
                 settlement.generate_costs(month, result['data'], result['base'], parse_qs(parsed.query).get('reprice') == ['1'])
+                result['autoCostsAdded'] = max(0, len(result['data'].get('costs') or []) - before_costs)
                 current_penalties = [r for r in rights_penalties.list_records(month) if not r['deleted']]
                 if not result['version'] or parse_qs(parsed.query).get('syncPenalties') == ['1']:
                     result['data']['penalties'] = current_penalties
