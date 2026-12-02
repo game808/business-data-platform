@@ -81,7 +81,7 @@ input[type=checkbox] {
 }
 table {width:100%;border-collapse:collapse;background:var(--paper);font-variant-numeric:tabular-nums}
 th,td {border-bottom:1px solid var(--table-line)}
-th {background:var(--table-header-bg);color:var(--table-header-text);letter-spacing:.16em}
+th {background:var(--table-header-bg);color:var(--table-header-text)}
 :where(dialog,.modal,.manual-dialog,.command-dialog) {
   color:var(--ink);
   background:var(--dialog-bg);

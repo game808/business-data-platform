@@ -141,6 +141,7 @@
   --point-progress:0;
   --checkbox-size:16px;
   --control-height:40px;
+  --app-header-height:68px;
   --control-compact:var(--control-height);
   --control-touch:44px;
   --control-radius:8px;
@@ -177,6 +178,8 @@
   --annual-zero:var(--color-annual-zero-light);
   --channel-hover:var(--color-channel-hover-light);
   --control-line:var(--color-input-border-light);
+  --shadow-hairline:0 1px 2px rgba(30,57,43,.08);
+  --shadow-raised:0 4px 12px rgba(30,57,43,.08);
   --input-start-padding:12px;
   --paper:var(--color-white);
   --avatar-fill:var(--color-avatar-fill);
@@ -185,13 +188,10 @@
   --sidebar-paper:var(--paper);
   --header-paper:var(--paper);
   --shell-glass-canvas:
-    radial-gradient(ellipse 60% 72% at -3% 0%,rgb(124 156 255 / .60),transparent 75%),
-    radial-gradient(ellipse 54% 62% at 36% -12%,rgb(180 155 255 / .52),transparent 76%),
-    radial-gradient(ellipse 48% 64% at 102% 33%,rgb(111 211 242 / .44),transparent 76%),
-    radial-gradient(ellipse 52% 58% at 62% 106%,rgb(127 227 208 / .34),transparent 75%),
-    radial-gradient(ellipse 44% 50% at -4% 94%,rgb(255 201 168 / .32),transparent 75%),
-    linear-gradient(111deg,#e6edfc,#f1e9ff 64%,#dff3fa);
-  --shell-glass-login-primary:linear-gradient(180deg,var(--color-interface-violet) -50%,var(--color-interface-blue) 75%);
+    radial-gradient(ellipse 72% 64% at 8% -6%,rgb(124 156 255 / .30),transparent 72%),
+    radial-gradient(ellipse 60% 56% at 96% 8%,rgb(124 156 255 / .16),transparent 76%),
+    var(--color-page-light);
+  --shell-glass-login-primary:var(--color-accent-light);
   --shell-glass-login-shadow:0 14px 24px -10px rgb(37 99 235 / .55);
   --shell-glass-table-header:color-mix(in srgb,var(--paper) 42%,transparent);
   --shell-glass-table-hover:color-mix(in srgb,var(--color-interface-blue) 8%,transparent);
@@ -301,7 +301,7 @@
   --canvas-gradient:var(--color-canvas-gradient-dark);
   --sidebar-paper:rgba(24,31,43,.96);
   --header-paper:rgba(22,29,41,.9);
-  --shell-glass-canvas:radial-gradient(circle at 10% 10%,#242a41 0%,var(--canvas) 55%);
+  --shell-glass-canvas:radial-gradient(ellipse 70% 60% at 10% 0%,rgb(96 120 214 / .22),transparent 70%),var(--canvas);
   --shell-glass-surface:
     radial-gradient(circle at top left,rgba(104,119,164,.23),transparent 75%),
     linear-gradient(135deg,rgba(34,36,48,.94),rgba(27,29,40,.83));

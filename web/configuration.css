@@ -74,7 +74,7 @@ html[data-next-embedded] .configuration-panel label {gap:4px;margin:8px 0}
 html[data-next-embedded] .configuration-panel > p {font-size:var(--text-meta);margin:8px 0}
 html[data-next-embedded] .configuration-panel .table-scroll {margin:10px 0}
 html[data-next-embedded] .configuration-panel :is(th,td) {padding:6px 12px;vertical-align:middle}
-html[data-next-embedded] .configuration-panel th {background:var(--shell-glass-table-header);letter-spacing:.04em}
+html[data-next-embedded] .configuration-panel th {background:var(--shell-glass-table-header);}
 html[data-next-embedded] .configuration-panel tr:hover > td {background:var(--shell-glass-table-hover)}
 html[data-next-embedded] table:has(> #upstream) :is(td,th):nth-child(2) {width:10em;text-align:right}
 html[data-next-embedded] table:has(> #upstream) :is(td,th):last-child {width:1%;white-space:nowrap}

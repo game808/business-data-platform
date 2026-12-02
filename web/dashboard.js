@@ -988,6 +988,7 @@ var state = {dimensions: [], fixedDashboards: {}, fixedDashboardCache: {}, fixed
       if(root&&root.matches&&root.matches("th:not([scope])"))root.setAttribute("scope","col");
       (root||document).querySelectorAll("th:not([scope])").forEach(function(header){header.setAttribute("scope","col");});
     }
+    if(document.documentElement&&document.documentElement.classList)document.documentElement.classList.add('js');
     bindFixedDashboardEvents();
     $('closeSourceDetailsBtn').addEventListener('click',closeSourceDetails);
     $('sourceDetailsModal').addEventListener('click',function(event){if(event.target===this)closeSourceDetails();});
