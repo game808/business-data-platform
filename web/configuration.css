@@ -105,3 +105,8 @@ html[data-next-embedded] #upstream input[type=number] {min-width:7em}
 td,th{padding:8px 10px}
 th{height:34px}
 html[data-next-embedded] .configuration-panel{padding:14px 16px}
+
+/* 金额/单价输入右对齐 + 等宽 */
+.configuration-panel input[type="number"]{text-align:right;font-variant-numeric:tabular-nums}
+/* 分类页签吸顶，长页面滚动时仍可切换 */
+#tabs{position:sticky;top:0;z-index:6;background:var(--paper)}

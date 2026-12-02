@@ -868,3 +868,6 @@
 .dash-group{margin-bottom:14px}
 .dash-group:last-child{margin-bottom:0}
 .dash-group-title{margin:0 0 8px 2px;color:var(--muted);font-size:var(--text-meta);font-weight:var(--weight-strong);letter-spacing:.08em}
+
+/* 行悬停高亮补齐：留存透视 / 退费表 / 渠道退费明细 */
+.retention-pivot tbody>tr:hover>td,.cohort-table tbody>tr:hover>td,.refund-channel-table tbody>tr:hover>td{background:var(--table-row-hover)}

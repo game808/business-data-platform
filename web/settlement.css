@@ -47,3 +47,6 @@ section.card>.toolbar h2{font-size:var(--text-card)}
 .metrics .card .muted:first-child{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--muted);font-size:var(--text-meta)}
 .metrics .card strong{margin:0;text-align:right;font-size:var(--text-card);font-variant-numeric:tabular-nums}
 .metrics .card .muted:last-child{font-size:var(--text-meta)}
+
+/* 金额类输入右对齐 + 等宽数字，便于逐位比对 */
+td input[type="number"],.manual-input[type="number"],input[data-money]{text-align:right;font-variant-numeric:tabular-nums}
