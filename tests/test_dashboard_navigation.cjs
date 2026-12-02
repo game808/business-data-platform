@@ -87,8 +87,7 @@ assert.match(html, /\.daily-pivot th:last-child,\.daily-pivot td:last-child \{[^
 assert.match(html, /class='channel-toggle'[\s\S]*aria-expanded='"\+expanded\+"'[\s\S]*class='channel-caret'/, 'the full channel-name cell should be an accessible expand control');
 assert.match(html, /daily-detail-panel/, 'daily detail tables should still be rendered');
 assert.doesNotMatch(html, /默认收起 · 最新日期在前/, 'card headers should no longer carry the collapsed-by-default hint line');
-assert.match(html, /function metricCell\(value,max\)[\s\S]*cellBar\(value,max/, 'channel cells should draw a proportional data bar');
-assert.match(html, /annual-zero-count[^']*' aria-label='0 笔'>—/, 'zero-value channel cells should use a muted dash');
+assert.match(html, /function metricCell\(value\)[\s\S]*annual-zero-count[^']*' aria-label='0 笔'>—/, 'zero-value channel cells should use a muted dash');
 assert.match(html, /\.product-kpi \.kpi-label \{[^}]*text-overflow:ellipsis[^}]*white-space:nowrap/, 'long product names should truncate without changing card height');
 const source = html.slice(html.indexOf('var fixedDashboardRequest=0;'), html.indexOf('function renderFixedDashboard(){'));
 const elements = {};
