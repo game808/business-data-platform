@@ -41,8 +41,8 @@ assert.match(html, /function trendTag[\s\S]*class='kpi-trend-tag/, 'daily and mo
 assert.doesNotMatch(html, /cards\+=card\("(?:当天|当月)(?:环比|同比)"/, 'comparison values should not render as standalone KPI cards');
 assert.match(html, /\.fixed-kpis:not\(\.rights-product-kpis\) \{ grid-template-columns:repeat\(4,minmax\(0,1fr\)\)/, 'non-rights overview should use a four-card KPI grid');
 assert.match(html, /\.fixed-subnav-btn\.active \{[^}]*background:transparent[^}]*box-shadow:inset 0 -2px 0 var\(--brand\)/, 'active tertiary tabs should use the shared brand underline state');
-assert.match(html, /\.top-nav \{[^}]*background:var\(--nav-paper\)/, 'primary navigation should have a distinct inverse visual level in both themes');
-assert.match(html, /\.category-tabs \{[^}]*background:var\(--subtle\)/, 'business categories should have a distinct token-based visual level');
+assert.doesNotMatch(html, /\.top-nav \{|\.masthead \{|\.category-tabs \{/, 'legacy standalone shell selectors should stay removed');
+assert.doesNotMatch(html, /\.category-btn|querySelectorAll\("\.category-btn"\)/, 'dead category controls should be gone from markup and scripts');
 assert.match(html, /function periodKpiStrip[\s\S]*table-kpi-strip/, 'monthly and yearly tables should expose a KPI summary strip');
 assert.match(html, /sectionContent=sectionGroup\('汇总',\(showsProfit\(type\)\?periodKpiStrip\(data\.monthly,"当月",true\):""\)\+distributorFacesSection\(\)/, 'micro month details keep one KPI row inside the summary group');
 assert.doesNotMatch(html, /value:"profit",label:"利润分析"/, 'topup dashboards must not expose the removed profit tab');

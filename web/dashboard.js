@@ -364,7 +364,6 @@ var state = {dimensions: [], fixedDashboards: {}, fixedDashboardCache: {}, fixed
       var requestId=++fixedDashboardRequest,type=state.fixedType,year=state.fixedYear,month=state.fixedMonth;
       state.fixedDashboardCache=state.fixedDashboardCache||{};
       var cacheKey=type+"|"+(year||"latest")+"|"+(month||""),cached=state.fixedDashboardCache[cacheKey];
-      document.querySelectorAll(".category-btn").forEach(function(button){button.classList.toggle("active",button.dataset.fixedType===type);});
       if(cached){
         state.fixedDashboards=cached.dashboards||{};
         renderFixedDashboard();
@@ -535,7 +534,6 @@ var state = {dimensions: [], fixedDashboards: {}, fixedDashboardCache: {}, fixed
 
     function renderFixedDashboard(){
       fixedPartialView=null;
-      document.querySelectorAll(".category-btn").forEach(function(button){button.classList.toggle("active",button.dataset.fixedType===state.fixedType);});
       $("mobileBusinessSelect").value=state.fixedType;
       var data=state.fixedDashboards[state.fixedType], body=$("fixedDashboardBody");
       if(!data){
