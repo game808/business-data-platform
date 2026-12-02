@@ -14,6 +14,13 @@ assert.match(topupSource, /className="topup-metrics"/, 'topup summaries use the 
 assert.match(topupSource, /<PurchaseMetric label=\{yearView\?'年度利润':'当月利润'\}/, 'only micro shows profit for the active period');
 assert.match(topupSource, /yearProfit=micro&&section==='year'/, 'annual profit belongs to the annual trend view');
 assert.match(topupSource, /\{manager&&<ManagerDetails key=\{owner\} data=\{data\} yearView=\{section==='year'\}\/>\}/, 'manager dashboard opens directly on manager details');
+const helperSection = dashboardSource.indexOf('function sectionGroup(');
+const helperChip = dashboardSource.indexOf('function periodChip(');
+const firstRender = dashboardSource.indexOf('function renderFixedDashboard(');
+assert.ok(helperSection > 0 && helperSection < firstRender, 'sectionGroup 必须在模块作用域、且位于渲染函数之前');
+assert.ok(helperChip > 0 && helperChip < firstRender, 'periodChip 必须在模块作用域、且位于渲染函数之前');
+assert.match(dashboardSource, /sectionGroup\('汇总'/, '概览/月度/年度页应使用分组标题');
+assert.match(dashboardSource, /periodChip\('数据截至 '/, '每日发展量卡片应标注数据截止期');
 const html = markup + fs.readFileSync(path.join(__dirname, '../web/dashboard.css'), 'utf8') + dashboardSource;
 const tokens = fs.readFileSync(path.join(__dirname, '../web/ui-tokens.css'), 'utf8');
 for (const script of html.matchAll(/<script\b[^>]*>([\s\S]*?)<\/script>/gi)) new vm.Script(script[1]);

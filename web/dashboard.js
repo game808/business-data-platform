@@ -478,8 +478,6 @@ var state = {dimensions: [], fixedDashboards: {}, fixedDashboardCache: {}, fixed
         var issueText=(stage.issues||[]).join("；");
         return "<td class='num' title='"+escapeHtml(String(stage.refundMonth||"")+(issueText?" · "+issueText:""))+"'>"+plainPercent(stage.refundRate)+"</td>";
       }
-      function sectionGroup(title,content){return content?"<section class='dash-group'><h4 class='dash-group-title'>"+title+"</h4>"+content+"</section>":'';}
-      function periodChip(text){return text?"<span class='card-period'>"+escapeHtml(text)+"</span>":'';}
       function refundRegistrationInfo(item){return item.refundPhoneCount==null?"":"<small class='muted'>涉及 "+number(item.refundPhoneCount,false)+" 个号码 · 追加登记 "+number(item.supplementRegistrationCount||0,false)+" 笔</small>";}
       function stageIssues(stage){return (stage.issues||[]).map(function(issue){return "<span class='warning-badge'>⚠ "+escapeHtml(issue)+"</span>";}).join("");}
       function stageDetail(row,index){
@@ -530,6 +528,10 @@ var state = {dimensions: [], fixedDashboards: {}, fixedDashboardCache: {}, fixed
       var filter=names.length?'<details class="rights-year-filter"><summary>筛选产品 ('+names.length+')</summary><div class="rights-year-legend"><p>已选 '+selected.length+' 项 · 最多选择 3 项</p>'+options+'</div></details>':'';
       return '<article class="card report-section rights-year-chart"><div class="rights-year-chart-header">'+filter+'</div>'+chart+'</article>';
     }
+
+    // 数据页分组标题与「当前期间」标注（供所有渲染函数使用）
+      function sectionGroup(title,content){return content?"<section class='dash-group'><h4 class='dash-group-title'>"+title+"</h4>"+content+"</section>":'';}
+      function periodChip(text){return text?"<span class='card-period'>"+escapeHtml(text)+"</span>":'';}
 
     function renderFixedDashboard(){
       fixedPartialView=null;
