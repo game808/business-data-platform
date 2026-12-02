@@ -10,7 +10,7 @@ from unittest.mock import Mock, patch
 import app
 import dashboards
 from dashboard_cache import DashboardCache
-from storage import init_storage, save_dataset, delete_dataset, get_dataset_revision, save_analysis
+from storage import init_storage, save_dataset, delete_dataset, get_dataset_revision
 from auth_helpers import authenticated
 
 
@@ -86,7 +86,6 @@ class DashboardCacheTests(unittest.TestCase):
             self.assertNotEqual(initial, get_dataset_revision())
             app._cached_latest_dashboard("micro_topup")
             self.assertEqual(compute.call_count, 2)
-            save_analysis("x", {}, {"summary": {}, "quality": {}})
             app._cached_latest_dashboard("micro_topup")
             self.assertEqual(compute.call_count, 2)
             # 同 ID、同秒、同行数替换依然失效。

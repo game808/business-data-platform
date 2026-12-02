@@ -111,16 +111,6 @@ def init_storage() -> None:
                 content_hash TEXT,
                 record_hash TEXT
             );
-            CREATE TABLE IF NOT EXISTS analysis_history (
-                id INTEGER PRIMARY KEY AUTOINCREMENT,
-                dataset_id TEXT NOT NULL REFERENCES datasets(id),
-                created_at TEXT NOT NULL,
-                config_json TEXT NOT NULL,
-                summary_json TEXT NOT NULL,
-                quality_json TEXT NOT NULL
-            );
-            CREATE INDEX IF NOT EXISTS idx_analysis_created_at
-                ON analysis_history(created_at DESC);
             CREATE TABLE IF NOT EXISTS dataset_revision (
                 id INTEGER PRIMARY KEY CHECK (id = 1),
                 revision INTEGER NOT NULL
@@ -324,7 +314,6 @@ def delete_dataset(dataset_id: str) -> dict[str, Any] | None:
         ).fetchone()
         if row is None:
             return None
-        connection.execute("DELETE FROM analysis_history WHERE dataset_id = ?", (dataset_id,))
         connection.execute("DELETE FROM datasets WHERE id = ?", (dataset_id,))
     _get_dataset_cached.cache_clear()
     return {"datasetId": dataset_id, "fileName": row["file_name"], "rowCount": row["row_count"]}
@@ -342,13 +331,10 @@ def delete_datasets(dataset_ids: list[str]) -> dict:
         rows = connection.execute(f"SELECT * FROM datasets WHERE id IN ({marks})", ids).fetchall()
         if len(rows) != len(ids):
             raise ValueError("部分文件已经变化，请刷新后重试；本次未删除任何文件")
-        history = connection.execute(f"SELECT * FROM analysis_history WHERE dataset_id IN ({marks})", ids).fetchall()
-        payload = {"datasets": [{**dict(row), "records_blob": bytes(row["records_blob"]).hex()} for row in rows],
-                   "history": [dict(row) for row in history]}
+        payload = {"datasets": [{**dict(row), "records_blob": bytes(row["records_blob"]).hex()} for row in rows]}
         backup_id = uuid.uuid4().hex
         connection.execute("INSERT INTO deletion_backups VALUES (?, ?, ?, ?, 0)",
                            (backup_id, _now(), zlib.compress(json.dumps(payload).encode()), len(ids)))
-        connection.execute(f"DELETE FROM analysis_history WHERE dataset_id IN ({marks})", ids)
         connection.execute(f"DELETE FROM datasets WHERE id IN ({marks})", ids)
     _get_dataset_cached.cache_clear()
     return {"backupId": backup_id, "deletedCount": len(ids)}
@@ -381,55 +367,8 @@ def restore_deletion_backup(backup_id: str) -> None:
                  item.get("content_hash") or schema.get("contentHash"),
                  item.get("record_hash") or schema.get("recordHash")),
             )
-        for item in payload["history"]:
-            connection.execute("INSERT INTO analysis_history (dataset_id,created_at,config_json,summary_json,quality_json) VALUES (?,?,?,?,?)",
-                               tuple(item[key] for key in ("dataset_id", "created_at", "config_json", "summary_json", "quality_json")))
         connection.execute("UPDATE deletion_backups SET restored=1 WHERE id=?", (backup_id,))
     _get_dataset_cached.cache_clear()
-
-
-def save_analysis(dataset_id: str, config: dict[str, Any], result: dict[str, Any]) -> None:
-    with _connection() as connection:
-        connection.execute(
-            """
-            INSERT INTO analysis_history
-                (dataset_id, created_at, config_json, summary_json, quality_json)
-            VALUES (?, ?, ?, ?, ?)
-            """,
-            (
-                dataset_id,
-                _now(),
-                json.dumps(config, ensure_ascii=False),
-                json.dumps(result["summary"], ensure_ascii=False),
-                json.dumps(result["quality"], ensure_ascii=False),
-            ),
-        )
-
-
-def list_history(limit: int = 30) -> list[dict[str, Any]]:
-    with _connection() as connection:
-        rows = connection.execute(
-            """
-            SELECT h.id, h.dataset_id, h.created_at, h.config_json, h.summary_json,
-                   h.quality_json, d.file_name
-            FROM analysis_history h
-            JOIN datasets d ON d.id = h.dataset_id
-            ORDER BY h.id DESC LIMIT ?
-            """,
-            (limit,),
-        ).fetchall()
-    return [
-        {
-            "id": row["id"],
-            "datasetId": row["dataset_id"],
-            "fileName": row["file_name"],
-            "createdAt": row["created_at"],
-            "config": json.loads(row["config_json"]),
-            "summary": json.loads(row["summary_json"]),
-            "quality": json.loads(row["quality_json"]),
-        }
-        for row in rows
-    ]
 
 
 def get_business_revision(business_type):

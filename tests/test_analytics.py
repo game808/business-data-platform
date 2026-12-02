@@ -81,11 +81,9 @@ class AnalyticsTests(unittest.TestCase):
                 storage.DB_PATH = Path(temp_dir) / "dashboard.db"
                 storage.init_storage()
                 storage.save_dataset("d1", "错误数据.csv", [{"日期": "2026-01-01"}], {"businessType": "rights_product"})
-                storage.save_analysis("d1", {"grain": "day"}, {"summary": {"latestPeriod": "2026-01-01"}, "quality": {}})
                 deleted = storage.delete_dataset("d1")
                 self.assertEqual(deleted["fileName"], "错误数据.csv")
                 self.assertIsNone(storage.get_dataset("d1"))
-                self.assertEqual(storage.list_history(), [])
         finally:
             storage.DB_PATH = original_path
 
