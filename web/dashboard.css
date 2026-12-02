@@ -826,3 +826,6 @@
 .rights-year-legend label{white-space:normal;overflow-wrap:anywhere;line-height:1.4}
 .table-card>.table-toolbar>.daily-toolbar-controls,.table-card>.table-toolbar>.retention-controls{margin-left:0}
 .month-table-controls,.rights-channel-filters,.control-cluster{margin-left:0}
+
+/* 分段/范围类筛选统一左对齐（原为 flex-end，被推到右侧） */
+.month-table-controls,.retention-controls,.daily-toolbar-controls,.control-cluster{justify-content:flex-start}

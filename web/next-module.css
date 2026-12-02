@@ -102,3 +102,9 @@ html[data-next-embedded] .rights-channel-filters .range-btn {padding-inline:8px}
   }
 }
 html[data-next-embedded] .next-readonly-notice{margin:0 0 12px;padding:10px 14px;border:1px solid var(--warning-soft);border-radius:var(--radius-sm);background:var(--warning-bg);color:var(--warning-text);font-size:var(--text-meta);font-weight:var(--weight-strong)}
+
+/* 筛选控件统一靠左：内嵌模式下工具栏不再把控件推到右侧 */
+html[data-next-embedded] .table-card:has(.month-pivot)>.table-toolbar{justify-content:flex-start}
+html[data-next-embedded] .table-card:has(.month-pivot)>.table-toolbar>div:last-child{margin-left:0}
+html[data-next-embedded] .table-toolbar{justify-content:flex-start}
+html[data-next-embedded] .table-toolbar>div:last-child{margin-left:0}
