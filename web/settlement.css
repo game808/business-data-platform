@@ -39,3 +39,11 @@ body{padding:12px}
 section.card{padding:12px 14px;margin-bottom:10px}
 section.card>.toolbar{margin-bottom:6px}
 section.card>.toolbar h2{font-size:var(--text-card)}
+
+/* 结算指标改横向摘要带：一行显示，高度约 42px */
+.metrics{display:flex;flex-wrap:wrap;gap:0;margin:8px 0 10px;border:1px solid var(--line);border-radius:var(--radius-md);background:var(--paper);overflow:hidden}
+.metrics .card{flex:1 1 190px;min-width:150px;display:grid;grid-template-columns:minmax(0,1fr) auto auto;align-items:baseline;gap:6px;margin:0;padding:9px 14px;border:0;border-left:1px solid var(--line);border-radius:0;background:transparent;box-shadow:none}
+.metrics .card:first-child{border-left:0}
+.metrics .card .muted:first-child{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--muted);font-size:var(--text-meta)}
+.metrics .card strong{margin:0;text-align:right;font-size:var(--text-card);font-variant-numeric:tabular-nums}
+.metrics .card .muted:last-child{font-size:var(--text-meta)}

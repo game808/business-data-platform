@@ -854,3 +854,6 @@
 .channel-product-pivot th:last-child,.channel-product-pivot td:last-child{padding-right:20px}
 .retention-pivot th:nth-child(2),.retention-pivot td:nth-child(2){padding-left:14px}
 .retention-pivot th:last-child,.retention-pivot td:last-child{padding-right:20px}
+
+/* 卡片右上角「当前期间」标注 */
+.card-period{margin-left:auto;flex:none;color:var(--muted);font-size:var(--text-meta);white-space:nowrap;font-variant-numeric:tabular-nums}
