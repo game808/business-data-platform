@@ -692,6 +692,7 @@ var state = {dimensions: [], fixedDashboards: {}, fixedDashboardCache: {}, fixed
         return rows;
       }
       function _growthRate(current,base){return base?(current-base)/Math.abs(base):null;}
+      function cellBar(value,max){var ratio=max>0?Math.min(1,(value||0)/max):0;return ratio<=0?"":"<span class='cell-bar' style='width:"+(ratio*100).toFixed(1)+"%' aria-hidden='true'></span>";}
       function entityDailyTable(rows){
         var latest=data.daily.latestPeriod,monthPrefix=latest.slice(0,7),latestDay=Number(latest.slice(8,10));
         var days=Array.from({length:latestDay},function(_,index){return String(index+1).padStart(2,"0");}),grouped={},order=[];
@@ -701,7 +702,10 @@ var state = {dimensions: [], fixedDashboards: {}, fixedDashboardCache: {}, fixed
         order.sort(function(a,b){var aRow=grouped[a][latestVisibleDay]||{primary:0},bRow=grouped[b][latestVisibleDay]||{primary:0};return (bRow.primary-aRow.primary)||a.localeCompare(b,"zh-CN");});
         var entityHeader=type==="rights_product"&&state.rightsDailyDistributorFilter?"产品":(data.entityDailyLabel||data.entityLabel);
         var html="<thead><tr><th>"+escapeHtml(entityHeader)+"</th>"+days.map(function(day){return "<th>"+Number(day)+"日</th>";}).join("")+"<th>月合计</th></tr></thead><tbody>";
-        html+=order.length?order.map(function(entity){var monthTotal=Object.keys(grouped[entity]).reduce(function(sum,day){return sum+(grouped[entity][day].primary||0);},0);return "<tr><td>"+escapeHtml(entity)+"</td>"+days.map(function(day){var row=grouped[entity][day]||{primary:0,count:0},isZero=!row.primary;var main=isZero?"—":number(row.primary,false);var count=isZero||data.entityCountMode?"":"<span>"+number(row.count,false)+" 笔</span>";return "<td class='month-cell "+(isZero?"zero-cell":"")+"'><strong>"+main+"</strong>"+count+"</td>";}).join("")+"<td class='month-cell total-cell'><strong>"+number(monthTotal,false)+"</strong></td></tr>";}).join(""):"<tr><td colspan='"+(days.length+2)+"' class='quality'>当前筛选条件下没有办理数据</td></tr>";
+        var dayMax={};days.forEach(function(day){dayMax[day]=0;});
+        order.forEach(function(entity){days.forEach(function(day){var row=grouped[entity][day];if(row)dayMax[day]=Math.max(dayMax[day]||0,row.primary||0);});});
+        var entityTotalMax=0;order.forEach(function(entity){entityTotalMax=Math.max(entityTotalMax,Object.keys(grouped[entity]).reduce(function(sum,day){return sum+(grouped[entity][day].primary||0);},0));});
+        html+=order.length?order.map(function(entity){var monthTotal=Object.keys(grouped[entity]).reduce(function(sum,day){return sum+(grouped[entity][day].primary||0);},0);return "<tr><td class='entity-cell'>"+escapeHtml(entity)+"</td>"+days.map(function(day){var row=grouped[entity][day]||{primary:0,count:0},isZero=!row.primary;var main=isZero?"<span class='annual-zero-count' aria-label='0 笔'>—</span>":number(row.primary,false);var count=isZero||data.entityCountMode?"":"<span>"+number(row.count,false)+" 笔</span>";return "<td class='month-cell "+(isZero?"zero-cell":"")+"'>"+cellBar(row.primary,dayMax[day]||0)+"<strong>"+main+"</strong>"+count+"</td>";}).join("")+"<td class='month-cell total-cell'>"+cellBar(monthTotal,entityTotalMax)+"<strong>"+number(monthTotal,false)+"</strong></td></tr>";}).join(""):"<tr><td colspan='"+(days.length+2)+"' class='quality'>当前筛选条件下没有办理数据</td></tr>";
         return html+"</tbody>";
       }
       function rightsChannelProductTable(){
@@ -720,18 +724,24 @@ var state = {dimensions: [], fixedDashboards: {}, fixedDashboardCache: {}, fixed
         function channelValue(period,channel){return channelMap[period+"\u0000"+channel]||0;}
         function productValue(period,channel,product){return productMap[period+"\u0000"+channel+"\u0000"+product]||0;}
         function monthTotal(channel,product){var total=0;for(var day=1;day<=latestDay;day++){var period=monthPrefix+"-"+String(day).padStart(2,"0");total+=product===null?channelValue(period,channel):productValue(period,channel,product);}return total;}
-        function metricCell(value){var isZero=!value;return "<td class='month-cell "+(isZero?"zero-cell":"")+"'><strong>"+(isZero?"—":number(value,false))+"</strong></td>";}
+        function metricCell(value,max){var isZero=!value;return "<td class='month-cell "+(isZero?"zero-cell":"")+"'>"+cellBar(value,max||0)+"<strong>"+(isZero?"<span class='annual-zero-count' aria-label='0 笔'>—</span>":number(value,false))+"</strong></td>";}
+        var dayMax={};
+        days.forEach(function(day){
+          var period=monthPrefix+"-"+day,max=0;
+          Object.keys(channelProducts).forEach(function(channel){max=Math.max(max,channelValue(period,channel));});
+          dayMax[day]=max;
+        });
         var channels=Object.keys(channelProducts).sort(function(a,b){return (monthTotal(b,null)-monthTotal(a,null))||a.localeCompare(b,"zh-CN");});
         var html="<thead><tr><th>渠道 / 产品</th>"+days.map(function(day){return "<th>"+Number(day)+"日</th>";}).join("")+"<th>月合计</th></tr></thead><tbody>";
         channels.forEach(function(channel,index){
           var hasChoice=Object.prototype.hasOwnProperty.call(state.rightsExpandedDistributors,channel),expanded=hasChoice?state.rightsExpandedDistributors[channel]:false;
           html+="<tr class='channel-total-row'><td><button class='channel-toggle' type='button' data-rights-channel='"+encodeURIComponent(channel)+"' aria-expanded='"+expanded+"'><span class='channel-caret' aria-hidden='true'>"+(expanded?"▾":"▸")+"</span><span>"+escapeHtml(channel)+"</span></button></td>";
-          days.forEach(function(day){var period=monthPrefix+"-"+day;html+=metricCell(channelValue(period,channel));});
+          days.forEach(function(day){var period=monthPrefix+"-"+day;html+=metricCell(channelValue(period,channel),dayMax[day]||0);});
           html+="<td class='month-cell total-cell'><strong>"+number(monthTotal(channel,null),false)+"</strong></td></tr>";
           if(expanded){
             Object.keys(channelProducts[channel]).sort(function(a,b){return (monthTotal(channel,b)-monthTotal(channel,a))||a.localeCompare(b,"zh-CN");}).forEach(function(product){
               html+="<tr class='channel-product-row'><td class='product-name' title='"+escapeHtml(product)+"'><span>"+escapeHtml(product)+"</span></td>";
-              days.forEach(function(day){var period=monthPrefix+"-"+day;html+=metricCell(productValue(period,channel,product));});
+              days.forEach(function(day){var period=monthPrefix+"-"+day;html+=metricCell(productValue(period,channel,product),dayMax[day]||0);});
               html+="<td class='month-cell total-cell'><strong>"+number(monthTotal(channel,product),false)+"</strong></td></tr>";
             });
           }
@@ -783,8 +793,9 @@ var state = {dimensions: [], fixedDashboards: {}, fixedDashboardCache: {}, fixed
         var options="<option value=''>全部产品</option>"+products.map(function(product){return "<option value='"+escapeHtml(product)+"' "+(product===state.retentionProductFilter?"selected":"")+">"+escapeHtml(product)+"</option>";}).join("");
         var monthOptions="<option value=''>全部月份</option>"+months.map(function(month){return "<option value='"+escapeHtml(month)+"' "+(month===state.retentionMonthFilter?"selected":"")+">"+escapeHtml(month)+"</option>";}).join("");
         var controls="<div class='retention-controls'><div class='field'><select id='retentionMonthFilter' aria-label='办理月份'>"+monthOptions+"</select></div><div class='field'><select id='retentionProductFilter' aria-label='产品筛选'>"+options+"</select></div>"+segmentedControl([{value:3,label:"T1–T3"},{value:6,label:"T1–T6"},{value:12,label:"T1–T12"}],stageCount,"retention-range","留存周期范围")+"</div>";
+        var retentionStageMax={};stages.forEach(function(stage){retentionStageMax[stage]=(rows||[]).reduce(function(max,row){var item=(row.stages||{})[stage];return Math.max(max,item?item.retainedCount||0:0);},0);});
         var html="<thead><tr><th>办理月份</th><th>产品名称</th><th>原办理量</th>"+stages.map(function(stage){return "<th>"+stage+"</th>";}).join("")+"</tr></thead><tbody>";
-        html+=rows.length?rows.map(function(row){return "<tr><td>"+escapeHtml(row.cohortMonth)+"</td><td>"+escapeHtml(String(row.product||"").trim()||"未知产品")+"</td><td class='retention-cell' title='该产品在对应办理月份的原始办理量'><strong>"+(row.baseCount==null?"<span class='empty-value'>—</span>":number(row.baseCount,false)+" 笔")+"</strong><small>留存基数</small></td>"+stages.map(function(stage){var item=(row.stages||{})[stage];return item?"<td class='retention-cell'><strong>"+number(item.retainedCount,false)+" 笔</strong><small>留存率 "+plainPercent(item.retentionRate)+"</small></td>":"<td class='retention-cell pending' title='尚未导入该周期数据'><span class='pending-tag'>—</span></td>";}).join("")+"</tr>";}).join(""):"<tr><td colspan='"+(stageCount+3)+"' class='quality'>当前年份没有可用于留存计算的权益产品办理数据</td></tr>";
+        html+=rows.length?rows.map(function(row){return "<tr><td>"+escapeHtml(row.cohortMonth)+"</td><td>"+escapeHtml(String(row.product||"").trim()||"未知产品")+"</td><td class='retention-cell' title='该产品在对应办理月份的原始办理量'><strong>"+(row.baseCount==null?"<span class='empty-value'>—</span>":number(row.baseCount,false)+" 笔")+"</strong><small>留存基数</small></td>"+stages.map(function(stage){var item=(row.stages||{})[stage];return item?"<td class='retention-cell'>"+cellBar(item.retainedCount,retentionStageMax[stage]||0)+"<strong>"+number(item.retainedCount,false)+" 笔</strong><small>留存率 "+plainPercent(item.retentionRate)+"</small></td>":"<td class='retention-cell pending' title='尚未导入该周期数据'><span class='pending-tag'>—</span></td>";}).join("")+"</tr>";}).join(""):"<tr><td colspan='"+(stageCount+3)+"' class='quality'>当前年份没有可用于留存计算的权益产品办理数据</td></tr>";
         var retentionDefinition=escapeHtml(retention.definition||"T1 为办理当月");
         return "<article id='retentionStagesPanel' class='card table-card report-section retention-card' aria-label='各产品留存率看板'><div class='table-toolbar'>"+controls+"<button class='info-tip' type='button' aria-label='查看留存周期说明' data-tooltip='"+retentionDefinition+"'>i</button></div><div class='table-scroll'><table class='retention-pivot range-"+stageCount+"'>"+html+"</tbody></table></div></article>";
       }

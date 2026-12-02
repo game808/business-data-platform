@@ -845,3 +845,14 @@
 .month-pivot th:first-child,.month-pivot td:first-child{padding-left:20px}
 .month-pivot th:last-child,.month-pivot td:last-child{padding-right:20px}
 .month-pivot .entity-cell{white-space:nowrap;text-align:left;font-weight:var(--weight-regular)}
+
+/* 数据条与弱化零值：推广到每日透视、渠道-产品透视、留存透视 */
+.daily-pivot .month-cell,.channel-product-pivot .month-cell,.retention-pivot td{position:relative}
+.daily-pivot .month-cell>.cell-bar,.channel-product-pivot .month-cell>.cell-bar,.retention-pivot td>.cell-bar{position:absolute;left:6px;bottom:3px;height:3px;max-width:calc(100% - 12px);border-radius:var(--radius-pill);background:var(--brand);opacity:.28;pointer-events:none}
+.daily-pivot .month-cell>strong,.channel-product-pivot .month-cell>strong,.retention-pivot td>strong{position:relative}
+.daily-pivot .annual-zero-count,.channel-product-pivot .annual-zero-count{opacity:.32;font-weight:var(--weight-regular)}
+.daily-pivot th:first-child,.daily-pivot td:first-child{padding-left:20px}
+.daily-pivot th:last-child,.daily-pivot td:last-child{padding-right:20px}
+.channel-product-pivot th:last-child,.channel-product-pivot td:last-child{padding-right:20px}
+.retention-pivot th:nth-child(2),.retention-pivot td:nth-child(2){padding-left:14px}
+.retention-pivot th:last-child,.retention-pivot td:last-child{padding-right:20px}
