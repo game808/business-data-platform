@@ -747,13 +747,31 @@ var state = {dimensions: [], fixedDashboards: {}, fixedDashboardCache: {}, fixed
         function entityTotal(entity,selectedMonths){return selectedMonths.reduce(function(total,month){return addRow(total,grouped[entity][month]);},emptyTotal());}
         function columnTotal(selectedMonths){return order.reduce(function(total,entity){selectedMonths.forEach(function(month){addRow(total,grouped[entity][month]);});return total;},emptyTotal());}
         function countCell(value){return value===0?"<span class='annual-zero-count' aria-label='0 笔'>—</span>":number(value,false);}
-        function totalCell(total,note,className){var main=data.entityCountMode?countCell(total.primary):"金额 "+number(total.primary,false);var count=data.entityCountMode||state.monthlyCellMode!=="full"?"":"<span>"+number(total.count,false)+" 笔</span>";return "<td class='month-cell "+className+"'><strong>"+main+"</strong>"+count+"<small>"+note+"</small></td>";}
+        // 每列最大值，用于单元格数据条比例
+        var columnMax={};
+        months.concat(yearMonths.length?['ALL']:[]).forEach(function(month){columnMax[month]=0;});
+        order.forEach(function(entity){
+          months.forEach(function(month){columnMax[month]=Math.max(columnMax[month]||0,(grouped[entity][month]||{}).primary||0);});
+          columnMax['RANGE']=0;columnMax['ALL']=0;
+        });
+        order.forEach(function(entity){
+          columnMax['RANGE']=Math.max(columnMax['RANGE']||0,entityTotal(entity,months).primary);
+          columnMax['ALL']=Math.max(columnMax['ALL']||0,entityTotal(entity,yearMonths).primary);
+        });
+        function bar(value,max){var ratio=max>0?Math.min(1,(value||0)/max):0;return ratio<=0?"":"<span class='cell-bar' style='width:"+(ratio*100).toFixed(1)+"%' aria-hidden='true'></span>";}
+        function totalCell(total,note,className,barKey){
+          var main=data.entityCountMode?number(total.primary,false)+" 笔":"金额 "+number(total.primary,false);
+          var countText=data.entityCountMode||state.monthlyCellMode!=="full"?"":"<span>"+number(total.count,false)+" 笔</span>";
+          return "<td class='month-cell "+className+"' title='"+escapeHtml(note)+"'>"+(total.primary?bar(total.primary,columnMax[barKey]||0):"")+"<strong>"+main+"</strong>"+countText+"</td>";
+        }
         var latestVisibleMonth=months[months.length-1];
         order.sort(function(a,b){var aRow=grouped[a][latestVisibleMonth]||{primary:0,count:0},bRow=grouped[b][latestVisibleMonth]||{primary:0,count:0};return (bRow.primary-aRow.primary)||(bRow.count-aRow.count)||a.localeCompare(b,"zh-CN");});
-        var html="<thead><tr><th>"+escapeHtml(label||data.entityLabel)+"</th>"+months.map(function(month){return "<th>"+Number(month)+"月</th>";}).join("")+(state.monthlyMonthRange<12?"<th class='range-total-head'>区间合计</th>":"")+"<th>年合计</th></tr></thead><tbody>";
-        html+=order.map(function(entity){return "<tr><td>"+escapeHtml(entity)+"</td>"+months.map(function(month){var row=grouped[entity][month]||{primary:0,count:0,periodRate:null,yoyRate:null};var main=data.entityCountMode?countCell(row.primary):"金额 "+number(row.primary,false);var samePeriod=row.period===monthly.latestPeriod,scope=samePeriod?"（同期） ":" ",change=Math.abs(row.periodRate||0)>=.2?(row.periodRate>0?" change-up":" change-down"):"",tooltip=data.entityCountMode?"":("办理笔数："+number(row.count,false)+" 笔；环比："+rate(row.periodRate)+"；同比："+rate(row.yoyRate)),extra=!data.entityCountMode&&state.monthlyCellMode==="full"?"<span>"+number(row.count,false)+" 笔</span><small>环比"+scope+trend(row.periodRate)+" · 同比"+scope+trend(row.yoyRate)+"</small>":"";return "<td class='month-cell"+change+"'"+(tooltip?" title='"+escapeHtml(tooltip)+"'":"")+"><strong>"+main+"</strong>"+extra+"</td>";}).join("")+(state.monthlyMonthRange<12?totalCell(entityTotal(entity,months),monthRangeNote(),"range-total-cell"):"")+totalCell(entityTotal(entity,yearMonths),"年度累计","total-cell")+"</tr>";}).join("");
-        html+="<tr class='summary-row'><td>每月合计</td>"+months.map(function(month){return totalCell(columnTotal([month]),Number(month)+"月合计","");}).join("")+(state.monthlyMonthRange<12?totalCell(columnTotal(months),monthRangeNote(),"range-total-cell"):"")+totalCell(columnTotal(yearMonths),"年度累计","total-cell")+"</tr></tbody>";
-        return html;
+        var rangeCaption=state.monthlyMonthRange<12?"近"+state.monthlyMonthRange+"个月":"近12个月";
+        var head='<thead><tr><th rowspan=\'2\'>'+escapeHtml(label||data.entityLabel)+'</th>'+months.map(function(month){return "<th rowspan='2' class='num'>"+Number(month)+"月</th>";}).join("");
+        head+=(state.monthlyMonthRange<12?"<th class='range-total-head num'>区间合计</th>":"")+"<th class='total-head num'>年合计</th></tr><tr>"+(state.monthlyMonthRange<12?"<th class='range-total-head caption'>"+rangeCaption+"</th>":"")+"<th class='total-head caption'>全年</th></tr></thead><tbody>";
+        var body=order.map(function(entity){return "<tr><td class='entity-cell'>"+escapeHtml(entity)+"</td>"+months.map(function(month){var row=grouped[entity][month]||{primary:0,count:0,periodRate:null,yoyRate:null};var samePeriod=row.period===monthly.latestPeriod,scope=samePeriod?"（同期） ":" ",change=Math.abs(row.periodRate||0)>=.2?(row.periodRate>0?" change-up":" change-down"):"",tooltip=data.entityCountMode?"":("办理笔数："+number(row.count,false)+" 笔；环比："+rate(row.periodRate)+"；同比："+rate(row.yoyRate)),extra=!data.entityCountMode&&state.monthlyCellMode==="full"?"<span>"+number(row.count,false)+" 笔</span><small>环比"+scope+trend(row.periodRate)+" · 同比 "+scope+trend(row.yoyRate)+"</small>":"";return "<td class='month-cell"+change+"'"+(tooltip?" title='"+escapeHtml(tooltip)+"'":"")+">"+(row.primary?bar(row.primary,columnMax[month]||0):"")+"<strong>"+(data.entityCountMode?countCell(row.primary):"金额 "+number(row.primary,false))+"</strong>"+extra+"</td>";}).join("")+(state.monthlyMonthRange<12?totalCell(entityTotal(entity,months),monthRangeNote(),"range-total-cell","RANGE"):"")+totalCell(entityTotal(entity,yearMonths),"年度累计","total-cell","ALL")+"</tr>";}).join("");
+        var foot="<tr class='summary-row'><td class='entity-cell'>每月合计</td>"+months.map(function(month){return totalCell(columnTotal([month]),Number(month)+"月合计","",month);}).join("")+(state.monthlyMonthRange<12?totalCell(columnTotal(months),monthRangeNote(),"range-total-cell","RANGE"):"")+totalCell(columnTotal(yearMonths),"年度累计","total-cell","ALL")+"</tr></tbody>";
+        return head+body+foot;
       }
       function retentionSection(){
         var retention=data.retention||{rows:[],products:[],quality:{}},products=retention.products||[];

@@ -829,3 +829,19 @@
 
 /* 分段/范围类筛选统一左对齐（原为 flex-end，被推到右侧） */
 .month-table-controls,.retention-controls,.daily-toolbar-controls,.control-cluster{justify-content:flex-start}
+
+/* 月度透视表：数据条 + 二级表头 + 合计分组 + 两侧缩进 */
+.month-pivot .month-cell{position:relative}
+.month-pivot .month-cell>.cell-bar{position:absolute;left:6px;bottom:3px;height:3px;max-width:calc(100% - 12px);border-radius:var(--radius-pill);background:var(--brand);opacity:.28;pointer-events:none}
+.month-pivot .month-cell>strong{position:relative}
+.month-pivot .annual-zero-count{opacity:.32;font-weight:var(--weight-regular)}
+.month-pivot thead tr:first-child th{border-bottom:0;padding-bottom:2px;vertical-align:bottom}
+.month-pivot thead tr:nth-child(2) th.caption{height:18px;padding:0 10px 6px;color:var(--muted);font-size:var(--text-meta);font-weight:var(--weight-regular);letter-spacing:0;background:var(--table-header-bg);text-align:right}
+.month-pivot .range-total-head,.month-pivot .range-total-cell{border-left:1px solid var(--line);background:var(--subtle)}
+.month-pivot .total-head,.month-pivot .total-cell{border-left:1px solid var(--line);background:var(--subtle)}
+.month-pivot .range-total-cell strong,.month-pivot .total-cell strong{font-weight:var(--weight-strong)}
+.month-pivot .summary-row>td{background:var(--subtle)!important;border-top:2px solid var(--line);font-weight:var(--weight-strong)}
+.month-pivot .summary-row>td strong{font-weight:var(--weight-strong)}
+.month-pivot th:first-child,.month-pivot td:first-child{padding-left:20px}
+.month-pivot th:last-child,.month-pivot td:last-child{padding-right:20px}
+.month-pivot .entity-cell{white-space:nowrap;text-align:left;font-weight:var(--weight-regular)}
