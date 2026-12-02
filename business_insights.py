@@ -2,6 +2,8 @@
 from datetime import date, timedelta
 from decimal import Decimal
 
+from text_utils import decimal_amount
+
 
 def channel_movements(points, business_type, latest):
     previous = (date.fromisoformat(latest) - timedelta(days=1)).isoformat()
@@ -21,7 +23,8 @@ def channel_movements(points, business_type, latest):
         if value is None or (not count_metric and point.get('invalidAmountRows', 0)):
             group[day][0] = None
         elif group[day][0] is not None:
-            group[day][0] += Decimal(str(value))
+            amount = decimal_amount(value)
+            group[day][0] = None if amount is None else group[day][0] + amount
         group[day][1] += count
     result = {'date': latest, 'previousDate': previous, 'unit': '笔' if count_metric else '元',
               'minimumChange': 30 if count_metric else 1000, 'minimumRate': .5, 'selectionMode': 'largest_changes', 'rows': []}

@@ -12,6 +12,8 @@ import hashlib
 import json
 import threading
 import re
+
+from text_utils import phone_digits
 from collections import Counter, defaultdict
 from datetime import date, datetime, timedelta
 from pathlib import Path
@@ -420,9 +422,6 @@ def _monthly_dataset_groups() -> list[dict]:
 
 
 
-_NON_DIGITS = re.compile(r"\D")
-
-
 def _business_record_key(business_type: str, row: dict) -> tuple[str, ...] | None:
     if business_type in TOPUP_BUSINESS_TYPES | {"manager_topup"}:
         order_id = _unique_text(row.get("__order_id__"))
@@ -431,8 +430,7 @@ def _business_record_key(business_type: str, row: dict) -> tuple[str, ...] | Non
         raw_phone = _unique_text(row.get("__phone__"))
         if not raw_phone:
             return None
-        digits = _NON_DIGITS.sub("", raw_phone)
-        phone = digits[2:] if len(digits) == 13 and digits.startswith("86") else digits or raw_phone
+        phone = phone_digits(raw_phone) or raw_phone
         # 同一号码同一业务在同一月份可能办理两次（两条独立订单），月份粒度的键会把
         # 第二行当重复丢掉，导致办理量与退费额度都少算；改用办理时间（含秒）区分。
         # 不含渠道：补充导入会把渠道统一改成「其他」，带上会让同一行无法去重。

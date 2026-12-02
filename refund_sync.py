@@ -10,6 +10,7 @@ from collections import defaultdict
 from datetime import datetime
 from decimal import Decimal, InvalidOperation, ROUND_HALF_UP
 from pathlib import Path
+from text_utils import phone_key
 
 from analytics import (excluded_rights_product, infer_business_mapping, infer_schema,
                        normalize_rights_product, parse_date, read_table)
@@ -79,14 +80,6 @@ def normalize_refund_columns(records):
     return normalized
 
 
-def phone_key(value):
-    text = str(value or "").strip()
-    if re.fullmatch(r"\d+\.0", text):
-        text = text[:-2]
-    digits = re.sub(r"[\s+-]", "", text)
-    if len(digits) == 13 and digits.startswith("86"):
-        digits = digits[2:]
-    return digits if re.fullmatch(r"1\d{10}", digits) else None
 
 
 def refund_date(value):

@@ -5,6 +5,8 @@ import re
 import zipfile
 from datetime import datetime, timedelta
 from decimal import Decimal, InvalidOperation
+
+from text_utils import decimal_amount
 from xml.etree import ElementTree as ET
 
 NS = 'http://schemas.openxmlformats.org/spreadsheetml/2006/main'
@@ -152,16 +154,12 @@ def build_upstream_statement_xlsx(data):
     def money_cell(value):
         if value is None or value == '':
             return None
-        try:
-            return Decimal(str(value))
-        except (InvalidOperation, ValueError):
-            return str(value)
+        amount = decimal_amount(value)
+        return str(value) if amount is None else amount
 
     def to_number(value):
-        try:
-            return Decimal(str(value))
-        except (InvalidOperation, ValueError):
-            return value
+        amount = decimal_amount(value)
+        return value if amount is None else amount
 
     xml_rows = []
     # 标题行
