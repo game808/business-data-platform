@@ -811,10 +811,18 @@
 
 /* 工具栏回归单行：标题在左、控件在右，避免第二行留空 */
 .table-card>.table-toolbar{flex-direction:row;align-items:center;justify-content:flex-start;flex-wrap:wrap;gap:10px}
-.table-card>.table-toolbar>.daily-toolbar-controls,.table-card>.table-toolbar>.retention-controls{margin-left:auto}
 .table-card>.table-toolbar .control-cluster{white-space:nowrap}
 
 /* 筛选块靠左上（替代原卡片标题位置） */
 .table-card>.table-toolbar>.retention-controls:first-child{margin-left:0}
 .table-card>.table-toolbar>.retention-controls{align-self:flex-start}
 .table-card>.table-toolbar>.retention-controls+.info-tip{margin-left:2px}
+
+/* 产品筛选：面板左对齐展开，产品名完整显示；筛选统一靠左 */
+.rights-year-chart-header{justify-content:flex-start}
+.rights-year-filter{max-width:100%}
+.rights-year-filter summary{white-space:nowrap}
+.rights-year-legend{inset:calc(100% + 6px) auto auto 0;width:max-content;max-width:min(420px,86vw);max-height:320px}
+.rights-year-legend label{white-space:normal;overflow-wrap:anywhere;line-height:1.4}
+.table-card>.table-toolbar>.daily-toolbar-controls,.table-card>.table-toolbar>.retention-controls{margin-left:0}
+.month-table-controls,.rights-channel-filters,.control-cluster{margin-left:0}
