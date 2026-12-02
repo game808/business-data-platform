@@ -178,7 +178,9 @@ def view(year):
                 refund_as_of = max(refund_as_of or '', refunds['asOfMonth'])
     for product_months in actual_refunds.values():
         for entry in product_months.values():
-            entry['amount'] = None if entry['invalidAmountCount'] else round(entry['amount'], 2)
+            # 单条金额无法识别时仍给出已识别部分的合计，异常条数由 invalidAmountCount 透出，
+            # 避免整月退费成本被一条脏数据清空。
+            entry['amount'] = round(entry['amount'], 2)
     return {**assumptions(year), 'year': year, 'cohorts': cohorts,
             'settlementPrices': settlement_prices(cohorts), 'downstreamCosts': downstream_costs(cohorts, settlement_base), 'shanxiDevelopmentCosts': shanxi_development_costs(cohorts, settlement_base), 'actualRefunds': actual_refunds, 'refundCohorts': refund_cohorts, 'refundAsOfMonth': refund_as_of,
             'latestMonth': latest.get('daily', {}).get('latestPeriod', '')[:7]}

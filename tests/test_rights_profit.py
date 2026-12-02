@@ -122,4 +122,5 @@ class RightsProfitTests(unittest.TestCase):
         with patch('dashboards._cached_latest_dashboard',return_value=board):
             result=rights_profit.view('2026')
         self.assertEqual(result['actualRefunds']['山西产品']['2026-08']['amount'],20)
-        self.assertIsNone(result['actualRefunds']['山西产品']['2026-09']['amount'])
+        self.assertEqual(result['actualRefunds']['山西产品']['2026-09']['amount'],3)
+        self.assertEqual(result['actualRefunds']['山西产品']['2026-09']['invalidAmountCount'],1)

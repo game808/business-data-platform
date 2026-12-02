@@ -35,8 +35,7 @@ export function worksheet(cohorts:Cohort[],product:string,year:string,latestMont
   let amount=0
   for(const cohort of refunds.filter(row=>row.product===product))for(const [key,stage] of Object.entries(cohort.stages)){
    if(shift(cohort.cohortMonth,Number(key.slice(1))-1)!==month)continue
-   if(stage.invalidAmountCount)return null
-   amount+=stage.refundAmount
+    amount+=stage.refundAmount
   }
   return round(amount*refundCostFactor)
  }
