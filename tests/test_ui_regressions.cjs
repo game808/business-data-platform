@@ -59,7 +59,7 @@ assert.ok(!financeCss.includes('min-height:1100px'),'iframe 不再固定 1100px 
 assert.ok(settlementCore.includes('addProductButton'),'添加产品要复用表单弹层，不用 prompt');
 assert.ok(accountsPage.includes('取消勾选会立即停用该账号'),'停用账号要说明后果');
 assert.ok(accountsPage.includes('setSections(navigation.filter'),'切角色要重置板块权限');
-assert.ok(sheetCss.includes('position:sticky;top:0;z-index:3'),'利润表工具栏要吸顶');
+assert.ok(sheetCss.includes('position:sticky')&&sheetCss.includes('top:var(--app-header-height)'),'利润表工具栏要吸顶并避开顶栏高度');
 assert.ok(sheetCss.includes('.profit-sheet .table-toolbar{justify-content:flex-start;background:transparent'),'利润表工具栏要透明靠左');
 assert.ok(moduleWorkspace.includes('useBlocker'),'离开模块前要拦截未保存修改');
 assert.ok(configuration.includes("profitExcludedDistributors:lines($('profitExcluded').value)"),'配置中心要能维护只计金额不计利润的分销商');
