@@ -27,3 +27,15 @@ th{height:34px}
 .month-detail>td{padding:4px 10px 10px 48px}
 .month-table-wrap th,.month-table-wrap td{padding:6px 10px}
 .toolbar,.table-toolbar{padding:12px 16px;gap:10px}
+
+/* 结算页密度：压缩工具栏、指标卡与卡片间距，减少竖向留白 */
+body{padding:12px}
+.toolbar{margin-bottom:8px;padding:6px 0}
+.toolbar h2{margin:0;font-size:var(--text-card)}
+.toolbar:has(> .actions:only-child){margin-bottom:6px}
+.metrics{margin:8px 0 10px;gap:10px}
+.metrics .card{padding:10px 14px}
+.metrics strong{margin-top:4px;font-size:var(--text-card)}
+section.card{padding:12px 14px;margin-bottom:10px}
+section.card>.toolbar{margin-bottom:6px}
+section.card>.toolbar h2{font-size:var(--text-card)}
