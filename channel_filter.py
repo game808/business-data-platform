@@ -2,7 +2,6 @@
 import json
 import hashlib
 import configuration_store
-from pathlib import Path
 
 
 from app_paths import resource_path

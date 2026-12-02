@@ -142,7 +142,6 @@ def upstream_statement_filename(month):
 
 def build_upstream_statement_xlsx(data):
     """上游应收对账单 Excel：逐产品列净应收、扣款、已回款与未回款。"""
-    from html import escape
     details = data.get('details', [])
     if not details:
         raise ValueError('无可生成的上游结算明细')

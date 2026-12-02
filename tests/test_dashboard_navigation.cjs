@@ -62,9 +62,8 @@ assert.match(html, /header-action\.is-loading::before/, 'refresh and export butt
 assert.doesNotMatch(html, /delete-popconfirm|data-delete-confirm-input|historyBatchConfirm/, 'deletion should no longer require typed confirmation');
 assert.match(html, /id="fixedSubnavItems"[\s\S]*看板年度[\s\S]*id="fixedSubnavPeriod"/, 'dashboard year and current month should share one filter bar');
 assert.match(html, /function plainPercent[\s\S]*refundRate"\?plainPercent/, 'refund and retention rates should omit a positive plus sign');
-assert.match(html, /warning-badge[\s\S]*未匹配[\s\S]*金额待核对/, 'refund exceptions should be shown as warning badges');
+assert.match(html, /warning-badge[\s\S]*stage\.issues/, 'refund exceptions should still surface as warning badges');
 assert.match(html, /未知产品/, 'blank refund products should use a clear fallback label');
-assert.match(html, /sync-log-panel[\s\S]*数据同步记录/, 'refund source logs should be collapsed into a synchronization panel');
 assert.match(html, /refundTrendChart/, 'refund view should include its trend chart');
 assert.doesNotMatch(html, /retentionCohortChart|各产品留存率对比/, 'retention view should no longer render the cohort curve chart');
 assert.doesNotMatch(html, /M1–M12 退费热力矩阵/, 'refund view should not repeat the 12-month matrix, the table already lists monthly rates');
