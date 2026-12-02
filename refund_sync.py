@@ -252,6 +252,11 @@ def sync_export(path):
     return {"datasetId": dataset_id, "rowCount": len(records), "unchanged": False}
 
 
+def product_aliases(schema: dict) -> dict:
+    """入库时记录的别名 + 内置别名；老文件缺新别名时也能归一。"""
+    return {**PRODUCT_NAMES, **((schema or {}).get('productAliases') or {})}
+
+
 def build_refund_summary(datasets, display_year):
     """只用每个来源最新完整快照。关联失败/金额异常保留并计入质量提示，不伪造退费率。"""
     bookings = defaultdict(set)
@@ -333,7 +338,7 @@ def build_refund_summary(datasets, display_year):
                 quality["invalidDateRows"] += 1
                 product = str(row.get(fields['product']) or '').strip()
                 audit_events.append({**evidence, 'phone': phone_key(row.get(fields['phone'])),
-                    'product': normalize_rights_product(schema.get('productAliases', {}).get(product, product)),
+                    'product': normalize_rights_product(product_aliases(schema).get(product, product)),
                     'original': refund_date(row.get(fields['original_date'])), 'registered': None,
                     'amount': refund_amount_precise(row.get(fields['amount']))})
                 continue
@@ -341,7 +346,7 @@ def build_refund_summary(datasets, display_year):
             phone = phone_key(row.get(fields["phone"]))
             original = refund_date(row.get(fields["original_date"]))
             product = str(row.get(fields["product"]) or "").strip()
-            canonical = normalize_rights_product(schema.get("productAliases", {}).get(product, product))
+            canonical = normalize_rights_product(product_aliases(schema).get(product, product))
             amount = refund_amount(row.get(fields["amount"]))
             if registered.year == int(display_year) or (original and original.year == int(display_year)):
                 audit_events.append({**evidence, 'phone': phone, 'product': canonical, 'original': original,
