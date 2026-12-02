@@ -2,11 +2,7 @@
 (()=>{
  const root=document.documentElement;
  const systemTheme=window.matchMedia?.('(prefers-color-scheme: dark)');
- const syncTheme=()=>{
-  let preference;
-  try{preference=localStorage.getItem('next-theme');}catch{}
-  root.dataset.theme=preference==='light'||preference==='dark'?preference:systemTheme?.matches?'dark':'light';
- };
+ const syncTheme=()=>{root.dataset.theme=systemTheme?.matches?'dark':'light';};
  syncTheme();
  if(window.parent===window||root.dataset.nextEmbedded!=='1'){
   systemTheme?.addEventListener('change',()=>{syncTheme();window.dispatchEvent(new Event('resize'));});

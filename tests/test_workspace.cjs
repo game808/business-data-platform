@@ -28,7 +28,7 @@ assert.equal(standalone.writes.length,0,'ordinary nested pages do not enter the 
 standalone.media.matches=false;
 standalone.events.system();
 assert.equal(standalone.root.dataset.theme,'light');
-assert.equal(openModule({preference:'light'}).root.dataset.theme,'light');
+assert.equal(openModule({preference:'light'}).root.dataset.theme,'dark','深浅色不再读取本地偏好，一律跟随系统');
 const embedded=openModule({embedded:true});
 assert.equal(embedded.root.dataset.theme,'light');
 assert.equal(embedded.writes[0].kind,'next:ready');
