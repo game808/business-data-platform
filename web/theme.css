@@ -72,7 +72,7 @@ input[type=checkbox] {
   min-block-size:var(--target-size);
 }
 
-:where(.card,.table-kpi-item,.configuration-panel) {
+:where(.card,.table-kpi-item,.configuration-panel) {color:var(--ink);
   min-width:0;
   background:var(--card-bg);
   border:1px solid var(--card-line);
