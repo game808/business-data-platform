@@ -37,7 +37,24 @@ def view():
     if not row:
         return {'version': 0, 'products': {}, 'updatedAt': None}
     payload = json.loads(row['payload'])
-    return {'version': row['version'], 'products': payload.get('products', {}), 'updatedAt': row['updated_at']}
+    return {'version': row['version'], 'products': _resolve(payload.get('products', {})), 'updatedAt': row['updated_at']}
+
+
+def _resolve(products):
+    """把 {sharedFrom: 产品} 的条目解析成实际曲线；被引用产品必须存在且自身不是复用。"""
+    resolved = {}
+    for product, item in products.items():
+        if 'sharedFrom' not in item:
+            resolved[product] = dict(item)
+            continue
+        source = item['sharedFrom']
+        target = products.get(source)
+        if not target or 'sharedFrom' in target:
+            raise ValueError(f'{product} 复用的产品不存在或本身也是复用，请直接选择原始产品')
+        resolved[product] = {'retention': list(target.get('retention') or []),
+                             'refund': list(target.get('refund') or []),
+                             'sharedFrom': source}
+    return resolved
 
 
 def save(body):
@@ -50,13 +67,29 @@ def save(body):
     for product, item in products.items():
         if not isinstance(product, str) or not product.strip() or len(product) > 240:
             raise ValueError('产品名称无效')
-        if not isinstance(item, dict) or set(item) - {'retention', 'refund'}:
+        if not isinstance(item, dict) or set(item) - {'retention', 'refund', 'sharedFrom'}:
             raise ValueError(f'{product} 的预测格式无效')
+        if item.get('sharedFrom'):
+            source = item['sharedFrom']
+            if not isinstance(source, str) or not source.strip():
+                raise ValueError(f'{product} 的复用来源无效')
+            if source.strip() == product.strip():
+                raise ValueError(f'{product} 不能复用自己')
+            clean[product.strip()] = {'sharedFrom': source.strip()}
+            continue
         retention = _clean_series(item.get('retention'), '留存率预测', product)
         refund = _clean_series(item.get('refund'), '退费率预测', product)
         if all(value is None for value in retention) and all(value is None for value in refund):
             continue
         clean[product.strip()] = {'retention': retention, 'refund': refund}
+    # 校验复用引用：来源必须存在且自身不是复用（禁止链式与环）
+    for product, item in clean.items():
+        if 'sharedFrom' not in item:
+            continue
+        source = item['sharedFrom']
+        target = clean.get(source)
+        if not target or 'sharedFrom' in target:
+            raise ValueError(f'{product} 复用的产品不存在或本身也是复用，请直接选择原始产品')
     current = view()
     if type(body.get('version')) is not int or body['version'] != current['version']:
         raise ValueError('预测配置已在其他窗口更新，请重新载入后保存')

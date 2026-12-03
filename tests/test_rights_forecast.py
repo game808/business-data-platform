@@ -53,6 +53,27 @@ class RightsForecastTests(unittest.TestCase):
         self.assertEqual(saved['products']['山西锦江']['retention'][11], 50.0)
         self.assertIsNone(saved['products']['山西锦江']['retention'][0])
 
+    def test_product_can_reuse_another_products_forecast(self):
+        saved = rights_forecast.save({'version': 0, 'products': {
+            '山西锦江': {'retention': self._series(70), 'refund': self._series(9)},
+            '山西龙腾': {'sharedFrom': '山西锦江'}}})
+        self.assertEqual(saved['products']['山西龙腾']['sharedFrom'], '山西锦江')
+        self.assertEqual(saved['products']['山西龙腾']['retention'][0], 70.0)
+        self.assertEqual(saved['products']['山西龙腾']['refund'][11], 9.0)
+
+    def test_reuse_rejects_self_chain_and_missing_source(self):
+        with self.assertRaises(ValueError):
+            rights_forecast.save({'version': 0, 'products': {
+                '山西锦江': {'sharedFrom': '山西锦江'}}})
+        with self.assertRaises(ValueError):
+            rights_forecast.save({'version': 0, 'products': {
+                '山西锦江': {'retention': self._series(70), 'refund': self._series(9)},
+                '山西龙腾': {'sharedFrom': '山西锦江'},
+                '河北': {'sharedFrom': '山西龙腾'}}})
+        with self.assertRaises(ValueError):
+            rights_forecast.save({'version': 0, 'products': {
+                '山西龙腾': {'sharedFrom': '不存在的产品'}}})
+
     def test_all_empty_products_are_dropped(self):
         saved = rights_forecast.save({'version': 0, 'products': {
             '河北': {'retention': [None] * 12, 'refund': [None] * 12}}})

@@ -101,6 +101,15 @@ function forecastInputs(){return [...$('forecastRows').querySelectorAll('input[d
 function renderForecastInputs(){
  const name=forecastProductName();const item=forecastState.products[name]||{};
  const rows=$('forecastRows').querySelectorAll('tr');
+ const sharedSelect=$('forecastSharedFrom');
+ if(sharedSelect){
+  const sources=Object.keys(forecastState.products).filter(key=>!forecastState.products[key].sharedFrom);
+  sharedSelect.innerHTML='<option value="">不使用（单独配置）</option>'+sources.map(key=>`<option value="${esc(key)}">${esc(key)}</option>`).join('');
+  sharedSelect.value=item.sharedFrom||'';
+  const note=$('forecastSharedNote');
+  if(note)note.textContent=item.sharedFrom?`当前复用「${item.sharedFrom}」的 12 个月预测，对方修改后一起生效`:((item.retention||item.refund)?'已单独配置':'尚未配置');
+ }
+ if(item.sharedFrom){for(const row of rows)[...row.querySelectorAll('td')].forEach(cell=>cell.remove());renderForecastMeta();return;}
  for(const [rowIndex,key] of [[0,'retention'],[1,'refund']]){
   const row=rows[rowIndex];
   if(!row)continue;
@@ -117,6 +126,9 @@ function renderForecastInputs(){
    cell.appendChild(input);row.appendChild(cell);
   }
  }
+ renderForecastMeta();
+}
+function renderForecastMeta(){
  const list=Object.keys(forecastState.products);
  $('forecastList').textContent=list.length?list.join('、'):'—';
  $('forecastStatus').textContent=`当前版本 V${forecastState.version}${forecastState.updatedAt?' · 保存于 '+forecastState.updatedAt:''}`;
@@ -142,9 +154,19 @@ async function loadForecast(){
   renderForecastProductOptions();
  }catch(error){$('forecastStatus').textContent=error.message;}
 }
+async function saveForecastShared(name,source){
+ const products={...forecastState.products,[name]:{sharedFrom:source}};
+ try{
+  const saved=await api('/api/rights-forecast',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({version:forecastState.version,products})});
+  forecastState=saved;renderForecastProductOptions();$('forecastProduct').value=name;renderForecastInputs();
+  $('forecastStatus').textContent=`已保存 ${name}：复用「${source}」的预测 · V${saved.version}`;
+ }catch(error){$('forecastStatus').textContent=error.message;}
+}
 async function saveForecast(){
  const name=forecastProductName();
  if(!name){$('forecastStatus').textContent='请先选择或填写产品名称。';return}
+ const sharedFrom=($('forecastSharedFrom')&&$('forecastSharedFrom').value)||'';
+ if(sharedFrom){saveForecastShared(name,sharedFrom);return}
  const retention=[],refund=[];
  for(const input of forecastInputs()){
   const value=input.value===''?null:Number(input.value);
@@ -162,6 +184,7 @@ async function saveForecast(){
 }
 $('forecastProduct').onchange=()=>{$('forecastNewProduct').value='';renderForecastInputs();};
 $('forecastNewProduct').oninput=()=>{$('forecastProduct').value='';renderForecastInputs();};
+$('forecastSharedFrom').onchange=()=>renderForecastInputs();
 $('forecastSave').onclick=saveForecast;
 $('forecastClear').onclick=()=>{
  const name=forecastProductName();
