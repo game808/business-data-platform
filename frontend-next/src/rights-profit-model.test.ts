@@ -44,14 +44,14 @@ it('uses the configured forecast retention curve when the toggle is on',()=>{
   expect(forecastRow.billable).toBe(Math.floor(1000*0.5))
 })
 
-it('uses the configured forecast refund rate against monthly income when enabled',()=>{
+it('forecasts refunds as rate × 办理量 × 30 元 × 需退月数',()=>{
   const cohorts=[{product:'上海移动',cohortMonth:'2026-01',baseCount:1000,stages:{}}]
-  const prices={'2026-02':{price:10,source:'config'}}
-  const withForecast=worksheet(cohorts,'上海移动','2026','2026-01',{},[],null,prices,undefined,undefined,undefined,
-    {series:{retention:[100,0,0,0,0,0,0,0,0,0,0,0],refund:[0,10,10,10,10,10,10,10,10,10,10,10]}})
-  const row=withForecast.find(item=>item.month==='2026-02')!
-  expect(row.income).not.toBeNull()
-  expect(row.refundCost).toBe(Math.round((row.income as number)*0.1*100)/100)
+  // 第 3 个业务月（2026-03）退订：需退 3 个月，退费率 10%
+  const withForecast=worksheet(cohorts,'上海移动','2026','2026-01',{},[],null,{'2026-03':{price:10,source:'config'}},undefined,undefined,undefined,
+    {series:{retention:[100,100,100,100,100,100,100,100,100,100,100,100],refund:[0,0,10,0,0,0,0,0,0,0,0,0]}})
+  const row=withForecast.find(item=>item.month==='2026-03')!
+  expect(row.refundCost).toBe(Math.round(1000*0.10*30*3*100)/100)
+  expect(row.refundSource).toContain('需退月数')
 })
 
 it('keeps the built-in 65% and half-decay when the toggle is off',()=>{

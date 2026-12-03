@@ -9,6 +9,9 @@ export type Inputs=Partial<Record<Parameter|`manual_${Parameter}`,number>>
 export type ProductInputs=Record<string,Record<string,Inputs>>
 export function shift(month:string,n:number){const [y,m]=month.split('-').map(Number),date=new Date(Date.UTC(y,m-1+n,1));return date.toISOString().slice(0,7)}
 const round=(n:number)=>Math.round((n+Number.EPSILON)*100)/100
+/** 预测退费口径：单用户每月退款额度（元）与可退月份上限 */
+export const REFUND_MONTHLY_QUOTA=30
+const REFUND_FORECAST_MONTHS=12
 export type DownstreamCost={amount:number|null,source:string,knownAmount?:number,pendingItems?:{channel:string,label:string,quantity:number|null,missingPrice:boolean,missingQuantity:boolean}[]}
 export type ActualRefund={amount:number|null,invalidAmountCount?:number}
 export type DevelopmentCost={accountCost:number|null,unlockCost:number|null,eligibleCount:number|null,excludedCount:number}
@@ -68,12 +71,21 @@ export function worksheet(cohorts:Cohort[],product:string,year:string,latestMont
   const price=p.manual_price??(settlementPrices?(settlementPrices[month]?.price??undefined):(p.price??latestValue('price'))),reward=profile.reward?(p.manual_reward??p.reward??(month>latestMonth?0:undefined)):0
   const serviceIncome=billable==null||price==null?null:round(billable*price),income=serviceIncome==null||reward==null?null:round(serviceIncome+reward)
   let refundSourceNote:null|'forecast'=null
-  if(refundForecast&&income!=null){
-   const index=distance(forecastOptions?.firstMonth||first,month)
-   const rate=index>=0?forecastOptions?.series?.refund?.[index]:null
-   if(rate!=null){refundCost=round(income*rate/100);refundSourceNote='forecast'}
+  if(refundForecast&&forecastOptions?.series?.refund){
+   // 预测退费：对该月仍可能退订的各办理批次求和
+   // 单用户退款 = 30 元/月 × 需退月数（办理月到退订月含两端，即办理后第 n 个月退订退 n 个月）
+   let amount=0,used=false
+   for(const item of selected){
+    const age=distance(item.cohortMonth,month)+1
+    if(age<1||age>REFUND_FORECAST_MONTHS)continue
+    const rate=forecastOptions.series.refund[age-1]
+    if(rate==null||!item.baseCount)continue
+    amount+=item.baseCount*(rate/100)*REFUND_MONTHLY_QUOTA*age
+    used=true
+   }
+   if(used){refundCost=round(amount);refundSourceNote='forecast'}
   }
-  const refundSource=!refundForecast?'上传的实际退费登记金额×1.1':p.manual_refundCost!=null&&refundSourceNote!=='forecast'?'手动修改':refundSourceNote==='forecast'?'按配置预测退费率×当月收入':refundCost!=null?'按实际退费逐月减半预估':'缺少实际退费基数'
+  const refundSource=!refundForecast?'上传的实际退费登记金额×1.1':p.manual_refundCost!=null&&refundSourceNote!=='forecast'?'手动修改':refundSourceNote==='forecast'?'按预测退费率×办理量×30元×需退月数':refundCost!=null?'按实际退费逐月减半预估':'缺少实际退费基数'
   const effectiveCosts:Partial<Record<typeof expenses[number][0],number>>={...p,refundCost:refundCost??undefined}
   const downstream=downstreamCosts?.[month]
   if(downstreamCosts)effectiveCosts.advertisingCost=downstream?.amount??undefined
