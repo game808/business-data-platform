@@ -129,3 +129,41 @@ export function actualProfitSummary(rows:WorksheetRow[]){
  const pendingBillingMonths=registered.filter(row=>row.month<=throughMonth&&!row.actualBillingComplete).map(row=>row.month)
  return {income,cost,refund,profit,margin:income&&profit!=null?profit/income:null,throughMonth,refundThroughMonth,pendingBillingMonths}
 }
+
+export type ForecastSeries={retention:(number|null)[],refund:(number|null)[]}
+export type ForecastRow={age:number,predictedRetention:number|null,actualRetention:number|null,retentionGap:number|null,predictedRefund:number|null,actualRefund:number|null,refundGap:number|null}
+/** 按“产品龄期”（办理后第 n 个月）对齐预测与实际：留存看人数留存率，退费看退费金额占该龄期新单收入的比例。 */
+export function forecastComparison(cohorts:Cohort[],refunds:RefundCohort[],product:string,prices:Record<string,{price?:number|null}>,forecast:ForecastSeries|undefined,months=12):ForecastRow[]{
+ if(!forecast)return []
+ const mine=cohorts.filter(c=>c.product===product)
+ return Array.from({length:months},(_,index)=>{
+  const age=index
+  let base=0,retained=0,observed=false
+  for(const cohort of mine){
+   const stage=Object.values(cohort.stages).find(s=>s.retentionMonth===shift(cohort.cohortMonth,age))
+   if(age===0&&cohort.baseCount!=null){base+=cohort.baseCount;retained+=cohort.baseCount;observed=true;continue}
+   if(stage?.retainedCount!=null&&cohort.baseCount){base+=cohort.baseCount;retained+=stage.retainedCount;observed=true}
+  }
+  let refundAmount=0,refundBase=0
+  for(const cohort of refunds.filter(row=>row.product===product)){
+   const stage=Object.entries(cohort.stages).find(([key])=>shift(cohort.cohortMonth,Number(key.slice(1))-1)===shift(cohort.cohortMonth,age))
+   if(!stage)continue
+   const amount=stage[1].refundAmount
+   if(amount==null)continue
+   const price=prices[cohort.cohortMonth]?.price??null
+   const baseCount=mine.find(c=>c.cohortMonth===cohort.cohortMonth)?.baseCount??null
+   refundAmount+=amount
+   if(price!=null&&baseCount!=null)refundBase+=price*baseCount
+  }
+  const predictedRetention=forecast.retention[age]??null
+  const actualRetention=observed&&base?round(retained/base*100):null
+  const predictedRefund=forecast.refund[age]??null
+  const actualRefund=refundBase?round(refundAmount/refundBase*100):null
+  return {
+   age:age+1,predictedRetention,actualRetention,
+   retentionGap:predictedRetention!=null&&actualRetention!=null?round(actualRetention-predictedRetention):null,
+   predictedRefund,actualRefund,
+   refundGap:predictedRefund!=null&&actualRefund!=null?round(actualRefund-predictedRefund):null,
+  }
+ })
+}

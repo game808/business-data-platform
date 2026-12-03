@@ -44,6 +44,8 @@ class AccountAccess:
         sections = self.account['sections']
         if path == '/api/rights-profit':
             return ('/rights' in sections and (method == 'GET' or role == 'operator')) or self._section_denied()
+        if path == '/api/rights-forecast':
+            return ('/rights' in sections and (method == 'GET' or role == 'operator')) or self._section_denied()
         if method == 'GET' and path == '/api/ui-info':
             return True
         if method == 'GET' and path in DASHBOARD_READS:

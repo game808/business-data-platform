@@ -92,7 +92,87 @@ const fieldLabels={deductionRate:'销售价扣费比例',directDistributors:'免
 function describe(value,key=''){if(key==='deductionRate')return Number(value)*100+'%';if(typeof value==='boolean')return value?'是':'否';if(value==null)return '未设置';if(Array.isArray(value))return value.length?value.map(v=>describe(v)).join('；'):'未设置';if(typeof value==='object')return Object.entries(value).map(([k,v])=>(fieldLabels[k]||k)+'：'+describe(v,k)).join('；');return sources.find(([code])=>code===value)?.[1]||String(value);}
 function changes(before,after){const result=[];for(const group of ['rules','whitelist'])for(const [key,value] of Object.entries(after[group])){if(JSON.stringify(value)!==JSON.stringify(before[group][key]))result.push((changeLabels[key]||key)+'：'+describe(before[group][key])+' → '+describe(value));}if(JSON.stringify(before.ownerAssignments||{})!==JSON.stringify(after.ownerAssignments||{}))result.push('负责人归属：'+describe(before.ownerAssignments)+' → '+describe(after.ownerAssignments));return result;}
 async function load(confirmed=false){if(busy)return;if(dirty&&confirmed!==true&&!confirm('有未保存的配置，重新载入将丢弃这些修改，是否继续？'))return;busy=true;try{const month=$('effectiveFrom').value||new Date().toLocaleDateString('sv-SE',{timeZone:'Asia/Shanghai'}).slice(0,7);loaded=await api('/api/configuration?month='+encodeURIComponent(month));ownerOptions=loaded.ownerOptions||{};render();status('');}catch(e){status(e.message,true);}finally{busy=false;}}
+
 document.querySelector('main').addEventListener('input',e=>{if(e.target.id==='note'||e.target.closest('#panels'))dirty=true;});
+
+/* 权益产品预测（留存 / 退费 12 个月） */
+let forecastState={version:0,products:{}},forecastProducts=[]
+function forecastInputs(){return [...$('forecastRows').querySelectorAll('input[data-forecast]')];}
+function renderForecastInputs(){
+ const name=forecastProductName();const item=forecastState.products[name]||{};
+ const rows=$('forecastRows').querySelectorAll('tr');
+ for(const [rowIndex,key] of [[0,'retention'],[1,'refund']]){
+  const row=rows[rowIndex];
+  if(!row)continue;
+  [...row.querySelectorAll('input[data-forecast]')].forEach(input=>input.remove());
+  for(let m=0;m<12;m++){
+   const cell=document.createElement('td');
+   const input=document.createElement('input');
+   input.type='number';input.min='0';input.max='100';input.step='0.01';
+   input.dataset.forecast=key;input.dataset.month=String(m);
+   input.setAttribute('aria-label',`${name||'产品'} 第${m+1}个月 ${key==='retention'?'留存率':'退费率'}（%）`);
+   const value=(item[key]||[])[m];
+   input.value=value==null?'':String(value);
+   cell.appendChild(input);row.appendChild(cell);
+  }
+ }
+ const list=Object.keys(forecastState.products);
+ $('forecastList').textContent=list.length?list.join('、'):'—';
+ $('forecastStatus').textContent=`当前版本 V${forecastState.version}${forecastState.updatedAt?' · 保存于 '+forecastState.updatedAt:''}`;
+}
+function forecastProductName(){
+ const manual=($('forecastNewProduct').value||'').trim();
+ if(manual)return manual;
+ return $('forecastProduct').value||'';
+}
+function renderForecastProductOptions(){
+ const names=[...new Set([...forecastProducts,...Object.keys(forecastState.products)])].sort();
+ $('forecastProduct').innerHTML='<option value="">选择产品</option>'+names.map(name=>`<option value="${esc(name)}">${esc(name)}</option>`).join('');
+ renderForecastInputs();
+}
+async function loadForecast(){
+ try{
+  const data=await api('/api/rights-forecast');
+  forecastState=data||{version:0,products:{}};
+  if(!forecastProducts.length){
+   const year=String(new Date().getFullYear());
+   try{const profit=await api('/api/rights-profit?year='+year);forecastProducts=[...new Set((profit.cohorts||[]).map(c=>c.product))];}catch{}
+  }
+  renderForecastProductOptions();
+ }catch(error){$('forecastStatus').textContent=error.message;}
+}
+async function saveForecast(){
+ const name=forecastProductName();
+ if(!name){$('forecastStatus').textContent='请先选择或填写产品名称。';return}
+ const retention=[],refund=[];
+ for(const input of forecastInputs()){
+  const value=input.value===''?null:Number(input.value);
+  if(value!=null&&(!Number.isFinite(value)||value<0||value>100)){$('forecastStatus').textContent='留存率与退费率应在 0 到 100 之间。';return}
+  (input.dataset.forecast==='retention'?retention:refund).push(value);
+ }
+ const products={...forecastState.products,[name]:{retention,refund}};
+ try{
+  const saved=await api('/api/rights-forecast',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({version:forecastState.version,products})});
+  forecastState=saved;renderForecastProductOptions();
+  $('forecastProduct').value=name;$('forecastNewProduct').value='';
+  renderForecastInputs();
+  $('forecastStatus').textContent=`已保存 ${name} 的预测 · V${saved.version}`;
+ }catch(error){$('forecastStatus').textContent=error.message;}
+}
+$('forecastProduct').onchange=()=>{$('forecastNewProduct').value='';renderForecastInputs();};
+$('forecastNewProduct').oninput=()=>{$('forecastProduct').value='';renderForecastInputs();};
+$('forecastSave').onclick=saveForecast;
+$('forecastClear').onclick=()=>{
+ const name=forecastProductName();
+ if(!name||!forecastState.products[name]){$('forecastStatus').textContent='该产品还没有预测配置。';return}
+ if(!confirm(`清空「${name}」的预测？保存后生效，历史版本仍可在修改记录中查看。`))return;
+ const products={...forecastState.products};delete products[name];
+ api('/api/rights-forecast',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({version:forecastState.version,products})})
+  .then(saved=>{forecastState=saved;renderForecastProductOptions();$('forecastStatus').textContent=`已清空 ${name} 的预测 · V${saved.version}`;})
+  .catch(error=>{$('forecastStatus').textContent=error.message;});
+};
+loadForecast();
+
 document.querySelector('main').addEventListener('change',e=>{if(e.target.closest('#panels'))dirty=true;});
 $('panels').addEventListener('change',event=>{
  const input=event.target;

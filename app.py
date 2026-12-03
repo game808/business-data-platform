@@ -16,6 +16,7 @@ import upload_progress
 from web_next import serve_next, embed_module_html
 import http_routes
 import rights_profit
+import rights_forecast
 import rights_penalties
 from voucher_recognition import recognize_voucher
 from collections import Counter, defaultdict

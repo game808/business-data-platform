@@ -35,6 +35,9 @@ def handle_settlement_get(handler, parsed) -> bool:
     if parsed.path == '/api/rights-profit':
         handler._json(200, app.rights_profit.view(app.parse_qs(parsed.query).get('year', [''])[0]))
         return True
+    if parsed.path == '/api/rights-forecast':
+        handler._json(200, app.rights_forecast.view())
+        return True
     if parsed.path == '/api/configuration':
         handler._json(200, app.configuration.view(app.parse_qs(parsed.query).get('month', [None])[0]))
         return True
@@ -319,6 +322,9 @@ def handle_settlement_post(handler, payload, content_length=None) -> bool:
         return True
     if handler.path == '/api/rights-profit':
         handler._json(200, app.rights_profit.save(json.loads(payload)))
+        return True
+    if handler.path == '/api/rights-forecast':
+        handler._json(200, app.rights_forecast.save(json.loads(payload)))
         return True
     if handler.path == '/api/configuration':
         handler._json(200, app.configuration.save(json.loads(payload)))
