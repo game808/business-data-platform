@@ -312,7 +312,9 @@
     .trend-card-head,.table-toolbar { padding:16px 20px;border-color:var(--line);background:var(--paper);color:var(--ink); }
     .trend-card-head h3,.table-toolbar h3,.card-head h3 { color:var(--ink);font-size:var(--text-card); }
     .trend-chart-wrap { height:330px;padding:4px 4px 0;position:relative; }
-    .chart-tooltip { position:absolute;z-index:5;min-width:152px;line-height:1.55;pointer-events:none;opacity:0;transform:translate(-50%,-110%);transition:opacity .12s ease; }
+    .chart-tooltip { position:absolute;z-index:5;min-width:152px;max-width:240px;line-height:1.55;pointer-events:none;opacity:0;transform:translate(-50%,-100%);transition:opacity .12s ease; }
+/* 靠近图表顶部时改为显示在点下方，避免被卡片裁掉 */
+.chart-tooltip[data-placement="below"] { transform:translate(-50%,0); }
     .chart-tooltip.show { opacity:1; }
     .chart-tooltip strong { display:block;font-size:var(--text-body); }
     .chart-hover-dot { position:absolute;z-index:4;width:10px;height:10px;border:2px solid var(--paper);border-radius:50%;background:var(--brand);box-shadow:0 0 0 3px rgba(var(--brand-rgb),.16);pointer-events:none;opacity:1;transform:translate(-50%,-50%);transition:opacity .1s ease; }
@@ -854,3 +856,7 @@ h1,h2{text-wrap:balance}
 .cohort-table .forecast-over{color:var(--danger);font-size:var(--text-meta)}
 .cohort-table .forecast-under{color:var(--muted);font-size:var(--text-meta)}
 .cohort-table .forecast-note{color:var(--muted);font-size:var(--text-meta)}
+
+/* 趋势卡不再裁切提示框（横向仍由容器约束） */
+.trend-card{overflow:visible}
+.trend-chart-wrap{overflow:visible}

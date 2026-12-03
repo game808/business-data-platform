@@ -163,8 +163,11 @@ var state = {dimensions: [], fixedDashboards: {}, fixedDashboardCache: {}, fixed
         }else{
           tooltip.innerHTML="<span>"+escapeHtml(point.row.fullPeriod||point.row.period)+"</span><strong>"+number(point.row.value,false)+" "+escapeHtml(canvas.dataset.unit||"")+"</strong><span>"+rateText+"</span>";
         }
+        var tooltipHeight=tooltip.offsetHeight||72;
+        var placeBelow=point.y-tooltipHeight-18<0;
+        tooltip.dataset.placement=placeBelow?"below":"above";
         tooltip.style.left=Math.max(82,Math.min(rect.width-82,point.x))+"px";
-        tooltip.style.top=Math.max(64,point.y)+"px";
+        tooltip.style.top=(placeBelow?point.y+14:point.y-6)+"px";
         tooltip.classList.add("show");
         dot.style.left=point.x+"px";dot.style.top=point.y+"px";dot.classList.add("show");
       });
