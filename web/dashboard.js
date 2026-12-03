@@ -422,12 +422,17 @@ var state = {dimensions: [], fixedDashboards: {}, fixedDashboardCache: {}, fixed
       nav.innerHTML=items.map(function(item){return "<button class='fixed-subnav-btn "+(item.value===state.fixedSection?"active":"")+"' data-fixed-section='"+item.value+"'>"+item.label+"</button>";}).join("");
       $("fixedSubnavPeriod").textContent=period;
       if(new URLSearchParams(location.search).get('next')==='1'&&data){
-        var picker=$('embeddedMonthFilter');
-        if(!picker){var label=document.createElement('span');label.className='embedded-period-badge';label.id='embeddedMonthFilter';label.setAttribute('role','status');label.textContent='按顶部期间显示';picker.setAttribute('aria-label','统计月份');label.appendChild(picker);$('fixedSubnavPeriod').parentElement.hidden=true;$('fixedSubnavPeriod').parentElement.after(label);picker.addEventListener('change',async function(){state.fixedMonth=this.value;state.rightsCohortMonth=this.value;await refreshFixedDashboards();});}
-        picker.innerHTML=(data.availableMonths||[]).map(function(m){return '<option value="'+m+'"'+(m===period?' selected':'')+'>'+m+'</option>';}).join('');
+        var badge=$('embeddedMonthFilter');
+        if(!badge){
+          badge=document.createElement('span');
+          badge.className='embedded-period-badge';
+          badge.id='embeddedMonthFilter';
+          badge.setAttribute('role','status');
+          var periodHost=$('fixedSubnavPeriod');
+          if(periodHost&&periodHost.parentElement){periodHost.parentElement.hidden=true;periodHost.parentElement.after(badge);}
+        }
+        badge.textContent='按顶部期间显示 · '+period;
       }
-      var deepLinkTab=new URLSearchParams(location.search).get('tab');
-      if(deepLinkTab&&fixedSectionItems(state.fixedType).some(function(item){return item.value===deepLinkTab;}))state.fixedSection=deepLinkTab;
       var label=$("workspaceSectionLabel");if(label)label.textContent=(items.find(function(item){return item.value===state.fixedSection;})||items[0]).label;
       notifyWorkspace();
     }
