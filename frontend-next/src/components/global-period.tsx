@@ -54,7 +54,9 @@ function HomePeriod({types}:{types:BusinessType[]}){
  const selectedYear=year||years.sort().at(-1)||''
  const latestMonth=data.flatMap(d=>[d.monthly.latestPeriod,...(d.availableMonths||[])])
   .filter(value=>value.startsWith(selectedYear+'-')).sort().at(-1)||''
- return <PeriodSelects year={selectedYear} month={month||latestMonth} years={years} months={selectedYear?calendarMonths(selectedYear):[]}/>
+ const availableMonths=[...new Set(data.flatMap(d=>d.availableMonths||[]))]
+  .filter(value=>value.startsWith(selectedYear+'-')).sort()
+ return <PeriodSelects year={selectedYear} month={month||latestMonth} years={years} months={availableMonths.length?availableMonths:calendarMonths(selectedYear)}/>
 }
 
 export function calendarMonths(year:string){

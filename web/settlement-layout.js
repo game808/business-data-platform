@@ -32,11 +32,11 @@ function renderBusinessLayout(){
   if(!loadedMonth)return;
   const productTable=$('products').querySelector('table');
   if(productTable&&!productTable.querySelector('[data-upstream-head]')){
-    for(const title of ['付款凭证','发票']){const th=document.createElement('th');th.textContent=title;th.dataset.upstreamHead='';productTable.querySelector('thead tr').append(th);}
+    for(const [title,col] of [['付款凭证','payment'],['发票','invoice']]){const th=document.createElement('th');th.textContent=title;th.dataset.upstreamHead='';th.dataset.col=col;productTable.querySelector('thead tr').append(th);}
     [...productTable.querySelectorAll('tbody tr')].forEach((row,i)=>{
       const product=ledger.products[i].product;
       for(const kind of ['payment','invoice']){
-        const cell=document.createElement('td');cell.className='upstream-view-cell';
+        const cell=document.createElement('td');cell.className='upstream-view-cell';cell.dataset.col=kind;
         cell.innerHTML=ledger.events.some(e=>e.product===product&&e.kind===kind)?`<button type="button" data-view-upstream="${kind}" data-product-index="${i}">查看</button>`:'<span class="muted">—</span>';
         row.append(cell);
       }
