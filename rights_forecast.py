@@ -35,8 +35,10 @@ def view():
         _init(db)
         row = db.execute('SELECT version,payload,updated_at FROM rights_forecast WHERE scope=?', (SCOPE,)).fetchone()
     if not row:
-        return {'version': 0, 'products': {}, 'updatedAt': None}
-    return {'version': row['version'], 'products': json.loads(row['payload']), 'updatedAt': row['updated_at']}
+        return {'version': 0, 'products': {}, 'useForEstimate': False, 'updatedAt': None}
+    payload = json.loads(row['payload'])
+    return {'version': row['version'], 'products': payload.get('products', {}),
+            'useForEstimate': bool(payload.get('useForEstimate')), 'updatedAt': row['updated_at']}
 
 
 def save(body):
@@ -64,6 +66,7 @@ def save(body):
         _init(db)
         db.execute('BEGIN IMMEDIATE')
         db.execute('DELETE FROM rights_forecast WHERE scope=?', (SCOPE,))
+        payload = {'products': clean, 'useForEstimate': bool(body.get('useForEstimate'))}
         db.execute('INSERT INTO rights_forecast(scope,version,payload,updated_at) VALUES(?,?,?,?)',
-                   (SCOPE, current['version'] + 1, json.dumps(clean, ensure_ascii=False), storage._now()))
+                   (SCOPE, current['version'] + 1, json.dumps(payload, ensure_ascii=False), storage._now()))
     return view()

@@ -16,11 +16,11 @@ export default function RightsProfit({readOnly}:{readOnly:boolean}){
  useEffect(()=>{if(!notice||noticeError)return;const timer=window.setTimeout(()=>setNotice(''),3000);return()=>window.clearTimeout(timer)},[notice,noticeError])
  const blocker=useBlocker({disabled:!dirty,enableBeforeUnload:dirty,withResolver:true,shouldBlockFn:()=>true})
  useEffect(()=>{if(blocker?.status==='blocked')setDiscardOpen(true)},[blocker?.status])
- const forecastQuery=useQuery({queryKey:['rights-forecast'],queryFn:({signal})=>request<{version:number,products:Record<string,ForecastSeries>}>('/api/rights-forecast',signal),staleTime:60_000})
+ const forecastQuery=useQuery({queryKey:['rights-forecast'],queryFn:({signal})=>request<{version:number,products:Record<string,ForecastSeries>,useForEstimate:boolean}>('/api/rights-forecast',signal),staleTime:60_000})
  const data=query.data,products=Array.from(new Set(data?.cohorts.map(c=>c.product)||[])).sort(),chosen=products.includes(product)?product:products[0]||''
  const prices=data?.settlementPrices?.[chosen]||{},profile=productFinance(chosen),activeExpenses=profile.expenses
  const downstream=data?.downstreamCosts?.[chosen]||{}
- const rows=data?worksheet(data.cohorts,chosen,data.year,data.latestMonth,draft[chosen]||{},data.refundCohorts||[],data.refundAsOfMonth||null,prices,downstream,data.shanxiDevelopmentCosts?.[chosen]||{},data.actualRefunds?data.actualRefunds[chosen]||{}:undefined):[]
+ const rows=data?worksheet(data.cohorts,chosen,data.year,data.latestMonth,draft[chosen]||{},data.refundCohorts||[],data.refundAsOfMonth||null,prices,downstream,data.shanxiDevelopmentCosts?.[chosen]||{},data.actualRefunds?data.actualRefunds[chosen]||{}:undefined,{series:forecastQuery.data?.products?.[chosen],useForEstimate:!!forecastQuery.data?.useForEstimate,firstMonth:data.cohorts.filter(c=>c.product===chosen).map(c=>c.cohortMonth).sort()[0]}):[]
  const forecast=forecastQuery.data?.products?.[chosen]
  const refundMonthly=forecast?refundForecastByMonth(rows.map(row=>({month:row.month,income:row.income,refundCost:row.refundCost})),forecast.refund,rows[0]?.month):[]
  const forecastRows=data&&forecast?forecastComparison(data.cohorts,data.refundCohorts||[],chosen,prices as Record<string,{price?:number|null}>,forecast):[]

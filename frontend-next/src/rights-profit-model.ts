@@ -13,7 +13,7 @@ export type DownstreamCost={amount:number|null,source:string,knownAmount?:number
 export type ActualRefund={amount:number|null,invalidAmountCount?:number}
 export type DevelopmentCost={accountCost:number|null,unlockCost:number|null,eligibleCount:number|null,excludedCount:number}
 export type RefundCohort={product:string,cohortMonth:string,stages:Record<string,{refundAmount:number,refundPhoneCount?:number,invalidAmountCount?:number}>}
-export function worksheet(cohorts:Cohort[],product:string,year:string,latestMonth:string,inputs:Record<string,Inputs>,refunds:RefundCohort[]=[],refundAsOf:string|null=null,settlementPrices?:Record<string,{price:number|null,source:string}>,downstreamCosts?:Record<string,DownstreamCost>,developmentCosts?:Record<string,DevelopmentCost>,actualRefunds?:Record<string,ActualRefund>){
+export function worksheet(cohorts:Cohort[],product:string,year:string,latestMonth:string,inputs:Record<string,Inputs>,refunds:RefundCohort[]=[],refundAsOf:string|null=null,settlementPrices?:Record<string,{price:number|null,source:string}>,downstreamCosts?:Record<string,DownstreamCost>,developmentCosts?:Record<string,DevelopmentCost>,actualRefunds?:Record<string,ActualRefund>,forecastOptions?:{series?:ForecastSeries,useForEstimate?:boolean,firstMonth?:string}){
  const profile=productFinance(product),activeExpenses=profile.expenses,settlementMonths=profile.settlementMonths
  const selected=cohorts.filter(c=>c.product===product&&c.cohortMonth<=year+'-12'),months=selected.map(c=>c.cohortMonth).sort(),first=months[0]||year+'-01',last=shift(months.at(-1)||first,settlementMonths-1)
  const distance=(a:string,b:string)=>{const [y,m]=a.split('-').map(Number),[by,bm]=b.split('-').map(Number);return (by-y)*12+bm-m}
@@ -22,8 +22,10 @@ export function worksheet(cohorts:Cohort[],product:string,year:string,latestMont
   const value=countAt(c,age);actual.push(value!=null)
   if(value!=null){counts.push(value);continue}
   const previous=counts[age-1],month=shift(c.cohortMonth,age),manual=inputs[month]?.manual_retentionRate??inputs[month]?.retentionRate
-  // Actual observations always win; otherwise keep 65% of this cohort's previous month.
-  counts.push(previous!=null?Math.floor(previous*(manual!=null?manual/100:0.65)):null)
+  const forecastRate=forecastOptions?.useForEstimate?forecastOptions.series?.retention?.[age]:undefined
+  // 实测留存永远优先；其次按月份手填；再其次用配置的 12 个月预测；最后退回 65%。
+  const fallbackRate=manual!=null?manual/100:forecastRate!=null?forecastRate/100:0.65
+  counts.push(previous!=null?Math.floor(previous*fallbackRate):null)
  }return {cohort:c,counts,actual}})
  const refundDecay=0.5
  const refundCostFactor=1.1
@@ -61,11 +63,17 @@ export function worksheet(cohorts:Cohort[],product:string,year:string,latestMont
   let refundCost=refundForecast?(forecastRefundBase!=null?round(forecastRefundBase*Math.pow(refundDecay,distance(refundCutoff,month))):null):registeredRefund
   if(refundForecast&&p.manual_refundCost!=null)refundCost=p.manual_refundCost
   if(refundForecast&&refundCost==null&&p.refundCost!=null)refundCost=p.refundCost
-  const refundSource=!refundForecast?'上传的实际退费登记金额×1.1':p.manual_refundCost!=null?'手动修改':refundCost!=null?'按实际退费逐月减半预估':'缺少实际退费基数'
   const forecast=cohortCounts.some(item=>{const age=distance(item.cohort.cohortMonth,month);return age>=0&&age<settlementMonths&&!item.actual[age]})||refundForecast
   const historical=Object.entries(inputs).filter(([m])=>m<=month).sort(([a],[b])=>a.localeCompare(b)),latestValue=(key:keyof Inputs)=>historical.map(([,v])=>v[key]).filter((v):v is number=>v!=null).at(-1)
   const price=p.manual_price??(settlementPrices?(settlementPrices[month]?.price??undefined):(p.price??latestValue('price'))),reward=profile.reward?(p.manual_reward??p.reward??(month>latestMonth?0:undefined)):0
   const serviceIncome=billable==null||price==null?null:round(billable*price),income=serviceIncome==null||reward==null?null:round(serviceIncome+reward)
+  let refundSourceNote:null|'forecast'=null
+  if(refundForecast&&forecastOptions?.useForEstimate&&income!=null){
+   const index=distance(forecastOptions.firstMonth||first,month)
+   const rate=index>=0?forecastOptions.series?.refund?.[index]:null
+   if(rate!=null){refundCost=round(income*rate/100);refundSourceNote='forecast'}
+  }
+  const refundSource=!refundForecast?'上传的实际退费登记金额×1.1':p.manual_refundCost!=null&&refundSourceNote!=='forecast'?'手动修改':refundSourceNote==='forecast'?'按配置预测退费率×当月收入':refundCost!=null?'按实际退费逐月减半预估':'缺少实际退费基数'
   const effectiveCosts:Partial<Record<typeof expenses[number][0],number>>={...p,refundCost:refundCost??undefined}
   const downstream=downstreamCosts?.[month]
   if(downstreamCosts)effectiveCosts.advertisingCost=downstream?.amount??undefined
