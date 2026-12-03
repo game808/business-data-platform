@@ -37,7 +37,7 @@ it('uses the configured forecast retention curve when the toggle is on',()=>{
   const cohorts=[{product:'上海移动',cohortMonth:'2026-01',baseCount:1000,stages:{}}]
   const auto=worksheet(cohorts,'上海移动','2026','2026-01',{})
   const withForecast=worksheet(cohorts,'上海移动','2026','2026-01',{},[],null,undefined,undefined,undefined,undefined,
-    {series:{retention:[100,50,50,50,50,50,50,50,50,50,50,50],refund:[]},useForEstimate:true})
+    {series:{retention:[100,50,50,50,50,50,50,50,50,50,50,50],refund:[]}})
   const autoRow=auto.find(row=>row.month==='2026-02')!
   const forecastRow=withForecast.find(row=>row.month==='2026-02')!
   expect(autoRow.billable).toBe(Math.floor(1000*0.65))
@@ -48,7 +48,7 @@ it('uses the configured forecast refund rate against monthly income when enabled
   const cohorts=[{product:'上海移动',cohortMonth:'2026-01',baseCount:1000,stages:{}}]
   const prices={'2026-02':{price:10,source:'config'}}
   const withForecast=worksheet(cohorts,'上海移动','2026','2026-01',{},[],null,prices,undefined,undefined,undefined,
-    {series:{retention:[100,0,0,0,0,0,0,0,0,0,0,0],refund:[0,10,10,10,10,10,10,10,10,10,10,10]},useForEstimate:true})
+    {series:{retention:[100,0,0,0,0,0,0,0,0,0,0,0],refund:[0,10,10,10,10,10,10,10,10,10,10,10]}})
   const row=withForecast.find(item=>item.month==='2026-02')!
   expect(row.income).not.toBeNull()
   expect(row.refundCost).toBe(Math.round((row.income as number)*0.1*100)/100)

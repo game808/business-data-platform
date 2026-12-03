@@ -119,7 +119,6 @@ function renderForecastInputs(){
  }
  const list=Object.keys(forecastState.products);
  $('forecastList').textContent=list.length?list.join('、'):'—';
- $('forecastUseForEstimate').checked=!!forecastState.useForEstimate;
  $('forecastStatus').textContent=`当前版本 V${forecastState.version}${forecastState.updatedAt?' · 保存于 '+forecastState.updatedAt:''}`;
 }
 function forecastProductName(){
@@ -153,9 +152,8 @@ async function saveForecast(){
   (input.dataset.forecast==='retention'?retention:refund).push(value);
  }
  const products={...forecastState.products,[name]:{retention,refund}};
-  const useForEstimate=!!$('forecastUseForEstimate').checked;
  try{
-  const saved=await api('/api/rights-forecast',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({version:forecastState.version,products,useForEstimate:$('forecastUseForEstimate').checked})});
+  const saved=await api('/api/rights-forecast',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({version:forecastState.version,products})});
   forecastState=saved;renderForecastProductOptions();
   $('forecastProduct').value=name;$('forecastNewProduct').value='';
   renderForecastInputs();
@@ -170,7 +168,7 @@ $('forecastClear').onclick=()=>{
  if(!name||!forecastState.products[name]){$('forecastStatus').textContent='该产品还没有预测配置。';return}
  if(!confirm(`清空「${name}」的预测？保存后生效，历史版本仍可在修改记录中查看。`))return;
  const products={...forecastState.products};delete products[name];
- api('/api/rights-forecast',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({version:forecastState.version,products,useForEstimate:$('forecastUseForEstimate').checked})})
+ api('/api/rights-forecast',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({version:forecastState.version,products})})
   .then(saved=>{forecastState=saved;renderForecastProductOptions();$('forecastStatus').textContent=`已清空 ${name} 的预测 · V${saved.version}`;})
   .catch(error=>{$('forecastStatus').textContent=error.message;});
 };

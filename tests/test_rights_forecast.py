@@ -22,7 +22,7 @@ class RightsForecastTests(unittest.TestCase):
         return [value] * rights_forecast.MONTHS
 
     def test_empty_until_first_save(self):
-        self.assertEqual(rights_forecast.view(), {'version': 0, 'products': {}, 'useForEstimate': False, 'updatedAt': None})
+        self.assertEqual(rights_forecast.view(), {'version': 0, 'products': {}, 'updatedAt': None})
 
     def test_save_and_version_bump(self):
         first = rights_forecast.save({'version': 0, 'products': {
@@ -52,14 +52,6 @@ class RightsForecastTests(unittest.TestCase):
             '山西锦江': {'retention': [None] * 11 + [50], 'refund': [None] * 12}}})
         self.assertEqual(saved['products']['山西锦江']['retention'][11], 50.0)
         self.assertIsNone(saved['products']['山西锦江']['retention'][0])
-
-    def test_use_for_estimate_toggle_round_trip(self):
-        saved = rights_forecast.save({'version': 0, 'useForEstimate': True, 'products': {
-            '上海移动': {'retention': self._series(70), 'refund': self._series(8)}}})
-        self.assertTrue(saved['useForEstimate'])
-        again = rights_forecast.save({'version': saved['version'], 'useForEstimate': False, 'products': {
-            '上海移动': {'retention': self._series(70), 'refund': self._series(8)}}})
-        self.assertFalse(again['useForEstimate'])
 
     def test_all_empty_products_are_dropped(self):
         saved = rights_forecast.save({'version': 0, 'products': {
