@@ -1,6 +1,6 @@
 'use strict';
 let settlementView='upstream';
-const settlementViewLabels={upstream:'上游对账',downstream:'下游对账'};
+const settlementViewLabels={upstream:'上游应收',downstream:'下游应付'};
 const requestedSettlementView=new URLSearchParams(location.search).get('view');
 if(Object.hasOwn(settlementViewLabels,requestedSettlementView))settlementView=requestedSettlementView;
 const settlementViewTabs=document.createElement('nav');

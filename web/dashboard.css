@@ -838,3 +838,6 @@
 /* 深色面统一文字色，避免暗色模式继承色对比不足 */
 .trend-card,.table-card,.history-table-card,.summary-kpi-card,.summary-kpi-card.highlight,.footer-detail-item,.sync-log-panel,.refund-stage-panel table,.daily-detail-panel>summary,.table-toolbar,.trend-card-head,.loading-panel{color:var(--ink)}
 h1,h2{text-wrap:balance}
+
+/* 嵌入模式：期间只由外壳提供，模块内只显示只读徽标 */
+.embedded-period-badge{display:inline-flex;align-items:center;gap:6px;margin-left:auto;color:var(--muted);font-size:var(--text-meta);font-variant-numeric:tabular-nums}

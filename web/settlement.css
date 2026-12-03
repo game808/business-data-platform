@@ -50,3 +50,9 @@ section.card>.toolbar h2{font-size:var(--text-card)}
 
 /* 金额类输入右对齐 + 等宽数字，便于逐位比对 */
 td input[type="number"],.manual-input[type="number"],input[data-money]{text-align:right;font-variant-numeric:tabular-nums}
+
+/* 结算状态条：草稿 / 已确认核算 */
+.ledger-status{display:flex;align-items:center;gap:8px;margin:0 0 10px;padding:8px 12px;border:1px solid var(--line);border-radius:var(--radius-md);background:var(--subtle);color:var(--ink);font-size:var(--text-meta);font-variant-numeric:tabular-nums}
+.ledger-status[data-status="confirmed"]{border-color:var(--success-soft);background:var(--success-soft);color:var(--ink)}
+.ledger-status[data-status="draft"]::before{content:"";width:8px;height:8px;border-radius:50%;background:var(--muted)}
+.ledger-status[data-status="confirmed"]::before{content:"";width:8px;height:8px;border-radius:50%;background:var(--success)}

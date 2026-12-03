@@ -27,7 +27,7 @@ export function ModuleWorkspaces({theme,readOnly,refreshVersion}:{theme:"light"|
   if(!showEmbeddedModule)return;
   let url=modules[path].url;
   if(path==='/rights'&&search.year)url+='/'+search.year;
-  if(path==='/configuration'&&search.tab)url+='&tab='+encodeURIComponent(search.tab);
+  if((path==='/configuration'||path==='/rights')&&search.tab)url+='&tab='+encodeURIComponent(search.tab);
   if(path==='/finance')url+='&'+new URLSearchParams({month:financeMonth,tab:financeTab(search.tab)});
   setVisited(previous=>previous[path]?previous:{...previous,[path]:url});
  },[path,search.year,search.tab,financeMonth,showEmbeddedModule])

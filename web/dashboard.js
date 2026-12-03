@@ -423,9 +423,11 @@ var state = {dimensions: [], fixedDashboards: {}, fixedDashboardCache: {}, fixed
       $("fixedSubnavPeriod").textContent=period;
       if(new URLSearchParams(location.search).get('next')==='1'&&data){
         var picker=$('embeddedMonthFilter');
-        if(!picker){var label=document.createElement('label');label.className='year-filter';var caption=document.createElement('span');caption.textContent='统计月份';label.appendChild(caption);picker=document.createElement('select');picker.id='embeddedMonthFilter';picker.setAttribute('aria-label','统计月份');label.appendChild(picker);$('fixedSubnavPeriod').parentElement.hidden=true;$('fixedSubnavPeriod').parentElement.after(label);picker.addEventListener('change',async function(){state.fixedMonth=this.value;state.rightsCohortMonth=this.value;await refreshFixedDashboards();});}
+        if(!picker){var label=document.createElement('span');label.className='embedded-period-badge';label.id='embeddedMonthFilter';label.setAttribute('role','status');label.textContent='按顶部期间显示';picker.setAttribute('aria-label','统计月份');label.appendChild(picker);$('fixedSubnavPeriod').parentElement.hidden=true;$('fixedSubnavPeriod').parentElement.after(label);picker.addEventListener('change',async function(){state.fixedMonth=this.value;state.rightsCohortMonth=this.value;await refreshFixedDashboards();});}
         picker.innerHTML=(data.availableMonths||[]).map(function(m){return '<option value="'+m+'"'+(m===period?' selected':'')+'>'+m+'</option>';}).join('');
       }
+      var deepLinkTab=new URLSearchParams(location.search).get('tab');
+      if(deepLinkTab&&fixedSectionItems(state.fixedType).some(function(item){return item.value===deepLinkTab;}))state.fixedSection=deepLinkTab;
       var label=$("workspaceSectionLabel");if(label)label.textContent=(items.find(function(item){return item.value===state.fixedSection;})||items[0]).label;
       notifyWorkspace();
     }

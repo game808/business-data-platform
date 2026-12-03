@@ -14,6 +14,10 @@ const account={username:'admin',role:'admin' as const,enabled:true,sections:['/'
 
 describe('侧栏收起状态',()=>{
  it('收起时用统一 Tooltip 承载菜单名，不再依赖原生 title',()=>{
+  const store=new Map<string,string>([['sidebar-collapsed','1']])
+  ;(globalThis as unknown as {localStorage:{getItem:(k:string)=>string|null,setItem:(k:string,v:string)=>void}}).localStorage={
+    getItem:(key:string)=>store.get(key)??null,setItem:(key:string,value:string)=>{store.set(key,value)},
+  }
   const html=renderToStaticMarkup(<TooltipProvider><Sidebar account={account} path="/" open={false} inert={false} name="管理员" onProfile={()=>{}}/></TooltipProvider>)
   expect(html).toContain('is-collapsed')
   expect(html).toContain('aria-label="首页"')

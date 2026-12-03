@@ -10,7 +10,7 @@ type Props={sidebarRef?:Ref<HTMLElement>,account:Account,path:string,open:boolea
 export function Sidebar({path,open,inert,name,avatar,account,onProfile,sidebarRef}:Props){
  const {year,month}=usePeriod(),period={year,month}
  const [collapsed,setCollapsed]=useState(()=>{
-  try{return localStorage.getItem('sidebar-collapsed')!=='0'}catch{return true}
+  try{const saved=localStorage.getItem('sidebar-collapsed');return saved===null?false:saved==='1'}catch{return false}
  })
  useEffect(()=>{
   try{localStorage.setItem('sidebar-collapsed',collapsed?'1':'0')}catch{}
@@ -22,7 +22,8 @@ export function Sidebar({path,open,inert,name,avatar,account,onProfile,sidebarRe
   <div className="sidebar-groups" id="sidebar-groups">{([['business','业务看板'],['utility','业务管理']] as const).map(([kind,label])=><nav key={kind} aria-label={label}><h2>{label}</h2>{navigation.filter(item=>item.group===kind&&canOpen(account,item.path)).map(item=>{
    const active=item.path===path||(item.path==='/'&&path==='/business')
     const link=<Link to={item.path} search={period} className={`nav-item ${active?'active':''}`} aria-label={item.label} aria-current={active?'page':undefined}><item.icon size={18} aria-hidden="true"/><span className="sidebar-label">{item.label}</span></Link>
-    return <Fragment key={item.path}>{collapsed?<Tooltip label={item.label}>{link}</Tooltip>:link}</Fragment>
+    const short=item.short??item.label
+    return <Fragment key={item.path}>{collapsed?<Tooltip label={item.label}><span className="nav-item-wrap">{link}<span className="nav-short" aria-hidden="true">{short}</span></span></Tooltip>:link}</Fragment>
   })}</nav>)}</div>
   {account.role==='admin'&&<button className="sidebar-profile" aria-label="个人外观设置" onClick={onProfile}><span className="avatar">{avatar?<img src={avatar} alt=""/>:name?.slice(0,1)||'本'}</span><span className="sidebar-label">{name||'个人设置'}</span></button>}
  </aside>

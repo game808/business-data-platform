@@ -851,3 +851,14 @@ body:has(.workspace,.account-entry) {background:var(--shell-glass-canvas) fixed}
 
 /* 可聚焦滚动容器：焦点环（与旧模块一致） */
 .table-scroll:focus-visible{outline:2px solid var(--focus-ring);outline-offset:2px}
+
+/* 收起态：保留分组线索与两字短标签（识别而非回忆） */
+.sidebar.is-collapsed .nav-item-wrap{position:relative;display:flex;flex-direction:column;align-items:center;gap:2px}
+.sidebar.is-collapsed .nav-short{font-size:var(--text-meta);line-height:1;color:var(--muted)}
+.sidebar.is-collapsed .nav-item.active+.nav-short{color:var(--brand)}
+.sidebar.is-collapsed .sidebar-groups nav+nav{margin-top:12px;padding-top:12px;border-top:1px solid var(--line)}
+
+/* 首页待办入口：异常优先，可点直达 */
+.home-attention-row{display:inline-flex;align-items:center;gap:6px;margin:0 0 8px;padding:4px 10px;border:1px solid var(--line);border-radius:var(--radius-md);background:var(--warning-bg);color:var(--ink);font-size:var(--text-meta);text-decoration:none}
+.home-attention-row:hover{background:var(--warning-bg);border-color:var(--warning);color:var(--ink)}
+.home-attention-row:focus-visible{outline:2px solid var(--focus-ring);outline-offset:2px}
