@@ -114,7 +114,7 @@ dialog::backdrop,.modal-overlay,.manual-overlay {background:var(--dialog-overlay
 #rightsDocumentPreview .rdp-media{min-width:0;min-height:0;overflow:auto;background:var(--subtle);position:relative}
 #rightsDocumentPreview .rdp-picture{display:block;width:100%;height:100%;max-width:none;max-height:none;object-fit:contain}
 #rightsDocumentPreview .rdp-pdf{width:100%;height:100%;display:block;border:0;background:var(--document-paper)}
-#rightsDocumentPreview .rdp-footer{padding:10px 16px;border-top:1px solid var(--line);display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
+#rightsDocumentPreview .rdp-footer{padding:8px 16px;border-top:1px solid var(--line);display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
 #rightsDocumentPreview .rdp-footer a{color:var(--brand);display:inline-flex;align-items:center;min-height:var(--target-size)}
 #rightsDocumentPreview .rdp-hint{color:var(--muted);font-size:var(--text-meta)}
 

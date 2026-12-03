@@ -18,7 +18,7 @@
   --color-secondary-text-light:#4e6079;
   --color-border-light:#e2e8f0;
   --color-input-border-light:var(--color-border-light);
-  --color-white:#ffffff;
+  --color-white:#fdfdff;
   --color-avatar-fill:#f1effb;
   --color-page-light:#f2f5fa;
   --color-canvas-gradient-light:var(--shell-glass-canvas);
@@ -256,7 +256,7 @@
   --focus-ring:var(--color-focus-ring-light);
   --action-bg:var(--color-action-bg-light);
   --action-hover:var(--color-action-hover-light);
-  --action-text:var(--color-white);
+  --action-text:var(--on-brand);
   --warning-text:var(--color-warning-text-light);
   --warning-bg:var(--color-warning-bg-light);
   --refund-audit-over-color:var(--color-danger-strong-light);
@@ -272,7 +272,7 @@
   --home-chart-grid:var(--divider);
   color-scheme:dark;
   --brand:var(--color-accent-dark);
-  --brand-strong:var(--color-white);
+  --brand-strong:var(--on-brand);
   --brand-soft:var(--color-accent-tint-dark);
   --danger:var(--color-danger-dark);
   --danger-strong:var(--color-danger-strong-dark);

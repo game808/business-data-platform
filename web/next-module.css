@@ -39,7 +39,7 @@ html[data-next-embedded] .fixed-subnav-filters .year-filter{display:grid;min-wid
 html[data-next-embedded] .fixed-subnav-filters .year-filter>span{margin:0;font-size:var(--text-meta);line-height:var(--line-meta);font-weight:var(--weight-medium);letter-spacing:0;color:var(--muted)}
 html[data-next-embedded] .fixed-subnav-filters .year-filter>select{width:100%;font-size:var(--text-body);font-weight:var(--weight-strong);border:0;background:transparent;color:var(--ink);padding:0 24px 0 0}
 html[data-next-embedded] .fixed-subnav-filters .year-filter>select:disabled{opacity:1;-webkit-text-fill-color:var(--muted);color:var(--muted);background:var(--subtle);cursor:not-allowed}
-html[data-next-embedded] .range-switch{box-sizing:border-box;display:inline-flex;align-items:center;gap:2px;min-height:calc(var(--target-size) + 8px);padding:3px;overflow:visible;border:1px solid var(--line);border-radius:var(--control-radius)}
+html[data-next-embedded] .range-switch{box-sizing:border-box;display:inline-flex;align-items:center;gap:4px;min-height:calc(var(--target-size) + 8px);padding:4px;overflow:visible;border:1px solid var(--line);border-radius:var(--control-radius)}
 html[data-next-embedded] .range-switch .range-btn{box-sizing:border-box;height:var(--target-size);min-height:var(--target-size);margin:0;padding:0 12px;line-height:1.2;border:0;border-radius:calc(var(--control-radius) - 3px)!important;box-shadow:none;white-space:nowrap}
 html[data-next-embedded] .daily-toolbar-controls .compact-filter select{min-height:calc(var(--target-size) + 8px)}
 html[data-next-embedded] .time-range-control .range-switch{gap:0;background:var(--paper)}
@@ -68,7 +68,7 @@ html[data-next-embedded] .source-details-btn{font-size:var(--text-meta);backgrou
 html[data-next-embedded] #fixedDashboardPanel{overflow:visible!important}
 html[data-next-embedded] #fixedSubnav{position:sticky;top:0;z-index:25;width:fit-content;max-width:100%;background:var(--paper)!important;border:1px solid var(--line);padding:4px 8px;margin-bottom:8px;box-shadow:none;border-radius:var(--radius-pill)}
 html[data-next-embedded] #fixedSubnav .fixed-subnav-btn{border-radius:var(--radius-pill)!important}
-html[data-next-embedded] .fixed-subnav-filters .year-filter{min-width:125px;padding:4px 8px;gap:2px}
+html[data-next-embedded] .fixed-subnav-filters .year-filter{min-width:125px;padding:4px 8px;gap:4px}
 html[data-next-embedded] .fixed-subnav-filters .year-filter select{height:var(--target-size);min-height:var(--target-size)}
 html[data-next-embedded]{scroll-padding-top:110px}
 html[data-shell-period="1"] .fixed-subnav-filters{display:none!important}
