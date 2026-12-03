@@ -485,78 +485,6 @@ var state = {dimensions: [], fixedDashboards: {}, fixedDashboardCache: {}, fixed
         var note=forecastCellNote(row.product,seq,stage.refundRate);
         return "<td class='num' title='"+escapeHtml(String(stage.refundMonth||"")+(issueText?" · "+issueText:""))+"'>"+plainPercent(stage.refundRate)+(note?"<br>"+note:"")+"</td>";
       }
-      function forecastAmountCell(row){
-        var item=(rightsForecastState.products||{})[String(row.product||"")]||{};
-        var rates=item.refund||[],base=Number(row.bookingCount||0);
-        if(!rates.length||!base)return "<span class='empty-value'>—</span>";
-        var total=rates.reduce(function(sum,rate,index){return sum+(rate==null?0:base*(Number(rate)/100)*30*(index+1));},0);
-        return total?number(total,false)+" 元":"<span class='empty-value'>—</span>";
-      }
-      function forecastRefundRate(product,seq){
-        var item=(rightsForecastState.products||{})[String(product||"")]||{};
-        var rate=(item.refund||[])[Number(seq)-1];
-        return rate==null?null:Number(rate);
-      }
-      function forecastCellNote(product,seq,actual){
-        var predicted=forecastRefundRate(product,seq);
-        if(predicted==null)return "";
-        var over=actual!=null&&actual*100>predicted;
-        return "<small class='"+(over?"forecast-over":"forecast-under")+"'>预测 "+predicted.toFixed(2)+"%</small>";
-      }
-      /* ── 预测 vs 实际：退费核对（按批次）与留存分析（按月龄）────────── */
-      var rightsForecastState={loaded:false,products:{},error:''};
-      function ensureRightsForecast(){
-        if(ensureRightsForecast.started)return;
-        ensureRightsForecast.started=true;
-        fetch('/api/rights-forecast',{headers:{'X-Dashboard-Request':'1'}})
-          .then(function(response){return response.json();})
-          .then(function(payload){rightsForecastState={loaded:true,products:(payload&&payload.products)||{},error:''};refreshForecastBlocks();})
-          .catch(function(){rightsForecastState={loaded:true,products:{},error:'预测配置读取失败'};refreshForecastBlocks();});
-      }
-      function refreshForecastBlocks(){
-        document.querySelectorAll('[data-forecast-block]').forEach(function(host){
-          host.innerHTML=renderForecastBlock(host.dataset.forecastBlock);
-        });
-        // 退费核对的预测是内嵌在表格单元格里的，读完后需要整块重画
-        if(typeof renderFixedDashboard==='function'&&state.fixedDashboards&&state.fixedDashboards[state.fixedType])renderFixedDashboard();
-      }
-      function forecastProducts(data){
-        var names=Object.keys(rightsForecastState.products||{});
-        var products=new Set((((data||{}).retention||{}).rows||[]).map(function(row){return row.product;}));
-        return names.filter(function(name){return products.has(name);});
-      }
-      function forecastCellClass(gap){return gap==null?'':gap>0?'negative':'positive';}
-      function retentionForecastRows(data,product){
-        var forecast=(rightsForecastState.products||{})[product]||{},rates=forecast.retention||[];
-        var rows=((((data||{}).retention||{}).rows)||[]).filter(function(row){return row.product===product;});
-        if(!rows.length)return '';
-        var body='';
-        for(var age=1;age<=12;age++){
-          var base=0,retained=0,seen=false;
-          rows.forEach(function(row){
-            var stage=(row.stages||{})['T'+age];
-            if(age===1&&row.baseCount!=null){base+=row.baseCount;retained+=row.baseCount;seen=true;return;}
-            if(stage&&stage.retainedCount!=null&&row.baseCount){base+=row.baseCount;retained+=stage.retainedCount;seen=true;}
-          });
-          var predicted=rates[age-1]==null?null:Number(rates[age-1]);
-          var actual=seen&&base?retained/base*100:null;
-          var gap=(actual!=null&&predicted!=null)?actual-predicted:null;
-          body+="<tr><th scope='row'>M"+age+"</th><td class='num'>"+(predicted==null?'—':predicted.toFixed(2)+'%')+"</td><td class='num'>"+(actual==null?'—':actual.toFixed(2)+'%')+"</td><td class='num "+forecastCellClass(gap)+"'>"+(gap==null?'—':(gap>0?'+':'')+gap.toFixed(2)+' pts')+"</td></tr>";
-        }
-        return "<section class='forecast-block-section'><div class='refund-detail-heading'><strong>预测 vs 实际 · "+escapeHtml(product)+"</strong><span>留存按办理后第几个月对齐；偏差为正表示实际高于预测</span></div><div class='table-scroll'><table><thead><tr><th>办理后</th><th class='num'>留存率预测</th><th class='num'>留存率实际</th><th class='num'>留存偏差</th></tr></thead><tbody>"+body+"</tbody></table></div></section>";
-      }
-      function renderForecastBlock(kind){
-        if(!rightsForecastState.loaded)return "<p class='muted' role='status'>正在读取预测配置…</p>";
-        if(rightsForecastState.error)return "<p class='muted'>"+escapeHtml(rightsForecastState.error)+"</p>";
-        var data=(state.fixedDashboards||{})[state.fixedType];
-        if(!data)return '';
-        var products=forecastProducts(data);
-        if(!products.length)return "<p class='muted'>该页产品尚未配置预测（配置中心 → 权益产品预测）。</p>";
-        var renderer=kind==='refund'?refundForecastRows:retentionForecastRows;
-        var html=products.map(function(product){return renderer(data,product);}).filter(Boolean).join('');
-        return html||"<p class='muted'>暂无可对比的批次数据。</p>";
-      }
-      function forecastBlock(kind){ensureRightsForecast();return "<div class='forecast-block' data-forecast-block='"+kind+"'>"+renderForecastBlock(kind)+"</div>";}
       function refundRegistrationInfo(item){return item.refundPhoneCount==null?"":"<small class='muted'>涉及 "+number(item.refundPhoneCount,false)+" 个号码 · 追加登记 "+number(item.supplementRegistrationCount||0,false)+" 笔</small>";}
       function stageIssues(stage){return (stage.issues||[]).map(function(issue){return "<span class='warning-badge'>⚠ "+escapeHtml(issue)+"</span>";}).join("");}
       function stageDetail(row,index){
@@ -612,6 +540,81 @@ var state = {dimensions: [], fixedDashboards: {}, fixedDashboardCache: {}, fixed
     // 数据页分组标题与「当前期间」标注（供所有渲染函数使用）
       function sectionGroup(title,content){return content?"<section class='dash-group'><h3 class='dash-group-title'>"+title+"</h3>"+content+"</section>":'';}
       function periodChip(text){return text?"<span class='card-period'>"+escapeHtml(text)+"</span>":'';}
+
+    /* 预测对比（退费表内嵌 / 留存分析区块）——放在模块作用域，供渲染函数共用 */
+    function forecastAmountCell(row){
+      var item=(rightsForecastState.products||{})[String(row.product||"")]||{};
+      var rates=item.refund||[],base=Number(row.bookingCount||0);
+      if(!rates.length||!base)return "<span class='empty-value'>—</span>";
+      var total=rates.reduce(function(sum,rate,index){return sum+(rate==null?0:base*(Number(rate)/100)*30*(index+1));},0);
+      return total?number(total,false)+" 元":"<span class='empty-value'>—</span>";
+    }
+    function forecastRefundRate(product,seq){
+      var item=(rightsForecastState.products||{})[String(product||"")]||{};
+      var rate=(item.refund||[])[Number(seq)-1];
+      return rate==null?null:Number(rate);
+    }
+    function forecastCellNote(product,seq,actual){
+      var predicted=forecastRefundRate(product,seq);
+      if(predicted==null)return "";
+      var over=actual!=null&&actual*100>predicted;
+      return "<small class='"+(over?"forecast-over":"forecast-under")+"'>预测 "+predicted.toFixed(2)+"%</small>";
+    }
+    /* ── 预测 vs 实际：退费核对（按批次）与留存分析（按月龄）────────── */
+    var rightsForecastState={loaded:false,products:{},error:''};
+    function ensureRightsForecast(){
+      if(ensureRightsForecast.started)return;
+      ensureRightsForecast.started=true;
+      fetch('/api/rights-forecast',{headers:{'X-Dashboard-Request':'1'}})
+        .then(function(response){return response.json();})
+        .then(function(payload){rightsForecastState={loaded:true,products:(payload&&payload.products)||{},error:''};refreshForecastBlocks();})
+        .catch(function(){rightsForecastState={loaded:true,products:{},error:'预测配置读取失败'};refreshForecastBlocks();});
+    }
+    function refreshForecastBlocks(){
+      document.querySelectorAll('[data-forecast-block]').forEach(function(host){
+        host.innerHTML=renderForecastBlock(host.dataset.forecastBlock);
+      });
+      // 退费核对的预测是内嵌在表格单元格里的，读完后需要整块重画
+      if(typeof renderFixedDashboard==='function'&&state.fixedDashboards&&state.fixedDashboards[state.fixedType])renderFixedDashboard();
+    }
+    function forecastProducts(data){
+      var names=Object.keys(rightsForecastState.products||{});
+      var products=new Set((((data||{}).retention||{}).rows||[]).map(function(row){return row.product;}));
+      return names.filter(function(name){return products.has(name);});
+    }
+    function forecastCellClass(gap){return gap==null?'':gap>0?'negative':'positive';}
+    function retentionForecastRows(data,product){
+      var forecast=(rightsForecastState.products||{})[product]||{},rates=forecast.retention||[];
+      var rows=((((data||{}).retention||{}).rows)||[]).filter(function(row){return row.product===product;});
+      if(!rows.length)return '';
+      var body='';
+      for(var age=1;age<=12;age++){
+        var base=0,retained=0,seen=false;
+        rows.forEach(function(row){
+          var stage=(row.stages||{})['T'+age];
+          if(age===1&&row.baseCount!=null){base+=row.baseCount;retained+=row.baseCount;seen=true;return;}
+          if(stage&&stage.retainedCount!=null&&row.baseCount){base+=row.baseCount;retained+=stage.retainedCount;seen=true;}
+        });
+        var predicted=rates[age-1]==null?null:Number(rates[age-1]);
+        var actual=seen&&base?retained/base*100:null;
+        var gap=(actual!=null&&predicted!=null)?actual-predicted:null;
+        body+="<tr><th scope='row'>M"+age+"</th><td class='num'>"+(predicted==null?'—':predicted.toFixed(2)+'%')+"</td><td class='num'>"+(actual==null?'—':actual.toFixed(2)+'%')+"</td><td class='num "+forecastCellClass(gap)+"'>"+(gap==null?'—':(gap>0?'+':'')+gap.toFixed(2)+' pts')+"</td></tr>";
+      }
+      return "<section class='forecast-block-section'><div class='refund-detail-heading'><strong>预测 vs 实际 · "+escapeHtml(product)+"</strong><span>留存按办理后第几个月对齐；偏差为正表示实际高于预测</span></div><div class='table-scroll'><table><thead><tr><th>办理后</th><th class='num'>留存率预测</th><th class='num'>留存率实际</th><th class='num'>留存偏差</th></tr></thead><tbody>"+body+"</tbody></table></div></section>";
+    }
+    function renderForecastBlock(kind){
+      if(!rightsForecastState.loaded)return "<p class='muted' role='status'>正在读取预测配置…</p>";
+      if(rightsForecastState.error)return "<p class='muted'>"+escapeHtml(rightsForecastState.error)+"</p>";
+      var data=(state.fixedDashboards||{})[state.fixedType];
+      if(!data)return '';
+      var products=forecastProducts(data);
+      if(!products.length)return "<p class='muted'>该页产品尚未配置预测（配置中心 → 权益产品预测）。</p>";
+      var renderer=kind==='retention'?retentionForecastRows:null;
+      if(!renderer)return '';
+      var html=products.map(function(product){return renderer(data,product);}).filter(Boolean).join('');
+      return html||"<p class='muted'>暂无可对比的批次数据。</p>";
+    }
+    function forecastBlock(kind){ensureRightsForecast();return "<div class='forecast-block' data-forecast-block='"+kind+"'>"+renderForecastBlock(kind)+"</div>";}
 
     function renderFixedDashboard(){
       fixedPartialView=null;

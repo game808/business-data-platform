@@ -23,6 +23,8 @@ assert.match(dashboardSource, /sectionGroup\('汇总'/, '概览/月度/年度页
 assert.match(dashboardSource, /periodChip\('数据截至 '/, '每日发展量卡片应标注数据截止期');
 assert.doesNotMatch(dashboardSource, /forecastBlock\('refund'\)/, '退费核对不再单独渲染预测模块');
 assert.match(dashboardSource, /function forecastAmountCell\(row\)/, '退费表要内嵌预测退费金额列');
+assert.ok(dashboardSource.indexOf('function ensureRightsForecast(') < dashboardSource.indexOf('function renderFixedDashboard('), '预测拉取必须在模块作用域、渲染函数之前定义');
+assert.ok(dashboardSource.indexOf('function forecastAmountCell(') < dashboardSource.indexOf('function renderFixedDashboard('), '预测金额单元格必须在渲染函数之前定义');
 assert.match(dashboardSource, /function forecastCellNote\(product,seq,actual\)/, '退费表要内嵌每月的预测退费率');
 assert.match(dashboardSource, /forecastBlock\('retention'\)/, '留存分析卡片要渲染预测对比区块');
 assert.match(dashboardSource, /\/api\/rights-forecast/, '预测对比要读取配置接口');
