@@ -849,3 +849,8 @@ h1,h2{text-wrap:balance}
 .forecast-matrix th[scope="row"]{white-space:nowrap;font-variant-numeric:tabular-nums;text-align:left}
 .refund-forecast-row>th,.refund-forecast-row>td{color:var(--muted);background:var(--subtle)}
 .refund-total-row>th,.refund-total-row>td{font-weight:var(--weight-strong);border-top:1px solid var(--line)}
+
+/* 退费表内嵌预测：预测值小字、超出预测标红 */
+.cohort-table .forecast-over{color:var(--danger);font-size:var(--text-meta)}
+.cohort-table .forecast-under{color:var(--muted);font-size:var(--text-meta)}
+.cohort-table .forecast-note{color:var(--muted);font-size:var(--text-meta)}

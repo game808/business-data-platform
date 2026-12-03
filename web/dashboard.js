@@ -482,7 +482,26 @@ var state = {dimensions: [], fixedDashboards: {}, fixedDashboardCache: {}, fixed
         if(stage.status==="not_due")return "<td class='num'><span class='empty-value' title='该月龄尚未到期'>—</span></td>";
         if(stage.refundRate==null)return "<td class='num'>待核对</td>";
         var issueText=(stage.issues||[]).join("；");
-        return "<td class='num' title='"+escapeHtml(String(stage.refundMonth||"")+(issueText?" · "+issueText:""))+"'>"+plainPercent(stage.refundRate)+"</td>";
+        var note=forecastCellNote(row.product,seq,stage.refundRate);
+        return "<td class='num' title='"+escapeHtml(String(stage.refundMonth||"")+(issueText?" · "+issueText:""))+"'>"+plainPercent(stage.refundRate)+(note?"<br>"+note:"")+"</td>";
+      }
+      function forecastAmountCell(row){
+        var item=(rightsForecastState.products||{})[String(row.product||"")]||{};
+        var rates=item.refund||[],base=Number(row.bookingCount||0);
+        if(!rates.length||!base)return "<span class='empty-value'>—</span>";
+        var total=rates.reduce(function(sum,rate,index){return sum+(rate==null?0:base*(Number(rate)/100)*30*(index+1));},0);
+        return total?number(total,false)+" 元":"<span class='empty-value'>—</span>";
+      }
+      function forecastRefundRate(product,seq){
+        var item=(rightsForecastState.products||{})[String(product||"")]||{};
+        var rate=(item.refund||[])[Number(seq)-1];
+        return rate==null?null:Number(rate);
+      }
+      function forecastCellNote(product,seq,actual){
+        var predicted=forecastRefundRate(product,seq);
+        if(predicted==null)return "";
+        var over=actual!=null&&actual*100>predicted;
+        return "<small class='"+(over?"forecast-over":"forecast-under")+"'>预测 "+predicted.toFixed(2)+"%</small>";
       }
       /* ── 预测 vs 实际：退费核对（按批次）与留存分析（按月龄）────────── */
       var rightsForecastState={loaded:false,products:{},error:''};
@@ -505,36 +524,6 @@ var state = {dimensions: [], fixedDashboards: {}, fixedDashboardCache: {}, fixed
         return names.filter(function(name){return products.has(name);});
       }
       function forecastCellClass(gap){return gap==null?'':gap>0?'negative':'positive';}
-      function refundForecastRows(data,product){
-        var forecast=(rightsForecastState.products||{})[product]||{},rates=forecast.refund||[];
-        var bases={},amounts={};
-        (((data||{}).retention||{}).rows||[]).forEach(function(row){if(row.product===product&&row.baseCount!=null)bases[row.cohortMonth]=row.baseCount;});
-        ((((data||{}).refunds||{}).cohortRows)||[]).forEach(function(row){if(row.product===product)amounts[row.cohortMonth]=row;});
-        var months=Object.keys(bases).sort().reverse();
-        if(!months.length)return '';
-        var totalAmount=0,totalPredicted=0,totalBase=0;
-        var body=months.map(function(month){
-          var base=bases[month]||0,cohort=amounts[month]||{},stages=cohort.stages||{};
-          totalBase+=base;
-          var cells='',sumActual=0,seen=false;
-          for(var age=1;age<=12;age++){
-            var stage=stages['M'+age],actual=stage&&stage.registrationCount!=null&&base?stage.registrationCount/base*100:null;
-            var predicted=rates[age-1]==null?null:Number(rates[age-1]);
-            var gap=(actual!=null&&predicted!=null)?actual-predicted:null;
-            if(actual!=null){sumActual+=actual;seen=true;}
-            cells+="<td class='num "+forecastCellClass(gap)+"' title='"+(predicted==null?'':"预测 "+predicted.toFixed(2)+"% / ")+"实际 "+(actual==null?'—':actual.toFixed(2)+'%')+"'>"+(actual==null?'—':actual.toFixed(2)+'%')+"</td>";
-          }
-          var predictedAmount=base?rates.reduce(function(sum,rate,index){return sum+(rate==null?0:base*(Number(rate)/100)*30*(index+1));},0):null;
-          var actualAmount=cohort.amount==null?null:Number(cohort.amount);
-          if(predictedAmount!=null)totalPredicted+=predictedAmount;
-          if(actualAmount!=null)totalAmount+=actualAmount;
-          return "<tr><th scope='row'>"+escapeHtml(month)+"</th><td class='num'>"+number(base,false)+"</td>"+cells+"<td class='num'>"+(seen?sumActual.toFixed(2)+'%':'—')+"</td><td class='num'>"+(predictedAmount==null?'—':number(predictedAmount,false)+' 元')+"</td><td class='num'>"+(actualAmount==null?'—':number(actualAmount,false)+' 元')+"</td></tr>";
-        }).join('');
-        var cumulativeRate=rates.filter(function(rate){return rate!=null;}).reduce(function(sum,rate){return sum+Number(rate);},0);
-        var head="<tr class='refund-forecast-row'><th scope='row'>预测</th><td class='num'>—</td>"+Array.from({length:12},function(_,index){var rate=rates[index];return "<td class='num'>"+(rate==null?'—':Number(rate).toFixed(2)+'%')+"</td>";}).join('')+"<td class='num'>"+(cumulativeRate?cumulativeRate.toFixed(2)+'%':'—')+"</td><td class='num' colspan='2'>按各批次办理量计算</td></tr>";
-        var foot="<tr class='refund-total-row'><th scope='row'>合计</th><td class='num'>"+number(totalBase,false)+"</td>"+Array.from({length:12},function(){return "<td class='num'>—</td>";}).join('')+"<td class='num'>—</td><td class='num'>"+number(totalPredicted,false)+" 元</td><td class='num'>"+number(totalAmount,false)+" 元</td></tr>";
-        return "<section class='forecast-block-section'><div class='refund-detail-heading'><strong>预测 vs 实际 · "+escapeHtml(product)+"</strong><span>每行只统计该月办理的批次在未来 12 个月内的退费；实际＝该月退费登记笔数÷原办理量</span></div><div class='table-scroll'><table class='cohort-table forecast-matrix'><thead><tr><th>办理月份</th><th class='num'>原办理量</th>"+Array.from({length:12},function(_,index){return "<th class='num'>M"+(index+1)+"</th>";}).join('')+"<th class='num'>累计退费率</th><th class='num'>预测退费金额</th><th class='num'>实际退费金额</th></tr></thead><tbody>"+head+body+foot+"</tbody></table></div></section>";
-      }
       function retentionForecastRows(data,product){
         var forecast=(rightsForecastState.products||{})[product]||{},rates=forecast.retention||[];
         var rows=((((data||{}).retention||{}).rows)||[]).filter(function(row){return row.product===product;});
@@ -580,8 +569,8 @@ var state = {dimensions: [], fixedDashboards: {}, fixedDashboardCache: {}, fixed
       var table;
       if(refundMode){
         var stageHeaders=stageColumns.map(function(seq){return "<th class='num' title='M"+seq+"退费率＝该月龄退费笔数÷原办理量'>M"+seq+"</th>";}).join("");
-        var refundBody=displayRows.map(function(row,index){var detailId="refundStageDetail"+index,expanded=!!state.refundExpandedRows[detailId],amountText=row.refundAmount==null?"待导入":number(row.refundAmount,false)+" 元";return "<tr><td><button class='refund-row-toggle' type='button' data-refund-row='"+detailId+"' aria-controls='"+detailId+"' aria-expanded='"+expanded+"'>"+escapeHtml(String(row.product||"").trim()||"未知产品")+"</button></td><td>"+escapeHtml(row.cohortMonth)+"</td><td class='num'>"+number(row.bookingCount,false)+" 笔</td>"+stageColumns.map(function(seq){return stageRateCell(row,seq);}).join("")+"<td class='num'>"+refundValue(row,"refundRate")+"</td><td class='num'>"+amountText+"</td></tr>"+stageDetail(row,index);}).join("");
-        table="<div class='table-scroll'><table class='cohort-table'><thead><tr><th>产品名称</th><th>办理月份</th><th class='num'>原办理量</th>"+stageHeaders+"<th class='num'>累计退费率</th><th class='num'>累计退费金额</th></tr></thead><tbody>"+refundBody+"</tbody></table></div>";
+        var refundBody=displayRows.map(function(row,index){var detailId="refundStageDetail"+index,expanded=!!state.refundExpandedRows[detailId],amountText=row.refundAmount==null?"待导入":number(row.refundAmount,false)+" 元";return "<tr><td><button class='refund-row-toggle' type='button' data-refund-row='"+detailId+"' aria-controls='"+detailId+"' aria-expanded='"+expanded+"'>"+escapeHtml(String(row.product||"").trim()||"未知产品")+"</button></td><td>"+escapeHtml(row.cohortMonth)+"</td><td class='num'>"+number(row.bookingCount,false)+" 笔</td>"+stageColumns.map(function(seq){return stageRateCell(row,seq);}).join("")+"<td class='num'>"+refundValue(row,"refundRate")+(function(){var item=(rightsForecastState.products||{})[String(row.product||"")]||{};var rates=item.refund||[];var values=rates.filter(function(rate){return rate!=null;});if(!values.length)return "";var total=values.reduce(function(sum,rate){return sum+Number(rate);},0);return "<br><small class='forecast-note'>预测 "+total.toFixed(2)+"%</small>";})()+"</td><td class='num'>"+amountText+"</td><td class='num'>"+forecastAmountCell(row)+"</td></tr>"+stageDetail(row,index);}).join("");
+        table="<div class='table-scroll'><table class='cohort-table'><thead><tr><th>产品名称</th><th>办理月份</th><th class='num'>原办理量</th>"+stageHeaders+"<th class='num'>累计退费率</th><th class='num'>累计退费金额</th><th class='num'>预测退费金额</th></tr></thead><tbody>"+refundBody+"</tbody></table></div>";
       }else{
         table="<div class='table-scroll'><table class='cohort-table'><thead><tr><th>分省产品</th><th class='num'>"+escapeHtml(state.rightsCohortMonth)+" 办理量</th><th class='num'>"+escapeHtml(observed)+" 次月留存量</th><th class='num'>次月留存率</th></tr></thead><tbody>"+displayRows.map(function(row){return "<tr><td>"+escapeHtml(String(row.product||"").trim()||"未知产品")+"</td><td class='num'>"+number(row.bookingCount,false)+" 笔</td><td class='num'>"+retentionValue(row,"retainedCount")+"</td><td class='num'>"+retentionValue(row,"retentionRate")+"</td></tr>";}).join("")+"</tbody></table></div>";
       }
@@ -594,7 +583,7 @@ var state = {dimensions: [], fixedDashboards: {}, fixedDashboardCache: {}, fixed
         ? refundControls+periodChip(asOfMonth?'退费截至 '+asOfMonth:'')
         : monthPicker+infoButton+periodChip(state.rightsCohortMonth?'办理月份 '+state.rightsCohortMonth:'');
       var toolbar=toolbarContent?"<div class='table-toolbar'>"+toolbarContent+"</div>":"";
-      var forecastSection=refundMode?forecastBlock('refund'):forecastBlock('retention');
+      var forecastSection=refundMode?'':forecastBlock('retention');
       return "<article "+(refundMode?"id='rightsRefundCohortCard' ":"")+"class='card table-card report-section "+(refundMode?"":"retention-card")+"' aria-label='"+escapeHtml(heading)+"'>"+toolbar+table+(issues?"<div class='cohort-issues'>"+issues+"</div>":"")+definitionFooter+forecastSection+"</article>";
     }
 
