@@ -388,9 +388,20 @@ var state = {dimensions: [], fixedDashboards: {}, fixedDashboardCache: {}, fixed
         renderFixedDashboard();
       }catch(error){
         if(requestId!==fixedDashboardRequest)return;
+        // 网络抖动或服务刚重启时自动重试一次，仍失败再报错（带原因与重试按钮）
+        if(!refreshFixedDashboards.retried){
+          refreshFixedDashboards.retried=true;
+          state.fixedDashboardCache={};
+          await new Promise(function(resolve){(typeof setTimeout==='function'?setTimeout:function(fn){fn();})(resolve,600);});
+          refreshFixedDashboards.retried=false;
+          return refreshFixedDashboards();
+        }
         state.fixedDashboards={};
         syncGlobalYearFilter(null);
-        $("fixedDashboardBody").innerHTML="<article class='card empty' role='alert'><p>看板加载失败，请点击当前业务标签重试。</p></article>";
+        var reason=escapeHtml(String(error&&error.message||"未知错误"));
+        $("fixedDashboardBody").innerHTML="<article class='card empty' role='alert'><p>看板加载失败：<span class='muted'>"+reason+"</span></p><button type='button' class='button button-outline' id='retryFixedDashboard'>重新加载</button></article>";
+        var retry=$("retryFixedDashboard");
+        if(retry)retry.onclick=function(){refreshFixedDashboards();};
         toast("刷新固定看板失败："+error.message,true);
       }finally{if(requestId===fixedDashboardRequest)$("fixedDashboardBody").setAttribute("aria-busy","false");}
     }

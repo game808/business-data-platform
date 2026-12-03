@@ -102,7 +102,7 @@ function connect(wsUrl){
     collected = [];
     warnings = [];
     await client.send('Page.navigate', {url: 'http://' + process.env.SMOKE_HOST + path});
-    await new Promise(res => setTimeout(res, 3800));
+    await new Promise(res => setTimeout(res, Number(process.env.SMOKE_WAIT || 3800)));
     if (collected.length) errors.push({label, path, messages: [...new Set(collected)]});
     console.log('  已加载 ' + label + (collected.length ? '（有错误）' : warnings.length ? '（有取消请求）' : ''));
   }
