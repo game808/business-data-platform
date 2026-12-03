@@ -111,3 +111,8 @@ html[data-next-embedded] .configuration-panel{padding:16px 16px}
 /* 分类页签吸顶，长页面滚动时仍可切换 */
 #tabs{position:sticky;top:0;z-index:6;background:var(--paper)}
 #message{position:static}
+
+/* 预测表格：固定列宽、输入右对齐，避免整表被拉伸 */
+.configuration-panel table.forecast-grid{width:auto;min-width:760px}
+#forecastRows td{padding:4px;text-align:right}
+#forecastRows input[data-forecast]{width:100%;min-width:64px;text-align:right;font-variant-numeric:tabular-nums}

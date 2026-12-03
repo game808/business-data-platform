@@ -104,7 +104,8 @@ function renderForecastInputs(){
  for(const [rowIndex,key] of [[0,'retention'],[1,'refund']]){
   const row=rows[rowIndex];
   if(!row)continue;
-  [...row.querySelectorAll('input[data-forecast]')].forEach(input=>input.remove());
+  // 先清掉上一次渲染的单元格，避免重复追加导致列错位
+  [...row.querySelectorAll('td')].forEach(cell=>cell.remove());
   for(let m=0;m<12;m++){
    const cell=document.createElement('td');
    const input=document.createElement('input');
@@ -172,6 +173,7 @@ $('forecastClear').onclick=()=>{
   .catch(error=>{$('forecastStatus').textContent=error.message;});
 };
 loadForecast();
+if($('tabs'))$('tabs').addEventListener('click',event=>{const button=event.target.closest('[data-tab="forecast"]');if(button)renderForecastInputs();});
 
 document.querySelector('main').addEventListener('change',e=>{if(e.target.closest('#panels'))dirty=true;});
 $('panels').addEventListener('change',event=>{
