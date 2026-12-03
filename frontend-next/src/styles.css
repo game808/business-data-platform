@@ -886,3 +886,16 @@ body:has(.workspace,.account-entry) {background:var(--shell-glass-canvas) fixed}
 .home-money:focus-visible{outline:2px solid var(--focus-ring);outline-offset:2px;border-radius:4px}
 .home-money-exact{position:absolute;left:0;bottom:calc(100% + 6px);z-index:5;display:none;width:max-content;max-width:240px;padding:6px 8px;border:1px solid var(--line);border-radius:var(--radius-sm);background:var(--paper);color:var(--ink);font-size:var(--text-meta);box-shadow:var(--shadow-1)}
 .home-money:hover .home-money-exact,.home-money:focus .home-money-exact,.home-money[data-open="1"] .home-money-exact{display:block}
+
+/* 预测 vs 实际：默认收起，摘要给出结论 */
+.forecast-disclosure>summary{display:flex;align-items:baseline;gap:10px;cursor:pointer;list-style:none;padding:2px 0}
+.forecast-disclosure>summary::-webkit-details-marker{display:none}
+.forecast-disclosure>summary::after{content:"展开";margin-left:auto;color:var(--muted);font-size:var(--text-meta)}
+.forecast-disclosure[open]>summary::after{content:"收起"}
+.forecast-disclosure>summary>span{font-size:var(--text-section);font-weight:var(--weight-strong);color:var(--ink)}
+.forecast-disclosure>summary>small{color:var(--muted);font-size:var(--text-meta)}
+.forecast-body{margin-top:12px}
+.forecast-body>h3{margin:16px 0 8px;font-size:var(--text-card);color:var(--ink2)}
+.forecast-body>h3:first-child{margin-top:8px}
+.forecast-body .table-scroll{max-height:320px}
+.profit-forecast-card{padding:16px 18px}
