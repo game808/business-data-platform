@@ -1,5 +1,5 @@
 import {describe,it,expect} from 'vitest'
-import {worksheet,expenses,productFinance,profitSummary,actualProfitSummary,visibleProfitRows,type Inputs,type Cohort} from './rights-profit-model'
+import {worksheet,expenses,productFinance,profitSummary,actualProfitSummary,visibleProfitRows,refundForecastByMonth,type Inputs,type Cohort} from './rights-profit-model'
 const base:Inputs={price:20.25,reward:0,...Object.fromEntries(expenses.map(([k])=>[k,0]))}
 const cohorts:Cohort[]=[{product:'山西A',cohortMonth:'2026-08',baseCount:100,stages:{T1:{retainedCount:80,retentionMonth:'2026-09'}}},{product:'山西A',cohortMonth:'2026-09',baseCount:50,stages:{}}]
 describe('rights profit worksheet',()=>{
@@ -63,4 +63,15 @@ it('keeps the built-in 65% and half-decay when the toggle is off',()=>{
   const rows=worksheet(cohorts,'上海移动','2026','2026-01',{},[],null,{'2026-02':{price:10,source:'config'}})
   const row=rows.find(item=>item.month==='2026-02')!
   expect(row.billable).toBe(Math.floor(1000*0.65))
+})
+
+it('reports an actual refund rate only for months with uploaded refunds',()=>{
+  const rows=[
+    {month:'2026-08',income:1000,refundCost:110,actual:true},
+    {month:'2026-09',income:800,refundCost:60,actual:false},
+  ]
+  const compared=refundForecastByMonth(rows,[20,20],'2026-08')
+  expect(compared[0].actual).toBe(11)
+  expect(compared[1].actual).toBeNull()
+  expect(compared[1].gap).toBeNull()
 })

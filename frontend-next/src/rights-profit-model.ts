@@ -192,14 +192,15 @@ export function forecastComparison(cohorts:Cohort[],refunds:RefundCohort[],produ
 
 export type RefundForecastRow={month:string,predicted:number|null,actual:number|null,gap:number|null}
 /** 退费率按月对比：预测值取该产品第 n 个业务月的目标，实际值＝当月退费金额 ÷ 当月收入。 */
-export function refundForecastByMonth(rows:{month:string,income:number|null,refundCost:number|null}[],forecast:(number|null)[]|undefined,firstMonth:string|null|undefined):RefundForecastRow[]{
+export function refundForecastByMonth(rows:{month:string,income:number|null,refundCost:number|null,actual:boolean}[],forecast:(number|null)[]|undefined,firstMonth:string|null|undefined):RefundForecastRow[]{
  if(!forecast||!rows.length)return []
  const start=firstMonth||rows[0].month
  const distance=(from:string,to:string)=>{const [y,m]=from.split('-').map(Number),[ty,tm]=to.split('-').map(Number);return (ty-y)*12+tm-m}
  return rows.map(row=>{
   const index=distance(start,row.month)
   const predicted=index>=0&&index<forecast.length?forecast[index]:null
-  const actual=row.refundCost!=null&&row.income?round(row.refundCost/row.income*100):null
+  // 只有“有实际上传退费”的月份才谈得上实际退费率；预估月份留空，避免用预测量算出"实际"
+  const actual=row.actual&&row.refundCost!=null&&row.income?round(row.refundCost/row.income*100):null
   return {month:row.month,predicted,actual,gap:predicted!=null&&actual!=null?round(actual-predicted):null}
  })
 }
