@@ -206,7 +206,7 @@ export function refundForecastByMonth(rows:{month:string,income:number|null,refu
 }
 
 export type RefundMatrixCell={age:number,predicted:number|null,actual:number|null,gap:number|null}
-export type RefundMatrixRow={cohortMonth:string,bookingCount:number,cells:RefundMatrixCell[],cumulative:{predicted:number|null,actual:number|null,gap:number|null}}
+export type RefundMatrixRow={cohortMonth:string,bookingCount:number,cells:RefundMatrixCell[],cumulative:{predicted:number|null,actual:number|null,gap:number|null},predictedAmount:number|null,actualAmount:number|null}
 /** 按办理批次展开未来 12 个月的退费率矩阵：实际＝该月退费登记笔数 ÷ 原办理量，预测取该产品第 n 个月目标。 */
 export function refundCohortMatrix(cohorts:Cohort[],refunds:RefundCohort[],product:string,forecast:(number|null)[]|undefined,months=12):RefundMatrixRow[]{
  if(!forecast)return []
@@ -224,8 +224,13 @@ export function refundCohortMatrix(cohorts:Cohort[],refunds:RefundCohort[],produ
   const observed=cells.filter(cell=>cell.actual!=null)
   const cumulativeActual=observed.length?round(observed.reduce((sum,cell)=>sum+cell.actual!,0)):null
   const cumulativePredicted=observed.length?round(observed.reduce((sum,cell)=>sum+(cell.predicted??0),0)):null
+  // 预测退费金额：Σ 办理量 × 该月退费率 × 30 元/月 × 需退月数（与成本口径一致）
+  const predictedAmount=bookingCount?round(cells.reduce((sum,cell)=>
+   sum+(cell.predicted==null?0:bookingCount*(cell.predicted/100)*REFUND_MONTHLY_QUOTA*(cell.age+1)),0)):null
+  const actualAmount=refund&&typeof (refund as {amount?:number}).amount==='number'?round((refund as {amount?:number}).amount!):null
   return {cohortMonth:cohort.cohortMonth,bookingCount,cells,
           cumulative:{predicted:cumulativePredicted,actual:cumulativeActual,
-                      gap:cumulativePredicted!=null&&cumulativeActual!=null?round(cumulativeActual-cumulativePredicted):null}}
+                      gap:cumulativePredicted!=null&&cumulativeActual!=null?round(cumulativeActual-cumulativePredicted):null},
+          predictedAmount,actualAmount}
  })
 }

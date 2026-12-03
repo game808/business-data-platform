@@ -86,4 +86,7 @@ it('builds a per-cohort refund matrix with counts over 原办理量',()=>{
   expect(matrix[0].cells[1].actual).toBe(13.2)
   expect(matrix[0].cells[2].actual).toBeNull()
   expect(matrix[0].cumulative.actual).toBe(38.5)
+  // 预测金额＝Σ 办理量 × 退费率 × 30 × 需退月数（M1 35%→1000×0.35×30×1）
+  expect(matrix[0].predictedAmount).not.toBeNull()
+  expect(matrix[0].predictedAmount!>0).toBe(true)
 })
