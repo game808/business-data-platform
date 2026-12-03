@@ -915,3 +915,5 @@ body:has(.workspace,.account-entry) {background:var(--shell-glass-canvas) fixed}
 .profit-row-flag.is-forecast{background:var(--warning-bg);color:var(--ink2)}
 .profit-sheet td{font-variant-numeric:tabular-nums}
 .profit-manual-value{text-decoration:none;background:color-mix(in srgb,var(--brand) 10%,transparent)}
+
+.profit-missing{color:var(--muted);font-size:var(--text-meta);border-bottom:1px dotted var(--line);cursor:help}

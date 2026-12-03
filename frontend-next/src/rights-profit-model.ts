@@ -94,6 +94,13 @@ export function worksheet(cohorts:Cohort[],product:string,year:string,latestMont
   const development=product.includes('山西')?developmentCosts?.[month]:undefined
   if(product.includes('山西')&&developmentCosts){effectiveCosts.accountCost=development?.accountCost??undefined;effectiveCosts.unlockCost=development?.unlockCost??undefined}
   for(const [key] of expenses)if(!activeExpenses.some(([active])=>active===key))effectiveCosts[key]=0
+  // 真实月份若某项费用缺失、但参考月的该项明确为 0（结构性为零），按 0 补齐并在
+  // missingNote 里说明；参考月非零的缺失仍保留为「待补」，不凭空外推真实月份。
+  if(month<=latestMonth)for(const [key] of activeExpenses){
+   if((product.includes('山西')&&developmentCosts&&(key==='accountCost'||key==='unlockCost'))||key==='refundCost'||(key==='advertisingCost'&&downstreamCosts)||effectiveCosts[key]!=null)continue
+   const reference=historical.filter(([m,v])=>m<=latestMonth&&v[key]!=null).at(-1)
+   if(reference&&reference[1][key]===0)effectiveCosts[key]=0
+  }
   if(month>latestMonth)for(const [key] of activeExpenses){
    if((product.includes('山西')&&developmentCosts&&(key==='accountCost'||key==='unlockCost'))||key==='refundCost'||(key==='advertisingCost'&&downstreamCosts)||effectiveCosts[key]!=null)continue
    const reference=historical.filter(([m,v])=>m<=latestMonth&&v[key]!=null).at(-1)
