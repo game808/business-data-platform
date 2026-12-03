@@ -1,5 +1,5 @@
 import {describe,it,expect} from 'vitest'
-import {worksheet,expenses,productFinance,profitSummary,actualProfitSummary,visibleProfitRows,refundForecastByMonth,refundCohortMatrix,type Inputs,type Cohort} from './rights-profit-model'
+import {worksheet,expenses,productFinance,profitSummary,actualProfitSummary,visibleProfitRows,type Inputs,type Cohort} from './rights-profit-model'
 const base:Inputs={price:20.25,reward:0,...Object.fromEntries(expenses.map(([k])=>[k,0]))}
 const cohorts:Cohort[]=[{product:'山西A',cohortMonth:'2026-08',baseCount:100,stages:{T1:{retainedCount:80,retentionMonth:'2026-09'}}},{product:'山西A',cohortMonth:'2026-09',baseCount:50,stages:{}}]
 describe('rights profit worksheet',()=>{
@@ -65,28 +65,4 @@ it('keeps the built-in 65% and half-decay when the toggle is off',()=>{
   expect(row.billable).toBe(Math.floor(1000*0.65))
 })
 
-it('reports an actual refund rate only for months with uploaded refunds',()=>{
-  const rows=[
-    {month:'2026-08',income:1000,refundCost:110,actual:true},
-    {month:'2026-09',income:800,refundCost:60,actual:false},
-  ]
-  const compared=refundForecastByMonth(rows,[20,20],'2026-08')
-  expect(compared[0].actual).toBe(11)
-  expect(compared[1].actual).toBeNull()
-  expect(compared[1].gap).toBeNull()
-})
 
-it('builds a per-cohort refund matrix with counts over 原办理量',()=>{
-  const cohorts=[{product:'山西',cohortMonth:'2026-11',baseCount:1000,stages:{}}]
-  const refunds=[{product:'山西',cohortMonth:'2026-11',stages:{M1:{refundAmount:0,registrationCount:253},M2:{refundAmount:0,registrationCount:132}}}]
-  const matrix=refundCohortMatrix(cohorts,refunds as never,'山西',[35,8,3.9],12)
-  expect(matrix).toHaveLength(1)
-  expect(matrix[0].cells[0].actual).toBe(25.3)
-  expect(matrix[0].cells[0].gap).toBeCloseTo(-9.7,1)
-  expect(matrix[0].cells[1].actual).toBe(13.2)
-  expect(matrix[0].cells[2].actual).toBeNull()
-  expect(matrix[0].cumulative.actual).toBe(38.5)
-  // 预测金额＝Σ 办理量 × 退费率 × 30 × 需退月数（M1 35%→1000×0.35×30×1）
-  expect(matrix[0].predictedAmount).not.toBeNull()
-  expect(matrix[0].predictedAmount!>0).toBe(true)
-})

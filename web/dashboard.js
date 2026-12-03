@@ -484,6 +484,88 @@ var state = {dimensions: [], fixedDashboards: {}, fixedDashboardCache: {}, fixed
         var issueText=(stage.issues||[]).join("；");
         return "<td class='num' title='"+escapeHtml(String(stage.refundMonth||"")+(issueText?" · "+issueText:""))+"'>"+plainPercent(stage.refundRate)+"</td>";
       }
+      /* ── 预测 vs 实际：退费核对（按批次）与留存分析（按月龄）────────── */
+      var rightsForecastState={loaded:false,products:{},error:''};
+      function ensureRightsForecast(){
+        if(ensureRightsForecast.started)return;
+        ensureRightsForecast.started=true;
+        fetch('/api/rights-forecast',{headers:{'X-Dashboard-Request':'1'}})
+          .then(function(response){return response.json();})
+          .then(function(payload){rightsForecastState={loaded:true,products:(payload&&payload.products)||{},error:''};refreshForecastBlocks();})
+          .catch(function(){rightsForecastState={loaded:true,products:{},error:'预测配置读取失败'};refreshForecastBlocks();});
+      }
+      function refreshForecastBlocks(){
+        document.querySelectorAll('[data-forecast-block]').forEach(function(host){
+          host.innerHTML=renderForecastBlock(host.dataset.forecastBlock);
+        });
+      }
+      function forecastProducts(data){
+        var names=Object.keys(rightsForecastState.products||{});
+        var products=new Set((((data||{}).retention||{}).rows||[]).map(function(row){return row.product;}));
+        return names.filter(function(name){return products.has(name);});
+      }
+      function forecastCellClass(gap){return gap==null?'':gap>0?'negative':'positive';}
+      function refundForecastRows(data,product){
+        var forecast=(rightsForecastState.products||{})[product]||{},rates=forecast.refund||[];
+        var bases={},amounts={};
+        (((data||{}).retention||{}).rows||[]).forEach(function(row){if(row.product===product&&row.baseCount!=null)bases[row.cohortMonth]=row.baseCount;});
+        ((((data||{}).refunds||{}).cohortRows)||[]).forEach(function(row){if(row.product===product)amounts[row.cohortMonth]=row;});
+        var months=Object.keys(bases).sort().reverse();
+        if(!months.length)return '';
+        var totalAmount=0,totalPredicted=0,totalBase=0;
+        var body=months.map(function(month){
+          var base=bases[month]||0,cohort=amounts[month]||{},stages=cohort.stages||{};
+          totalBase+=base;
+          var cells='',sumActual=0,seen=false;
+          for(var age=1;age<=12;age++){
+            var stage=stages['M'+age],actual=stage&&stage.registrationCount!=null&&base?stage.registrationCount/base*100:null;
+            var predicted=rates[age-1]==null?null:Number(rates[age-1]);
+            var gap=(actual!=null&&predicted!=null)?actual-predicted:null;
+            if(actual!=null){sumActual+=actual;seen=true;}
+            cells+="<td class='num "+forecastCellClass(gap)+"' title='"+(predicted==null?'':"预测 "+predicted.toFixed(2)+"% / ")+"实际 "+(actual==null?'—':actual.toFixed(2)+'%')+"'>"+(actual==null?'—':actual.toFixed(2)+'%')+"</td>";
+          }
+          var predictedAmount=base?rates.reduce(function(sum,rate,index){return sum+(rate==null?0:base*(Number(rate)/100)*30*(index+1));},0):null;
+          var actualAmount=cohort.amount==null?null:Number(cohort.amount);
+          if(predictedAmount!=null)totalPredicted+=predictedAmount;
+          if(actualAmount!=null)totalAmount+=actualAmount;
+          return "<tr><th scope='row'>"+escapeHtml(month)+"</th><td class='num'>"+number(base,false)+"</td>"+cells+"<td class='num'>"+(seen?sumActual.toFixed(2)+'%':'—')+"</td><td class='num'>"+(predictedAmount==null?'—':number(predictedAmount,false)+' 元')+"</td><td class='num'>"+(actualAmount==null?'—':number(actualAmount,false)+' 元')+"</td></tr>";
+        }).join('');
+        var cumulativeRate=rates.filter(function(rate){return rate!=null;}).reduce(function(sum,rate){return sum+Number(rate);},0);
+        var head="<tr class='refund-forecast-row'><th scope='row'>预测</th><td class='num'>—</td>"+Array.from({length:12},function(_,index){var rate=rates[index];return "<td class='num'>"+(rate==null?'—':Number(rate).toFixed(2)+'%')+"</td>";}).join('')+"<td class='num'>"+(cumulativeRate?cumulativeRate.toFixed(2)+'%':'—')+"</td><td class='num' colspan='2'>按各批次办理量计算</td></tr>";
+        var foot="<tr class='refund-total-row'><th scope='row'>合计</th><td class='num'>"+number(totalBase,false)+"</td>"+Array.from({length:12},function(){return "<td class='num'>—</td>";}).join('')+"<td class='num'>—</td><td class='num'>"+number(totalPredicted,false)+" 元</td><td class='num'>"+number(totalAmount,false)+" 元</td></tr>";
+        return "<section class='forecast-block-section'><div class='refund-detail-heading'><strong>预测 vs 实际 · "+escapeHtml(product)+"</strong><span>每行只统计该月办理的批次在未来 12 个月内的退费；实际＝该月退费登记笔数÷原办理量</span></div><div class='table-scroll'><table class='cohort-table forecast-matrix'><thead><tr><th>办理月份</th><th class='num'>原办理量</th>"+Array.from({length:12},function(_,index){return "<th class='num'>M"+(index+1)+"</th>";}).join('')+"<th class='num'>累计退费率</th><th class='num'>预测退费金额</th><th class='num'>实际退费金额</th></tr></thead><tbody>"+head+body+foot+"</tbody></table></div></section>";
+      }
+      function retentionForecastRows(data,product){
+        var forecast=(rightsForecastState.products||{})[product]||{},rates=forecast.retention||[];
+        var rows=((((data||{}).retention||{}).rows)||[]).filter(function(row){return row.product===product;});
+        if(!rows.length)return '';
+        var body='';
+        for(var age=1;age<=12;age++){
+          var base=0,retained=0,seen=false;
+          rows.forEach(function(row){
+            var stage=(row.stages||{})['T'+age];
+            if(age===1&&row.baseCount!=null){base+=row.baseCount;retained+=row.baseCount;seen=true;return;}
+            if(stage&&stage.retainedCount!=null&&row.baseCount){base+=row.baseCount;retained+=stage.retainedCount;seen=true;}
+          });
+          var predicted=rates[age-1]==null?null:Number(rates[age-1]);
+          var actual=seen&&base?retained/base*100:null;
+          var gap=(actual!=null&&predicted!=null)?actual-predicted:null;
+          body+="<tr><th scope='row'>M"+age+"</th><td class='num'>"+(predicted==null?'—':predicted.toFixed(2)+'%')+"</td><td class='num'>"+(actual==null?'—':actual.toFixed(2)+'%')+"</td><td class='num "+forecastCellClass(gap)+"'>"+(gap==null?'—':(gap>0?'+':'')+gap.toFixed(2)+' pts')+"</td></tr>";
+        }
+        return "<section class='forecast-block-section'><div class='refund-detail-heading'><strong>预测 vs 实际 · "+escapeHtml(product)+"</strong><span>留存按办理后第几个月对齐；偏差为正表示实际高于预测</span></div><div class='table-scroll'><table><thead><tr><th>办理后</th><th class='num'>留存率预测</th><th class='num'>留存率实际</th><th class='num'>留存偏差</th></tr></thead><tbody>"+body+"</tbody></table></div></section>";
+      }
+      function renderForecastBlock(kind){
+        if(!rightsForecastState.loaded)return "<p class='muted' role='status'>正在读取预测配置…</p>";
+        if(rightsForecastState.error)return "<p class='muted'>"+escapeHtml(rightsForecastState.error)+"</p>";
+        var data=(state.fixedDashboards||{})[state.fixedType];
+        if(!data)return '';
+        var products=forecastProducts(data);
+        if(!products.length)return "<p class='muted'>该页产品尚未配置预测（配置中心 → 权益产品预测）。</p>";
+        var renderer=kind==='refund'?refundForecastRows:retentionForecastRows;
+        var html=products.map(function(product){return renderer(data,product);}).filter(Boolean).join('');
+        return html||"<p class='muted'>暂无可对比的批次数据。</p>";
+      }
+      function forecastBlock(kind){ensureRightsForecast();return "<div class='forecast-block' data-forecast-block='"+kind+"'>"+renderForecastBlock(kind)+"</div>";}
       function refundRegistrationInfo(item){return item.refundPhoneCount==null?"":"<small class='muted'>涉及 "+number(item.refundPhoneCount,false)+" 个号码 · 追加登记 "+number(item.supplementRegistrationCount||0,false)+" 笔</small>";}
       function stageIssues(stage){return (stage.issues||[]).map(function(issue){return "<span class='warning-badge'>⚠ "+escapeHtml(issue)+"</span>";}).join("");}
       function stageDetail(row,index){
@@ -512,7 +594,8 @@ var state = {dimensions: [], fixedDashboards: {}, fixedDashboardCache: {}, fixed
         ? refundControls+periodChip(asOfMonth?'退费截至 '+asOfMonth:'')
         : monthPicker+infoButton+periodChip(state.rightsCohortMonth?'办理月份 '+state.rightsCohortMonth:'');
       var toolbar=toolbarContent?"<div class='table-toolbar'>"+toolbarContent+"</div>":"";
-      return "<article "+(refundMode?"id='rightsRefundCohortCard' ":"")+"class='card table-card report-section "+(refundMode?"":"retention-card")+"' aria-label='"+escapeHtml(heading)+"'>"+toolbar+table+(issues?"<div class='cohort-issues'>"+issues+"</div>":"")+definitionFooter+"</article>";
+      var forecastSection=refundMode?forecastBlock('refund'):forecastBlock('retention');
+      return "<article "+(refundMode?"id='rightsRefundCohortCard' ":"")+"class='card table-card report-section "+(refundMode?"":"retention-card")+"' aria-label='"+escapeHtml(heading)+"'>"+toolbar+table+(issues?"<div class='cohort-issues'>"+issues+"</div>":"")+definitionFooter+forecastSection+"</article>";
     }
 
     var fixedPartialView=null;

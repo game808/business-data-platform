@@ -21,6 +21,9 @@ assert.ok(helperSection > 0 && helperSection < firstRender, 'sectionGroup 必须
 assert.ok(helperChip > 0 && helperChip < firstRender, 'periodChip 必须在模块作用域、且位于渲染函数之前');
 assert.match(dashboardSource, /sectionGroup\('汇总'/, '概览/月度/年度页应使用分组标题');
 assert.match(dashboardSource, /periodChip\('数据截至 '/, '每日发展量卡片应标注数据截止期');
+assert.match(dashboardSource, /forecastBlock\('refund'\)/, '退费核对卡片要渲染预测对比区块');
+assert.match(dashboardSource, /forecastBlock\('retention'\)/, '留存分析卡片要渲染预测对比区块');
+assert.match(dashboardSource, /\/api\/rights-forecast/, '预测对比要读取配置接口');
 const html = markup + fs.readFileSync(path.join(__dirname, '../web/dashboard.css'), 'utf8') + dashboardSource;
 const tokens = fs.readFileSync(path.join(__dirname, '../web/ui-tokens.css'), 'utf8');
 for (const script of html.matchAll(/<script\b[^>]*>([\s\S]*?)<\/script>/gi)) new vm.Script(script[1]);

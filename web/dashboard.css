@@ -841,3 +841,11 @@ h1,h2{text-wrap:balance}
 
 /* 嵌入模式：期间只由外壳提供，模块内只显示只读徽标 */
 .embedded-period-badge{display:inline-flex;align-items:center;gap:6px;margin-left:auto;color:var(--muted);font-size:var(--text-meta);font-variant-numeric:tabular-nums}
+
+/* 预测 vs 实际区块（退费核对 / 留存分析内） */
+.forecast-block{margin-top:16px;border-top:1px solid var(--line);padding-top:12px}
+.forecast-block-section+.forecast-block-section{margin-top:16px}
+.forecast-block .refund-detail-heading{margin-bottom:6px}
+.forecast-matrix th[scope="row"]{white-space:nowrap;font-variant-numeric:tabular-nums;text-align:left}
+.refund-forecast-row>th,.refund-forecast-row>td{color:var(--muted);background:var(--subtle)}
+.refund-total-row>th,.refund-total-row>td{font-weight:var(--weight-strong);border-top:1px solid var(--line)}
