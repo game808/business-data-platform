@@ -529,7 +529,7 @@ var state = {dimensions: [], fixedDashboards: {}, fixedDashboardCache: {}, fixed
     }
 
     // 数据页分组标题与「当前期间」标注（供所有渲染函数使用）
-      function sectionGroup(title,content){return content?"<section class='dash-group'><h4 class='dash-group-title'>"+title+"</h4>"+content+"</section>":'';}
+      function sectionGroup(title,content){return content?"<section class='dash-group'><h3 class='dash-group-title'>"+title+"</h3>"+content+"</section>":'';}
       function periodChip(text){return text?"<span class='card-period'>"+escapeHtml(text)+"</span>":'';}
 
     function renderFixedDashboard(){
@@ -984,17 +984,11 @@ var state = {dimensions: [], fixedDashboards: {}, fixedDashboardCache: {}, fixed
       $('fixedSubnavItems').addEventListener('click',function(event){var button=event.target.closest('[data-fixed-section]');if(button){if(window.platformWorkspace)window.platformWorkspace.beforeNavigate();state.fixedSection=button.dataset.fixedSection;if(window.parent!==window)window.parent.postMessage({kind:'rights:section',section:state.fixedSection},location.origin);renderFixedDashboard();}});
     }
 
-    function enhanceTableHeaders(root){
-      if(root&&root.matches&&root.matches("th:not([scope])"))root.setAttribute("scope","col");
-      (root||document).querySelectorAll("th:not([scope])").forEach(function(header){header.setAttribute("scope","col");});
-    }
     if(document.documentElement&&document.documentElement.classList)document.documentElement.classList.add('js');
     bindFixedDashboardEvents();
     $('closeSourceDetailsBtn').addEventListener('click',closeSourceDetails);
     $('sourceDetailsModal').addEventListener('click',function(event){if(event.target===this)closeSourceDetails();});
     document.addEventListener('keydown',function(event){const modal=$('sourceDetailsModal');if(!modal.classList.contains('show'))return;if(event.key==='Escape'){closeSourceDetails();return;}if(event.key!=='Tab')return;const nodes=Array.from(modal.querySelectorAll('button,[tabindex]')).filter(n=>!n.disabled&&!n.hidden);if(!nodes.length)return;const first=nodes[0],last=nodes[nodes.length-1];if(event.shiftKey&&document.activeElement===first){event.preventDefault();last.focus();}else if(!event.shiftKey&&document.activeElement===last){event.preventDefault();first.focus();}});
-    enhanceTableHeaders(document);
-    new MutationObserver(records=>records.forEach(record=>record.addedNodes.forEach(node=>{if(node.nodeType===1)enhanceTableHeaders(node)}))).observe(document.body,{childList:true,subtree:true});
     $('globalRefreshBtn').addEventListener('click',refreshActiveData);
     $('globalExportBtn').addEventListener('click',exportDashboardSummary);
     $('fixedYearFilter').addEventListener('change',async function(){state.fixedYear=this.value;state.fixedMonth='';await refreshFixedDashboards();});

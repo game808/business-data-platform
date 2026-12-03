@@ -168,6 +168,7 @@ class DashboardHandler(AccountAccess, BaseHTTPRequestHandler):
                 '/penalties.js': 'text/javascript; charset=utf-8',
                 '/settlement-penalty-hooks.js': 'text/javascript; charset=utf-8',
                 '/settlement-preview.js': 'text/javascript; charset=utf-8',
+                '/table-a11y.js': 'text/javascript; charset=utf-8',
             }
             if parsed.path in assets:
                 self._send(200, (WEB_ROOT / parsed.path[1:]).read_bytes(), assets[parsed.path])

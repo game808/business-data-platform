@@ -136,3 +136,6 @@ dialog::backdrop,.modal-overlay,.manual-overlay {background:var(--dialog-overlay
   .table-scroll > table > tbody > tr > td {font-size:var(--type-table-body)}
   .table-scroll > table > thead > tr > th {font-size:var(--type-assist)}
 }
+/* 可聚焦的滚动容器：键盘进入时显示焦点环（WCAG 2.4.7） */
+.table-scroll:focus-visible,[role="region"][tabindex]:focus-visible{outline:2px solid var(--focus-ring);outline-offset:2px}
+.visually-hidden{position:absolute;width:1px;height:1px;margin:-1px;padding:0;overflow:hidden;clip:rect(0 0 0 0);clip-path:inset(50%);white-space:nowrap;border:0}
