@@ -33,7 +33,7 @@ describe('rights profit worksheet',()=>{
 
 })
 
-it('uses the configured forecast retention curve when the toggle is on',()=>{
+it('treats the forecast retention curve as cumulative share of 办理量',()=>{
   const cohorts=[{product:'上海移动',cohortMonth:'2026-01',baseCount:1000,stages:{}}]
   const auto=worksheet(cohorts,'上海移动','2026','2026-01',{})
   const withForecast=worksheet(cohorts,'上海移动','2026','2026-01',{},[],null,undefined,undefined,undefined,undefined,
@@ -41,7 +41,11 @@ it('uses the configured forecast retention curve when the toggle is on',()=>{
   const autoRow=auto.find(row=>row.month==='2026-02')!
   const forecastRow=withForecast.find(row=>row.month==='2026-02')!
   expect(autoRow.billable).toBe(Math.floor(1000*0.65))
+  // 第 2 个月预测留存 50%（占办理量的比例），不是 65% 环比
   expect(forecastRow.billable).toBe(Math.floor(1000*0.5))
+  // 第 3 个月预测 50% → 直接是 500 人，不会因为逐月相乘继续掉
+  const thirdMonth=withForecast.find(row=>row.month==='2026-03')!
+  expect(thirdMonth.billable).toBe(Math.floor(1000*0.5))
 })
 
 it('forecasts refunds as rate × 办理量 × 30 元 × 需退月数',()=>{

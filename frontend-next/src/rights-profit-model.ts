@@ -25,10 +25,12 @@ export function worksheet(cohorts:Cohort[],product:string,year:string,latestMont
   const value=countAt(c,age);actual.push(value!=null)
   if(value!=null){counts.push(value);continue}
   const previous=counts[age-1],month=shift(c.cohortMonth,age),manual=inputs[month]?.manual_retentionRate??inputs[month]?.retentionRate
+  // 预测填的是“占办理量的累计留存率”（M2=50% 表示第 2 个月还剩一半人），不是每月乘数，
+  // 所以直接用办理量 × 该月留存率；没有再回溯到 65% 环比递减。
   const forecastRate=forecastOptions?.series?.retention?.[age]
-  // 实测留存永远优先；其次按月份手填；再其次用配置的 12 个月预测；没有预测才退回 65%。
-  const fallbackRate=manual!=null?manual/100:forecastRate!=null?forecastRate/100:0.65
-  counts.push(previous!=null?Math.floor(previous*fallbackRate):null)
+  const forecastCount=forecastRate!=null&&c.baseCount!=null?Math.floor(c.baseCount*forecastRate/100):null
+  const fallbackCount=previous!=null?Math.floor(previous*(manual!=null?manual/100:0.65)):null
+  counts.push(manual!=null?fallbackCount:(forecastCount??fallbackCount))
  }return {cohort:c,counts,actual}})
  const refundDecay=0.5
  const refundCostFactor=1.1
