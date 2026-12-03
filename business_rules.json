@@ -2,21 +2,77 @@
   "managerWhitelist": [],
   "profitRules": {
     "deductionRate": "0.06",
-    "directDistributors": ["河南开心连连"],
-    "directChannelKeywords": ["全国移动小额"],
+    "directDistributors": [
+      "河南开心连连"
+    ],
+    "directChannelKeywords": [
+      "全国移动小额"
+    ],
     "qinghaiExempt": true
   },
-  "qinghaiAmounts": {"defaultSource": "face_value", "distributors": []},
-  "managerExclusions": [{"name": "刘述伟", "effective": "2026-10-01"}],
-  "purchaseChannelKeywords": {"qinghai_topup": ["青海", "文航"]},
+  "qinghaiAmounts": {
+    "defaultSource": "face_value",
+    "distributors": []
+  },
+  "managerExclusions": [
+    {
+      "name": "刘述伟",
+      "effective": "2026-10-01"
+    },
+    {
+      "name": "中益",
+      "effective": "2026-01-01"
+    },
+    {
+      "name": "绿叶",
+      "effective": "2026-01-01"
+    },
+    {
+      "name": "圆方",
+      "effective": "2026-01-01"
+    },
+    {
+      "name": "终端公司",
+      "effective": "2026-01-01"
+    },
+    {
+      "name": "门店",
+      "effective": "2026-01-01"
+    }
+  ],
+  "purchaseChannelKeywords": {
+    "qinghai_topup": [
+      "青海",
+      "文航"
+    ]
+  },
   "changchuan": {
     "distributor": "青海畅传",
-    "directChannels": ["圆方", "中益"],
-    "phoneChannels": ["圆方", "中益", "绿叶"],
+    "directChannels": [
+      "圆方",
+      "中益"
+    ],
+    "phoneChannels": [
+      "圆方",
+      "中益",
+      "绿叶"
+    ],
     "managerChannel": "客户经理",
     "leafManager": "绿叶",
     "leafChannel": "绿叶",
     "matchToleranceSeconds": 2
   },
-  "upstreamPrices": {"山西": "20.25", "广西": "7.45", "河北": "13.88", "上海": "20.00"}
+  "upstreamPrices": {
+    "山西": "20.25",
+    "广西": "7.45",
+    "河北": "13.88",
+    "上海": "20.00"
+  },
+  "managerStoreKeywords": [
+    "中益",
+    "绿叶",
+    "圆方",
+    "终端公司",
+    "门店"
+  ]
 }

@@ -47,7 +47,7 @@ class ChannelFilterTests(unittest.TestCase):
         self.assertEqual(kept, [{'分销商': '普通渠道'}])
         self.assertEqual(micro_exclusion_names({'microExcludedDistributors': [], 'microExclusionVersion': 2}), [])
 
-    def test_manager_excludes_special_cities_and_managers_by_exact_name(self):
+    def test_manager_excludes_special_cities_and_store_keywords(self):
         rows = [
             {'地市': '中益', '客户经理': '甲'},
             {'地市': '圆方', '客户经理': '乙'},
@@ -59,8 +59,8 @@ class ChannelFilterTests(unittest.TestCase):
         before = copy.deepcopy(rows)
         kept, scope = filter_channels(rows, {'businessType': 'manager_topup',
                                              'fields': {'city': '地市', 'manager': '客户经理'}})
-        self.assertEqual(kept, rows[4:])
-        self.assertEqual(scope['excludedRows'], 4)
+        self.assertEqual(kept, rows[4:5])
+        self.assertEqual(scope['excludedRows'], 5)
         self.assertEqual(rows, before)
 
     def test_confirmed_snapshot_and_special_names(self):

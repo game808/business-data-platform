@@ -2,6 +2,7 @@
 import json
 import hashlib
 import configuration_store
+import business_rules
 
 
 from app_paths import resource_path
@@ -31,6 +32,8 @@ def micro_exclusion_names(config):
 
 
 MANAGER_EXCLUDED_ENTITIES = frozenset({"中益", "绿叶", "圆方", "终端公司"})
+MANAGER_STORE_KEYWORDS = frozenset({"门店"})
+
 MIXED_TOPUP_TYPE = "topup_total"
 FILTERED_TYPES = {"rights_product", "micro_topup", "qinghai_topup", "manager_topup", MIXED_TOPUP_TYPE}
 
@@ -109,10 +112,15 @@ def filter_channels(records, mapping, track_source=False):
             excluded_names = source.get('excludedChannels', default_config.get('excludedChannels', []))
             if not isinstance(excluded_names, list) or any(not isinstance(n, str) or not n.strip() for n in excluded_names):
                 raise ValueError('排除统计渠道配置无效')
+            manager_keywords = (MANAGER_EXCLUDED_ENTITIES | MANAGER_STORE_KEYWORDS
+                                | frozenset(business_rules.effective_rules(snapshot['settings'].get('rules'))
+                                            .get('managerStoreKeywords') or ())
+                                if business_type == 'manager_topup' else frozenset())
             scope_versions[v] = (set(n.strip() for kind in types for n in source[kind]),
                                  {alias:target for kind in types for alias,target in source.get('aliases',{}).get(kind,{}).items()}, set(excluded_names),
-                                 set(micro_exclusion_names(source)) if business_type == 'micro_topup' else set())
-        allowed, aliases, excluded_names, micro_excluded = scope_versions[v]
+                                 set(micro_exclusion_names(source)) if business_type == 'micro_topup' else set(),
+                                 manager_keywords)
+        allowed, aliases, excluded_names, micro_excluded, manager_keywords = scope_versions[v]
         name = str(row.get(column) or "").strip()
         canonical = aliases.get(name, name)
         if business_type == 'qinghai_topup':
@@ -126,7 +134,9 @@ def filter_channels(records, mapping, track_source=False):
             manager = str(row.get(manager_column) or '').strip()
             if manager_qinghai_channel(canonical, manager):
                 continue
-            if name in MANAGER_EXCLUDED_ENTITIES or canonical in MANAGER_EXCLUDED_ENTITIES or manager in MANAGER_EXCLUDED_ENTITIES:
+            # 门店/商家关键字排除（内置 + 配置补充）；负责人路由类条目仍走 owner 归属
+            if any(any(keyword in value for keyword in manager_keywords)
+                   for value in (name, canonical, manager)):
                 continue
         if name in micro_excluded or canonical in micro_excluded:
             continue

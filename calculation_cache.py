@@ -6,7 +6,7 @@ import sqlite3
 import logging
 import storage
 
-ALGORITHM_VERSION = 'measures-v15-settlement-price-fix'
+ALGORITHM_VERSION = 'measures-v16-manager-exclusions'
 
 
 def digest(value):

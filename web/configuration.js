@@ -51,6 +51,7 @@ function render(){
  $('microExcludedDistributors').value=(w.microExcludedDistributors||[]).join('\n');
  $('microAliases').value=aliasText(w.aliases.micro_topup);
  $('managerAliases').value=aliasText(w.aliases.manager_topup);
+ $('managerExclusions').value=(r.managerStoreKeywords||[]).join('\n');
  $('qinghaiAliases').value=aliasText(w.aliases.qinghai_topup);$('purchaseKeywords').value=r.purchaseChannelKeywords.qinghai_topup.join('\n');$('defaultSource').value=r.qinghaiAmounts.defaultSource;
  $('deduction').value=Number((Number(r.profitRules.deductionRate)*100).toFixed(8));$('directDistributors').value=r.profitRules.directDistributors.join('\n');$('directKeywords').value=r.profitRules.directChannelKeywords.join('\n');$('qinghaiExempt').checked=r.profitRules.qinghaiExempt;$('profitExcluded').value=(r.profitRules.profitExcludedDistributors||[]).join('\n');
  $('allocationFields').innerHTML=Object.entries(allocationLabels).map(([key,label])=>'<label>'+label+(Array.isArray(r.changchuan[key])?'<textarea data-allocation="'+key+'" rows="4">'+esc(r.changchuan[key].join('\n'))+'</textarea>':'<input data-allocation="'+key+'" value="'+esc(r.changchuan[key])+'" '+(key==='matchToleranceSeconds'?'type="number" min="0" max="60" step="1"':'')+'>')+'</label>').join('');
@@ -66,6 +67,7 @@ function settings(){
  w.microExcludedDistributors=lines($('microExcludedDistributors').value);
  w.excludedChannels=lines($('excludedChannels').value);
 
+ r.managerStoreKeywords=lines($('managerExclusions').value);
  w.aliases={...w.aliases,micro_topup:aliases($('microAliases').value),manager_topup:aliases($('managerAliases').value),qinghai_topup:aliases($('qinghaiAliases').value)};
  for(const kind of ['micro_topup','manager_topup'])w[kind]=[...new Set([...w[kind],...Object.values(w.aliases[kind])])];
  result.ownerAssignments={};

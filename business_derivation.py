@@ -511,6 +511,9 @@ def _entity_tables(
             latest_date.day, "entity", ("primary", "count")
         )
     current_year_entities = [row for row in yearly_rows if row["period"] == latest_year]
+    # 排除名单里的门店/商家可能仍以 0 值存在（白名单预置），无金额也无人次的实体不展示
+    active_entities = {row["entity"] for row in current_year_entities
+                       if (row.get("primary") or 0) != 0 or (row.get("count") or 0) != 0}
     entities = [
         row["entity"]
         for row in sorted(
@@ -522,6 +525,7 @@ def _entity_tables(
             ),
             reverse=True,
         )
+        if row["entity"] in active_entities
     ]
     measure_keys = {"period", "entity", "primary", "count", "previousPrimary", "periodRate", "yoyPrimary", "yoyRate"}
     entity_meta = {}
@@ -551,7 +555,8 @@ def _entity_tables(
                 "yoyRate": _growth_rate(primary, yoy["primary"] if yoy else None),
             })
     daily_rows.sort(key=lambda row: (row["period"], row["primary"], row["entity"]), reverse=True)
-    yearly_rows = [row for row in yearly_rows if row["period"] == latest_year]
+    yearly_rows = [row for row in yearly_rows
+                   if row["period"] == latest_year and row["entity"] in active_entities]
     yearly_rows.sort(key=lambda row: (row["period"], row["primary"], row["entity"]), reverse=True)
     return {
         "entityLabel": entity_label,

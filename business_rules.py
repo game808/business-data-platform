@@ -26,6 +26,10 @@ def _validated(payload):
         for item in exclusions:
             assert isinstance(item['name'], str) and item['name'].strip()
             date.fromisoformat(item['effective'])
+        store_keywords = data.get('managerStoreKeywords') or []
+        assert isinstance(store_keywords, list)
+        for keyword in store_keywords:
+            assert isinstance(keyword, str) and keyword.strip() and keyword == keyword.strip()
         rule = data['changchuan']
         for field in ('distributor', 'managerChannel', 'leafManager', 'leafChannel'):
             assert isinstance(rule[field], str) and rule[field].strip()
@@ -101,10 +105,20 @@ def rules_revision(business_date=None):
 
 
 def manager_excluded(name, business_date, rules=None):
+    """客户经理排除：名单项为关键字，名称完全相等或包含该关键字即排除（如「中益万雪茹」含「中益」）。"""
     rules = rules if rules is not None else load_rules()
-    return (bool(rules.get('managerWhitelist')) and name not in rules['managerWhitelist']) or any(
-        item['name'] == name and (business_date is None or business_date >= date.fromisoformat(item['effective']))
-        for item in rules['managerExclusions'])
+    text = str(name or '').strip()
+    if not text:
+        return False
+    if bool(rules.get('managerWhitelist')) and text not in rules['managerWhitelist']:
+        return True
+    for item in rules['managerExclusions']:
+        keyword = str(item['name']).strip()
+        if business_date is not None and business_date < date.fromisoformat(item['effective']):
+            continue
+        if keyword and (text == keyword or keyword in text):
+            return True
+    return False
 
 
 def matches_purchase_channel(value, keywords):
