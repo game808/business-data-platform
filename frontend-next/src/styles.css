@@ -899,3 +899,8 @@ body:has(.workspace,.account-entry) {background:var(--shell-glass-canvas) fixed}
 .forecast-body>h3:first-child{margin-top:8px}
 .forecast-body .table-scroll{max-height:320px}
 .profit-forecast-card{padding:16px 18px}
+
+/* 退费批次矩阵：预测参考行 */
+.refund-forecast-row{background:var(--subtle)}
+.refund-forecast-row>th,.refund-forecast-row>td{color:var(--muted);font-weight:var(--weight-medium)}
+.forecast-body .table-scroll table th[scope="row"]{white-space:nowrap;font-variant-numeric:tabular-nums}

@@ -204,3 +204,28 @@ export function refundForecastByMonth(rows:{month:string,income:number|null,refu
   return {month:row.month,predicted,actual,gap:predicted!=null&&actual!=null?round(actual-predicted):null}
  })
 }
+
+export type RefundMatrixCell={age:number,predicted:number|null,actual:number|null,gap:number|null}
+export type RefundMatrixRow={cohortMonth:string,bookingCount:number,cells:RefundMatrixCell[],cumulative:{predicted:number|null,actual:number|null,gap:number|null}}
+/** 按办理批次展开未来 12 个月的退费率矩阵：实际＝该月退费登记笔数 ÷ 原办理量，预测取该产品第 n 个月目标。 */
+export function refundCohortMatrix(cohorts:Cohort[],refunds:RefundCohort[],product:string,forecast:(number|null)[]|undefined,months=12):RefundMatrixRow[]{
+ if(!forecast)return []
+ const mine=cohorts.filter(c=>c.product===product)
+ const rows=refunds.filter(row=>row.product===product)
+ return mine.sort((a,b)=>b.cohortMonth.localeCompare(a.cohortMonth)).map(cohort=>{
+  const bookingCount=cohort.baseCount??0
+  const refund=rows.find(row=>row.cohortMonth===cohort.cohortMonth)
+  const cells=Array.from({length:months},(_,age)=>{
+   const predicted=forecast[age]??null
+   const stage=refund?(refund.stages as Record<string,{registrationCount?:number}>|undefined)?.[`M${age+1}`]:undefined
+   const actual=stage&&stage.registrationCount!=null&&bookingCount?round(stage.registrationCount/bookingCount*100):null
+   return {age,predicted,actual,gap:predicted!=null&&actual!=null?round(actual-predicted):null}
+  })
+  const observed=cells.filter(cell=>cell.actual!=null)
+  const cumulativeActual=observed.length?round(observed.reduce((sum,cell)=>sum+cell.actual!,0)):null
+  const cumulativePredicted=observed.length?round(observed.reduce((sum,cell)=>sum+(cell.predicted??0),0)):null
+  return {cohortMonth:cohort.cohortMonth,bookingCount,cells,
+          cumulative:{predicted:cumulativePredicted,actual:cumulativeActual,
+                      gap:cumulativePredicted!=null&&cumulativeActual!=null?round(cumulativeActual-cumulativePredicted):null}}
+ })
+}
