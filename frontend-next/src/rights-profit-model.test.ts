@@ -1,5 +1,5 @@
 import {describe,it,expect} from 'vitest'
-import {worksheet,expenses,productFinance,profitSummary,actualProfitSummary,visibleProfitRows,type Inputs,type Cohort} from './rights-profit-model'
+import {worksheet,expenses,productFinance,profitSummary,actualProfitSummary,visibleProfitRows,shiftForecast,combinedBreakeven,type Inputs,type Cohort} from './rights-profit-model'
 const base:Inputs={price:20.25,reward:0,...Object.fromEntries(expenses.map(([k])=>[k,0]))}
 const cohorts:Cohort[]=[{product:'山西A',cohortMonth:'2026-08',baseCount:100,stages:{T1:{retainedCount:80,retentionMonth:'2026-09'}}},{product:'山西A',cohortMonth:'2026-09',baseCount:50,stages:{}}]
 describe('rights profit worksheet',()=>{
@@ -66,3 +66,18 @@ it('keeps the built-in 65% and half-decay when the toggle is off',()=>{
 })
 
 
+
+it('shifts forecast series and clamps to 0-100',()=>{
+  const shifted=shiftForecast({retention:[10,50,95],refund:[0,20,99]},-5,3)!
+  expect(shifted.retention).toEqual([5,45,90])
+  expect(shifted.refund).toEqual([3,23,100])
+  expect(shiftForecast(undefined,-5,3)).toBeUndefined()
+})
+
+it('reports combined breakeven across products',()=>{
+  const a=[{month:'2026-08',profit:-100} as never,{month:'2026-09',profit:60} as never,{month:'2026-10',profit:60} as never]
+  const b=[{month:'2026-08',profit:-50} as never,{month:'2026-09',profit:40} as never,{month:'2026-10',profit:40} as never]
+  const result=combinedBreakeven([a,b])
+  expect(result.breakEven).toBe('2026-10')
+  expect(result.finalProfit).toBe(50)
+})

@@ -917,3 +917,15 @@ body:has(.workspace,.account-entry) {background:var(--shell-glass-canvas) fixed}
 .profit-manual-value{text-decoration:none;background:color-mix(in srgb,var(--brand) 10%,transparent)}
 
 .profit-missing{color:var(--muted);font-size:var(--text-meta);border-bottom:1px dotted var(--line);cursor:help}
+
+/* 回本敏感度：默认收起，摘要给出合并回本区间 */
+.profit-sensitivity{margin:12px 0;padding:10px 14px;border:1px solid var(--line);border-radius:var(--radius-md);background:var(--paper)}
+.profit-sensitivity>summary{display:flex;align-items:baseline;gap:10px;cursor:pointer;list-style:none;font-weight:var(--weight-strong);color:var(--ink)}
+.profit-sensitivity>summary::-webkit-details-marker{display:none}
+.profit-sensitivity>summary>span{font-weight:var(--weight-medium);color:var(--muted);font-size:var(--text-meta)}
+.profit-sensitivity>summary::after{content:"展开";margin-left:auto;color:var(--muted);font-size:var(--text-meta);font-weight:var(--weight-medium)}
+.profit-sensitivity[open]>summary::after{content:"收起"}
+.profit-sensitivity table{width:100%;margin-top:10px}
+.profit-sensitivity th[scope="row"]{text-align:left;white-space:nowrap}
+.profit-sensitivity td,.profit-sensitivity th{padding:6px 10px;font-size:var(--text-meta)}
+.profit-sensitivity .muted{margin:8px 0 0;font-size:var(--text-meta)}

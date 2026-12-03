@@ -161,4 +161,38 @@ export function actualProfitSummary(rows:WorksheetRow[]){
 
 export type ForecastSeries={retention:(number|null)[],refund:(number|null)[]}
 
-
+/** 预测曲线平移：留存率/退费率各加 delta（百分点），结果裁剪到 0–100。 */
+export function shiftForecast(series:ForecastSeries|undefined,retentionDelta:number,refundDelta:number):ForecastSeries|undefined{
+ if(!series)return undefined
+ const clamp=(value:number,delta:number)=>Math.max(0,Math.min(100,round(value+delta)))
+ return {
+  retention:(series.retention||[]).map(value=>value==null?null:clamp(value,retentionDelta)),
+  refund:(series.refund||[]).map(value=>value==null?null:clamp(value,refundDelta)),
+ }
+}
+export type BreakevenScenario={label:string,retentionDelta:number,refundDelta:number}
+export const breakevenScenarios:BreakevenScenario[]=[
+ {label:'基准（当前预测）',retentionDelta:0,refundDelta:0},
+ {label:'留存 -5 pts',retentionDelta:-5,refundDelta:0},
+ {label:'留存 +5 pts',retentionDelta:5,refundDelta:0},
+ {label:'退费 -3 pts',retentionDelta:0,refundDelta:-3},
+ {label:'退费 +3 pts',retentionDelta:0,refundDelta:3},
+ {label:'最坏组合',retentionDelta:-5,refundDelta:3},
+ {label:'最好组合',retentionDelta:5,refundDelta:-3},
+]
+/** 把多产品的月份利润合并，返回首次累计转正的月份与末年累计利润。 */
+export function combinedBreakeven(rowsByProduct:WorksheetRow[][],months?:string[]){
+ const all=[...new Set(rowsByProduct.flat().map(row=>row.month))].sort()
+ const scope=months&&months.length?months:all
+ let cumulative=0,sawAny=false,breakEven:string|null=null
+ for(const month of scope){
+  const parts=rowsByProduct.map(rows=>rows.find(row=>row.month===month))
+  if(parts.every(part=>!part||part.profit==null))continue
+  const profit=parts.reduce((sum,part)=>sum+(part&&part.profit!=null?part.profit:0),0)
+  const previous=cumulative
+  cumulative+=profit
+  sawAny=true
+  if(breakEven==null&&previous<0&&cumulative>=0)breakEven=month
+ }
+ return {breakEven,finalProfit:sawAny?round(cumulative):null}
+}
