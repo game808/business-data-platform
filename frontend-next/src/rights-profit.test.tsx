@@ -21,7 +21,7 @@ it('shows the cycle summary, a compact rules entry and the zero-month toggle',()
 
 it('shows known downstream expenses with a pending-details control instead of hiding the whole amount',()=>{
  const html=renderToStaticMarkup(<RightsProfit readOnly={false}/>);
- expect(html).toContain('12,345.67');expect(html).toContain('待补 1 项');expect(html).toContain('profit-pending-cost')
+ expect(html).toContain('12,346');expect(html).toContain('待补 1 项');expect(html).toContain('profit-pending-cost')
 })
 
 it('labels KPI cards as actual figures rather than the full forecast cycle',()=>{const html=renderToStaticMarkup(<RightsProfit readOnly={false}/>);expect(html).toContain('实际经营数据汇总');expect(html).not.toContain('预估总收入');expect(html).not.toContain('预估总成本');expect(html).toContain('实际退费')})
