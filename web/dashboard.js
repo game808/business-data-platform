@@ -517,6 +517,8 @@ var state = {dimensions: [], fixedDashboards: {}, fixedDashboardCache: {}, fixed
         document.querySelectorAll('[data-forecast-block]').forEach(function(host){
           host.innerHTML=renderForecastBlock(host.dataset.forecastBlock);
         });
+        // 退费核对的预测是内嵌在表格单元格里的，读完后需要整块重画
+        if(typeof renderFixedDashboard==='function'&&state.fixedDashboards&&state.fixedDashboards[state.fixedType])renderFixedDashboard();
       }
       function forecastProducts(data){
         var names=Object.keys(rightsForecastState.products||{});
@@ -613,6 +615,7 @@ var state = {dimensions: [], fixedDashboards: {}, fixedDashboardCache: {}, fixed
 
     function renderFixedDashboard(){
       fixedPartialView=null;
+      ensureRightsForecast();
       $("mobileBusinessSelect").value=state.fixedType;
       var data=state.fixedDashboards[state.fixedType], body=$("fixedDashboardBody");
       if(!data){
