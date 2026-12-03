@@ -93,5 +93,5 @@ export function MajorChange({value}:{value:number|null|undefined}){
 
 function HomeMoney({value,unit='万元'}:{value:number|null|undefined,unit?:'元'|'万元'}){
  const exact=value==null?'暂无金额数据':money(value)+' 元'
- return <span className="home-money" title={`原始金额：${exact}`} aria-label={exact}>{money(value==null?value:unit==='万元'?value/10_000:value)}<small>{unit}</small></span>
+ return <span className="home-money" tabIndex={0} role="button" aria-label={`${exact}，按回车查看精确金额`} onFocus={event=>event.currentTarget.dataset.open='1'} onBlur={event=>delete event.currentTarget.dataset.open}>{money(value==null?value:unit==='万元'?value/10_000:value)}<small>{unit}</small><span className="home-money-exact" role="tooltip">精确金额：{exact}</span></span>
 }

@@ -862,3 +862,27 @@ body:has(.workspace,.account-entry) {background:var(--shell-glass-canvas) fixed}
 .home-attention-row{display:inline-flex;align-items:center;gap:6px;margin:0 0 8px;padding:4px 10px;border:1px solid var(--line);border-radius:var(--radius-md);background:var(--warning-bg);color:var(--ink);font-size:var(--text-meta);text-decoration:none}
 .home-attention-row:hover{background:var(--warning-bg);border-color:var(--warning);color:var(--ink)}
 .home-attention-row:focus-visible{outline:2px solid var(--focus-ring);outline-offset:2px}
+
+/* 全局搜索（⌘K）：页面与分区的统一入口 */
+.command-trigger{display:inline-flex;align-items:center;gap:6px;height:var(--control-height);padding:0 10px;border:1px solid var(--line);border-radius:var(--radius-sm);background:var(--paper);color:var(--muted);font-size:var(--text-meta);cursor:pointer}
+.command-trigger:hover{color:var(--ink);border-color:var(--ink2)}
+.command-trigger:focus-visible{outline:2px solid var(--focus-ring);outline-offset:2px}
+.command-trigger kbd{margin-left:2px;padding:1px 5px;border:1px solid var(--line);border-radius:6px;background:var(--subtle);font-size:11px;color:var(--muted)}
+.command-overlay{position:fixed;inset:0;z-index:80;display:flex;align-items:flex-start;justify-content:center;padding:12vh 16px;background:color-mix(in srgb,var(--ink) 28%,transparent)}
+.command-panel{width:min(560px,100%);max-height:70vh;display:flex;flex-direction:column;overflow:hidden;border:1px solid var(--line);border-radius:var(--radius-md);background:var(--paper);box-shadow:var(--shadow-2)}
+.command-field{display:flex;align-items:center;gap:8px;padding:10px 12px;border-bottom:1px solid var(--line);color:var(--muted)}
+.command-field input{flex:1;min-width:0;border:0;background:transparent;color:var(--ink);font-size:var(--text-body);outline:none}
+.command-field kbd{padding:1px 6px;border:1px solid var(--line);border-radius:6px;background:var(--subtle);font-size:11px}
+.command-results{list-style:none;margin:0;padding:6px;overflow:auto}
+.command-option{display:flex;align-items:center;gap:8px;padding:8px 10px;border-radius:var(--radius-sm);cursor:pointer;color:var(--ink)}
+.command-option.is-active{background:var(--subtle)}
+.command-label{font-weight:var(--weight-medium)}
+.command-hint{margin-left:auto;color:var(--muted);font-size:var(--text-meta)}
+.command-empty{padding:14px 10px;color:var(--muted);font-size:var(--text-meta)}
+.command-footnote{margin:0;padding:8px 12px;border-top:1px solid var(--line);color:var(--muted);font-size:11px}
+
+/* 精确金额：悬停或聚焦时显示（替代只在 title 里的做法） */
+.home-money{position:relative;cursor:help}
+.home-money:focus-visible{outline:2px solid var(--focus-ring);outline-offset:2px;border-radius:4px}
+.home-money-exact{position:absolute;left:0;bottom:calc(100% + 6px);z-index:5;display:none;width:max-content;max-width:240px;padding:6px 8px;border:1px solid var(--line);border-radius:var(--radius-sm);background:var(--paper);color:var(--ink);font-size:var(--text-meta);box-shadow:var(--shadow-1)}
+.home-money:hover .home-money-exact,.home-money:focus .home-money-exact,.home-money[data-open="1"] .home-money-exact{display:block}
