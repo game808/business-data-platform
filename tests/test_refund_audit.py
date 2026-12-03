@@ -1,6 +1,7 @@
 import unittest
 from datetime import date
 from decimal import Decimal
+import refund_sync
 from refund_sync import build_refund_audit
 
 
@@ -84,3 +85,25 @@ class RefundAuditTests(unittest.TestCase):
         self.assertEqual(audit['pendingGroups'], 0)
         self.assertEqual(audit['overRefundGroups'], 0)
         self.assertEqual(audit['rows'], [])
+
+
+class DateOnlyOriginalMatchTests(unittest.TestCase):
+    """退费表只填日期（00:00:00）时，也要按办理日期唯一对上正确的业务与办理月。"""
+
+    def test_date_only_original_date_matches_other_product(self):
+        bookings = {('15000000000', '锦江', '2026-08'): {'2026-08-21'},
+                    ('15000000000', '龙腾', '2026-09'): {'2026-09-22'}}
+        timestamps = {'15000000000': {'2026-08-21 15:49:57': {('锦江', '2026-08')},
+                                      '2026-09-22 13:19:06': {('龙腾', '2026-09')}}}
+        dates = {'15000000000': {'2026-08-21': {('锦江', '2026-08')},
+                                 '2026-09-22': {('龙腾', '2026-09')}}}
+        events = [
+            {'phone': '15000000000', 'product': '锦江', 'original': date(2026, 8, 21),
+             'registered': date(2026, 9, 13), 'amount': Decimal(60), 'rawOriginal': '2026-08-21 15:49:55.999998'},
+            {'phone': '15000000000', 'product': '锦江', 'original': date(2026, 9, 22),
+             'registered': date(2026, 9, 23), 'amount': Decimal(30), 'rawOriginal': '2026-09-22 00:00:00'},
+        ]
+        audit = refund_sync.build_refund_audit(events, bookings, timestamps, None, dates)
+        products = {(row['product'], row['cohortMonth']) for row in audit['rows']}
+        self.assertNotIn('龙腾', {name for name, _ in products})
+        self.assertNotIn('锦江', {name for name, _ in products})
