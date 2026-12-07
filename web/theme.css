@@ -2,7 +2,6 @@
 
 [hidden] {display:none!important}
 body {font-family:var(--font-sans)}
-.icon-sprite {position:absolute;width:0;height:0;overflow:hidden;pointer-events:none}
 .ui-icon {display:inline-block;width:18px;height:18px;flex:0 0 auto;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;vertical-align:middle}
 .header-action,.nav-btn {display:inline-flex;align-items:center;justify-content:center;gap:8px}
 .empty-mark .ui-icon {width:32px;height:32px}

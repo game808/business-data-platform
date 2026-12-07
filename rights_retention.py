@@ -8,22 +8,16 @@ from analytics import (excluded_rights_product, normalize_rights_product,
 from refund_sync import phone_key
 from business_inputs import _dataset_mapping
 
+from month_math import month_distance, shift_month
+
 
 def _month_key(value) -> str | None:
     parsed = parse_date(value)
     return f'{parsed.year:04d}-{parsed.month:02d}' if parsed else None
 
 
-def _month_distance(start: str, end: str) -> int:
-    start_year, start_month = map(int, start.split("-"))
-    end_year, end_month = map(int, end.split("-"))
-    return (end_year - start_year) * 12 + end_month - start_month
-
-
-def _shift_month(month: str, offset: int) -> str:
-    year, number = map(int, month.split("-"))
-    absolute = year * 12 + number - 1 + offset
-    return f"{absolute // 12:04d}-{absolute % 12 + 1:02d}"
+_month_distance = month_distance
+_shift_month = shift_month
 
 
 def _build_rights_retention(datasets: list[dict], rights_dashboard: dict) -> dict:

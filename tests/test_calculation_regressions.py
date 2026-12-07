@@ -2,6 +2,8 @@ import copy
 import io
 import tempfile
 import unittest
+
+from db_helpers import TempDatabase
 import zipfile
 from pathlib import Path
 from unittest.mock import patch
@@ -14,15 +16,10 @@ from statement_export import build_statement_xlsx
 
 class CalculationRegressions(unittest.TestCase):
     def setUp(self):
-        self.tmp = tempfile.TemporaryDirectory()
-        self.db = patch.object(storage, 'DB_PATH', Path(self.tmp.name) / 'test.db')
-        self.db.start()
-        storage.init_storage()
-        settlement.init_settlement()
+        self.db = TempDatabase().start(with_settlement=True)
 
     def tearDown(self):
         self.db.stop()
-        self.tmp.cleanup()
         storage._get_dataset_cached.cache_clear()
 
     def price(self, effective, amount):

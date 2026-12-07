@@ -1,6 +1,8 @@
 import copy
 import tempfile
 import unittest
+
+from db_helpers import TempDatabase
 from decimal import Decimal
 from pathlib import Path
 from unittest.mock import patch
@@ -11,15 +13,10 @@ import rights_penalties as penalties
 
 class PenaltyTests(unittest.TestCase):
     def setUp(self):
-        self.temp = tempfile.TemporaryDirectory()
-        self.patch = patch.object(storage, 'DB_PATH', Path(self.temp.name)/'test.db')
-        self.patch.start()
-        storage.init_storage()
-        settlement.init_settlement()
+        self.db = TempDatabase().start(with_settlement=True)
 
     def tearDown(self):
-        self.patch.stop()
-        self.temp.cleanup()
+        self.db.stop()
 
     def penalty(self, kind, amount):
         value = {'month':'2026-09', 'date':'2026-10-01', 'product':'山西会员', 'channel':'甲',

@@ -1,6 +1,8 @@
 import copy
 import tempfile
 import unittest
+
+from db_helpers import TempDatabase
 from pathlib import Path
 from unittest.mock import patch
 
@@ -13,15 +15,10 @@ import storage
 
 class FinancialGuards(unittest.TestCase):
     def setUp(self):
-        self.temp = tempfile.TemporaryDirectory()
-        self.db = patch.object(storage, 'DB_PATH', Path(self.temp.name) / 'test.db')
-        self.db.start()
-        storage.init_storage()
-        settlement.init_settlement()
+        self.db = TempDatabase().start(with_settlement=True)
 
     def tearDown(self):
         self.db.stop()
-        self.temp.cleanup()
 
     def future_prices(self):
         settings = configuration.view()['settings']

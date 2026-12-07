@@ -1,6 +1,8 @@
 import copy
 import tempfile
 import unittest
+
+from db_helpers import TempDatabase
 from datetime import date
 from pathlib import Path
 from unittest.mock import patch
@@ -16,15 +18,10 @@ from analytics import infer_business_mapping, business_report
 
 class ConfigurationTests(unittest.TestCase):
     def setUp(self):
-        self.temp = tempfile.TemporaryDirectory()
-        self.path = patch.object(storage, 'DB_PATH', Path(self.temp.name) / 'test.db')
-        self.path.start()
-        storage.init_storage()
-        settlement.init_settlement()
+        self.db = TempDatabase().start(with_settlement=True)
 
     def tearDown(self):
-        self.path.stop()
-        self.temp.cleanup()
+        self.db.stop()
 
     def request(self):
         data = configuration.view()

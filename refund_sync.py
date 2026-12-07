@@ -16,6 +16,8 @@ from analytics import (excluded_rights_product, infer_business_mapping, infer_sc
                        normalize_rights_product, parse_date, read_table)
 from storage import get_dataset, init_storage, list_datasets, save_dataset
 
+from month_math import month_distance, shift_month
+
 SOURCE_URL = "https://docs.qq.com/sheet/DUGZJQWhVZUpiQUxE"
 PRODUCT_NAMES = {
     "龙腾出行机场随心行联合会员": "山西移动-龙腾出行机场随心行联合会员",
@@ -25,16 +27,6 @@ PRODUCT_NAMES = {
 }
 
 
-def month_distance(start: str, end: str) -> int:
-    start_year, start_month = map(int, start.split("-"))
-    end_year, end_month = map(int, end.split("-"))
-    return (end_year - start_year) * 12 + end_month - start_month
-
-
-def shift_month(month: str, offset: int) -> str:
-    year, number = map(int, month.split("-"))
-    absolute = year * 12 + number - 1 + offset
-    return f"{absolute // 12:04d}-{absolute % 12 + 1:02d}"
 
 REFUND_OPTIONAL_ALIASES = {
     "退费号码": ("退费号码", "退款号码", "退费手机号", "退费账号", "退款账号", "退费充值号码"),

@@ -2,6 +2,8 @@ import json
 import sqlite3
 import tempfile
 import unittest
+
+from db_helpers import TempDatabase
 from pathlib import Path
 from unittest.mock import patch
 
@@ -12,15 +14,10 @@ from voucher_recognition import parse_fields
 
 class SettlementTests(unittest.TestCase):
     def setUp(self):
-        self.temp = tempfile.TemporaryDirectory()
-        self.path = patch.object(storage, 'DB_PATH', Path(self.temp.name) / 'test.db')
-        self.path.start()
-        storage.init_storage()
-        settlement.init_settlement()
+        self.db = TempDatabase().start(with_settlement=True)
 
     def tearDown(self):
-        self.path.stop()
-        self.temp.cleanup()
+        self.db.stop()
 
     def request(self):
         return {'month': '2026-09', 'version': 0, 'data': {
@@ -59,7 +56,7 @@ class SettlementTests(unittest.TestCase):
         self.assertFalse(saved['data']['events'][0]['confirmed'])
         self.assertTrue(saved['data']['events'][1]['confirmed'])
         self.assertEqual(len(settlement.list_vouchers()), 1)
-        target = sqlite3.connect(Path(self.temp.name) / 'backup.sqlite')
+        target = sqlite3.connect(self.db.folder / 'backup.sqlite')
         with storage._connection() as source:
             source.backup(target)
         self.assertEqual(target.execute('SELECT content FROM rights_vouchers').fetchone()[0], content)

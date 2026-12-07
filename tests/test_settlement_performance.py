@@ -1,6 +1,8 @@
 import json
 import tempfile
 import unittest
+
+from db_helpers import TempDatabase
 from pathlib import Path
 from unittest.mock import patch
 import settlement
@@ -9,15 +11,10 @@ import storage
 
 class SettlementIndexTests(unittest.TestCase):
     def setUp(self):
-        self.folder = tempfile.TemporaryDirectory()
-        self.path = patch.object(storage, 'DB_PATH', Path(self.folder.name)/'test.db')
-        self.path.start()
-        storage.init_storage()
-        settlement.init_settlement()
+        self.db = TempDatabase().start(with_settlement=True)
 
     def tearDown(self):
-        self.path.stop()
-        self.folder.cleanup()
+        self.db.stop()
 
     def event(self, product, amount='30', number='', vouchers=None, kind='invoice', **extra):
         return dict(kind=kind, product=product, channel='', amount=amount,
