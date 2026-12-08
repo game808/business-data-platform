@@ -39,6 +39,14 @@ def _validated(payload):
         assert set(rule['directChannels']) <= set(rule['phoneChannels'])
         assert rule['leafChannel'] in rule['phoneChannels']
         assert type(rule['matchToleranceSeconds']) is int and 0 <= rule['matchToleranceSeconds'] <= 60
+        aliases = data.get('channelAliases') or {}
+        assert isinstance(aliases, dict)
+        for alias, canonical in aliases.items():
+            assert isinstance(alias, str) and alias.strip() and isinstance(canonical, str) and canonical.strip()
+            assert alias != canonical and len(alias) <= 200 and len(canonical) <= 200
+        assert type(data).__name__ == 'dict'
+        values = list(aliases.values())
+        assert all(canonical not in aliases for canonical in values), '渠道别名不能链式指向另一个别名'
         assert isinstance(data['upstreamPrices'], dict) and data['upstreamPrices']
         for region, amount in data['upstreamPrices'].items():
             assert isinstance(region, str) and region.strip() and isinstance(amount, str)
