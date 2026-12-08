@@ -911,3 +911,13 @@ body:has(.workspace,.account-entry) {background:var(--shell-glass-canvas) fixed}
 .profit-sensitivity th[scope="row"]{text-align:left;white-space:nowrap}
 .profit-sensitivity td,.profit-sensitivity th{padding:6px 10px;font-size:var(--text-meta)}
 .profit-sensitivity .muted{margin:8px 0 0;font-size:var(--text-meta)}
+
+/* 利润率阈值分档：固定阈值，颜色含义跨月份一致 */
+.profit-margin-strong{background:var(--success-soft);color:var(--success)}
+.profit-margin-healthy{background:var(--subtle);color:var(--ink)}
+.profit-margin-thin{background:var(--warning-bg);color:var(--ink)}
+.profit-margin-loss{background:var(--danger-soft);color:var(--danger)}
+.profit-margin-deep-loss{background:var(--danger-soft);color:var(--danger-strong);font-weight:800}
+
+.profit-threshold-legend{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:10px 0 0;font-size:var(--text-meta);color:var(--muted)}
+.profit-threshold-legend .profit-margin{font-size:var(--text-meta);font-weight:var(--weight-medium);padding:2px 8px;min-width:0}
