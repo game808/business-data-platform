@@ -956,7 +956,7 @@ body:has(.workspace,.account-entry) {background:var(--shell-glass-canvas) fixed}
 
 /* 侧栏账号菜单：头像点击后向上弹出 */
 .sidebar-account{position:relative;display:flex;flex-direction:column;gap:0}
-.sidebar-account-menu{position:absolute;left:calc(100% + 10px);bottom:0;z-index:70;display:flex;flex-direction:column;min-width:184px;max-width:min(260px,calc(100vw - 110px));padding:6px;background:var(--paper);border:1px solid var(--line);border-radius:var(--radius-md);box-shadow:0 12px 28px color-mix(in srgb,var(--ink) 14%,transparent);white-space:nowrap}
+.sidebar-account-menu{z-index:900;display:flex;flex-direction:column;min-width:184px;max-width:min(260px,calc(100vw - 110px));padding:6px;background:var(--paper);border:1px solid var(--line);border-radius:var(--radius-md);box-shadow:0 12px 28px color-mix(in srgb,var(--ink) 14%,transparent);white-space:nowrap}
 .sidebar-account-name{margin:4px 8px 6px;font-weight:var(--weight-strong);color:var(--ink);display:flex;align-items:baseline;gap:8px;font-size:var(--text-body);white-space:nowrap}
 .sidebar-account-name small{font-weight:var(--weight-medium);color:var(--muted);font-size:var(--text-meta)}
 .sidebar-account-item{display:block;width:100%;text-align:left;padding:8px 10px;border:0;border-radius:var(--radius-sm);background:transparent;color:var(--ink);font:inherit;font-size:var(--text-meta);cursor:pointer}

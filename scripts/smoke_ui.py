@@ -106,6 +106,21 @@ function connect(wsUrl){
     if (collected.length) errors.push({label, path, messages: [...new Set(collected)]});
     console.log('  已加载 ' + label + (collected.length ? '（有错误）' : warnings.length ? '（有取消请求）' : ''));
   }
+  // 头像菜单必须真的可见且在最上层（历史上被侧栏层叠上下文盖住过）
+  await client.send('Page.navigate', {url: 'http://' + process.env.SMOKE_HOST + '/next/#/'});
+  await new Promise(res => setTimeout(res, 3200));
+  await client.send('Runtime.evaluate', {expression: `document.querySelector('.sidebar-profile')?.click()`});
+  await new Promise(res => setTimeout(res, 500));
+  const probe = await client.send('Runtime.evaluate', {expression: `(()=>{
+    const menu=document.querySelector('.sidebar-account-menu');
+    if(!menu) return JSON.stringify({ok:false,reason:'菜单没有出现'});
+    const r=menu.getBoundingClientRect();
+    const top=document.elementFromPoint(Math.round(r.x+r.width/2),Math.round(r.y+r.height/2));
+    const inside=r.width>100&&r.height>60&&r.bottom<=window.innerHeight+1&&r.right<=window.innerWidth+1;
+    return JSON.stringify({ok:inside&&!!top&&menu.contains(top),reason:inside?'':'菜单超出视口',w:Math.round(r.width),h:Math.round(r.height)});
+  })()`, returnByValue: true});
+  const menuState = JSON.parse(probe.result.result.value || '{}');
+  if (!menuState.ok) errors.push({label: '账号菜单', path: '/next/#/', messages: ['头像菜单不可见：' + (menuState.reason || '未知')]});
   console.log(JSON.stringify({errors}, null, 2));
   client.close();
   await fetch(`http://127.0.0.1:${port}/json/close/${target.id}`);
