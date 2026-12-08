@@ -537,10 +537,17 @@ body:has(.workspace,.account-entry) {background:var(--shell-glass-canvas) fixed}
   .sidebar:has(+ .workspace .home-overview) {
     position:absolute;
     inset-block:var(--shell-content-padding) auto;
-    height:var(--dashboard-sidebar-height,calc(100dvh - 2 * var(--shell-content-padding)));
+    /* 与概览网格对齐，但不能比导航内容还矮——否则菜单会被截断 */
+    height:max(var(--dashboard-sidebar-height,calc(100dvh - 2 * var(--shell-content-padding))),min-content);
+    max-height:calc(100dvh - 2 * var(--shell-content-padding));
+    display:flex;
+    flex-direction:column;
+    overflow:hidden;
     scrollbar-width:thin;
   }
   .sidebar:has(+ .workspace .home-overview) > * {flex-shrink:0}
+  .sidebar:has(+ .workspace .home-overview) > .sidebar-groups {flex-shrink:1;min-height:0;overflow-y:auto}
+  .sidebar:has(+ .workspace .home-overview) > .sidebar-account {margin-top:auto}
 }
 @supports (backdrop-filter:blur(26px)) or (-webkit-backdrop-filter:blur(26px)) {
   @media (prefers-reduced-transparency:no-preference) {
@@ -970,3 +977,14 @@ body:has(.workspace,.account-entry) {background:var(--shell-glass-canvas) fixed}
 .account-trigger-compact:hover{border-color:var(--brand)}
 .account-trigger-compact:focus-visible{outline:2px solid var(--brand);outline-offset:1px}
 .account-trigger-compact .avatar{width:calc(var(--control-touch) - 8px);height:calc(var(--control-touch) - 8px);border:0}
+
+/* 侧栏：导航区可滚动，账号入口始终固定可见，短窗口不再被裁掉 */
+.sidebar{overflow:hidden}
+.sidebar-heading{flex:none}
+.sidebar-groups{flex:1 1 auto;min-height:0;overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin;scrollbar-color:var(--line) transparent;padding-right:2px}
+.sidebar-groups::-webkit-scrollbar{width:6px}
+.sidebar-groups::-webkit-scrollbar-thumb{background:var(--line);border-radius:var(--radius-pill)}
+.sidebar-groups::-webkit-scrollbar-track{background:transparent}
+.sidebar-account{flex:none;margin-top:auto}
+.sidebar:has(+ .workspace .home-overview) > *{flex-shrink:0}
+.sidebar:has(+ .workspace .home-overview) > .sidebar-groups{flex-shrink:1}
