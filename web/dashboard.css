@@ -725,3 +725,8 @@ h1,h2{text-wrap:balance}
 /* 趋势卡不再裁切提示框（横向仍由容器约束） */
 .trend-card{overflow:visible}
 .trend-chart-wrap{overflow:visible}
+
+/* 退费月龄点选钻取 */
+.stage-cell{border:0;background:transparent;padding:2px 4px;font:inherit;font-variant-numeric:tabular-nums;color:inherit;cursor:pointer;border-radius:var(--radius-sm);text-align:right;min-height:24px}
+.stage-cell:hover,.stage-cell:focus-visible{background:var(--brand-soft);outline:2px solid var(--brand);outline-offset:1px}
+.refund-stage-panel tr.is-focused td{background:var(--brand-soft);box-shadow:inset 3px 0 0 var(--brand)}

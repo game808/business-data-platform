@@ -1,4 +1,4 @@
-var state = {dimensions: [], fixedDashboards: {}, fixedDashboardCache: {}, fixedDashboardCacheGeneration: 0, fixedType: "rights_product", fixedYear: "", fixedMonth: "", fixedSection: "overview", fixedTrendMetricByType: {rights_product:"count",micro_topup:"amount",qinghai_topup:"amount",manager_topup:"amount"}, fixedChartScaleModeByType:{}, monthlyCellMode:"compact", managerCityFilter: "", managerSearch:"", rightsDailyDistributorFilter: "", rightsDailyProductFilter: "", rightsDailyView: "detail", rightsExpandedDistributors: {}, refundExpandedRows:{},refundMonthFilter:"",refundProductFilter:"", retentionProductFilter: "", retentionMonthFilter: "", retentionStageRange: 3, dailyDayRange: 7, monthlyMonthRange: 3, modalReturnFocus: null, sourceDetailsHtml:""};
+var state = {dimensions: [], fixedDashboards: {}, fixedDashboardCache: {}, fixedDashboardCacheGeneration: 0, refundFocusStage: null, fixedType: "rights_product", fixedYear: "", fixedMonth: "", fixedSection: "overview", fixedTrendMetricByType: {rights_product:"count",micro_topup:"amount",qinghai_topup:"amount",manager_topup:"amount"}, fixedChartScaleModeByType:{}, monthlyCellMode:"compact", managerCityFilter: "", managerSearch:"", rightsDailyDistributorFilter: "", rightsDailyProductFilter: "", rightsDailyView: "detail", rightsExpandedDistributors: {}, refundExpandedRows:{},refundMonthFilter:"",refundProductFilter:"", retentionProductFilter: "", retentionMonthFilter: "", retentionStageRange: 3, dailyDayRange: 7, monthlyMonthRange: 3, modalReturnFocus: null, sourceDetailsHtml:""};
 
     const standardNumberFormat = new Intl.NumberFormat('zh-CN', {maximumFractionDigits:2, notation:'standard'});
 
@@ -497,13 +497,15 @@ var state = {dimensions: [], fixedDashboards: {}, fixedDashboardCache: {}, fixed
         if(stage.refundRate==null)return "<td class='num'>待核对</td>";
         var issueText=(stage.issues||[]).join("；");
         var note=forecastCellNote(row.product,seq,stage.refundRate);
-        return "<td class='num' title='"+escapeHtml(String(stage.refundMonth||"")+(issueText?" · "+issueText:""))+"'>"+plainPercent(stage.refundRate)+(note?"<br>"+note:"")+"</td>";
+        var detailId="refundStageDetail"+displayRows.indexOf(row);
+        var hint=String(stage.refundMonth||"")+" · "+number(stage.refundCount||0,false)+" 笔"+(issueText?" · "+issueText:"")+"（点击查看该月龄明细）";
+        return "<td class='num'><button type='button' class='stage-cell' data-refund-stage-cell='"+detailId+"|"+seq+"' title='"+escapeHtml(hint)+"'>"+plainPercent(stage.refundRate)+(note?"<br>"+note:"")+"</button></td>";
       }
       function refundRegistrationInfo(item){return item.refundPhoneCount==null?"":"<small class='muted'>涉及 "+number(item.refundPhoneCount,false)+" 个号码 · 追加登记 "+number(item.supplementRegistrationCount||0,false)+" 笔</small>";}
       function stageIssues(stage){return (stage.issues||[]).map(function(issue){return "<span class='warning-badge'>⚠ "+escapeHtml(issue)+"</span>";}).join("");}
       function stageDetail(row,index){
         var stages=row.refundStages||[],detailId="refundStageDetail"+index;
-        var body=stages.map(function(stage){var pending=stage.status==="not_due";return "<tr><td><strong>"+stage.stage+"</strong></td><td>"+escapeHtml(stage.refundMonth)+"</td><td class='num'>"+(pending?"—":number(stage.refundCount,false)+" 笔"+refundRegistrationInfo(stage))+"</td><td class='num'>"+(pending?"—":plainPercent(stage.refundRate||0))+"</td><td class='num'>"+(pending?"—":number(stage.refundAmount||0,false)+" 元")+"</td><td class='num'>"+(pending?"—":plainPercent(stage.cumulativeRefundRate||0))+"</td><td>"+(pending?"<span class='stage-status pending'>未到期</span>":stage.issues&&stage.issues.length?stageIssues(stage):"<span class='stage-status'>已统计</span>")+"</td></tr>";}).join("");
+        var body=stages.map(function(stage){var pending=stage.status==="not_due",focused=state.refundFocusStage&&state.refundFocusStage.detailId===detailId&&String(state.refundFocusStage.seq)===String(stageSeq(stage));return "<tr"+(focused?" class='is-focused'":"")+" data-stage-row='"+stageSeq(stage)+"'><td><strong>"+stage.stage+"</strong></td><td>"+escapeHtml(stage.refundMonth)+"</td><td class='num'>"+(pending?"—":number(stage.refundCount,false)+" 笔"+refundRegistrationInfo(stage))+"</td><td class='num'>"+(pending?"—":plainPercent(stage.refundRate||0))+"</td><td class='num'>"+(pending?"—":number(stage.refundAmount||0,false)+" 元")+"</td><td class='num'>"+(pending?"—":plainPercent(stage.cumulativeRefundRate||0))+"</td><td>"+(pending?"<span class='stage-status pending'>未到期</span>":stage.issues&&stage.issues.length?stageIssues(stage):"<span class='stage-status'>已统计</span>")+"</td></tr>";}).join("");
         var channels=row.refundChannels||[],channelPending=row.refundCount==null;
         var channelBody=channels.length?channels.map(function(channel){var issueText=(channel.issues||[]).join("；"),status=issueText?"<span class='warning-badge' title='"+escapeHtml(issueText)+"'>⚠ 待核对</span>":channelPending?"<span class='stage-status pending'>未到期</span>":"<span class='stage-status'>已统计</span>";return "<tr><td>"+escapeHtml(channel.channel||"未填写渠道")+"</td><td class='num'>"+number(channel.bookingCount||0,false)+" 笔</td><td class='num'>"+(channelPending?"—":number(channel.refundCount||0,false)+" 笔"+refundRegistrationInfo(channel))+"</td><td class='num'>"+(channelPending?"—":channel.refundRate==null?"待核对":plainPercent(channel.refundRate))+"</td><td class='num'>"+(channelPending?"—":number(channel.refundAmount||0,false)+" 元")+"</td><td>"+status+"</td></tr>";}).join(""):"<tr><td colspan='6' class='quality'>原办理数据中暂无可匹配的渠道信息</td></tr>";
         var channelTable="<section class='refund-detail-section'><div class='refund-detail-heading'><strong>各渠道退费明细</strong><span>办理量按手机号去重；退费率按登记笔数计算。号码数单列，追加登记仍全部计入</span></div><div class='table-scroll'><table class='refund-channel-table'><thead><tr><th>渠道名称</th><th class='num'>原办理量</th><th class='num'>累计退费笔数</th><th class='num'>累计退费率</th><th class='num'>累计退费金额</th><th>状态</th></tr></thead><tbody>"+channelBody+"</tbody></table></div></section>";
@@ -1039,6 +1041,16 @@ var state = {dimensions: [], fixedDashboards: {}, fixedDashboardCache: {}, fixed
         var button=event.target.closest('button');if(!button||!body.contains(button)||button.disabled)return;
         if(button.hasAttribute('data-open-source-details')){openSourceDetails();return;}
         if(button.hasAttribute('data-refund-process')){processRefundReview(button);return;}
+        if(button.hasAttribute('data-refund-stage-cell')){
+          var focus=String(button.dataset.refundStageCell||'').split('|'),focusId=focus[0],focusSeq=focus[1];
+          state.refundExpandedRows[focusId]=true;
+          state.refundFocusStage={detailId:focusId,seq:focusSeq};
+          renderFixedDashboard();
+          var focusedRow=document.querySelector('[data-stage-row="'+focusSeq+'"]');
+          if(focusedRow&&focusedRow.closest('tr').id===focusId)focusedRow.scrollIntoView({block:'nearest'});
+          toast('已定位 M'+focusSeq+'，明细在下方展开');
+          return;
+        }
         if(button.hasAttribute('data-refund-row')){
           var detail=$(button.dataset.refundRow),expanded=button.getAttribute('aria-expanded')==='true';
           if(detail){button.setAttribute('aria-expanded',String(!expanded));detail.hidden=expanded;state.refundExpandedRows[button.dataset.refundRow]=!expanded;}return;
