@@ -109,7 +109,7 @@ function connect(wsUrl){
   // 头像菜单必须真的可见且在最上层（历史上被侧栏层叠上下文盖住过）
   await client.send('Page.navigate', {url: 'http://' + process.env.SMOKE_HOST + '/next/#/'});
   await new Promise(res => setTimeout(res, 3200));
-  await client.send('Runtime.evaluate', {expression: `document.querySelector('.sidebar-profile')?.click()`});
+  await client.send('Runtime.evaluate', {expression: `document.querySelector('.account-trigger-compact')?.click()`});
   await new Promise(res => setTimeout(res, 500));
   const probe = await client.send('Runtime.evaluate', {expression: `(()=>{
     const menu=document.querySelector('.sidebar-account-menu');
