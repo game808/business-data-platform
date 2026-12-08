@@ -972,12 +972,6 @@ body:has(.workspace,.account-entry) {background:var(--shell-glass-canvas) fixed}
 .sidebar-account-logout:hover,.sidebar-account-logout:focus-visible{background:var(--danger-soft)}
 .sidebar-account-error{margin:4px 8px 0;color:var(--danger);font-size:var(--text-meta)}
 
-/* 顶栏紧凑账号按钮：窄屏侧栏收起时仍能打开账号菜单 */
-.account-trigger-compact{display:inline-flex;align-items:center;justify-content:center;width:var(--control-touch);min-width:var(--control-touch);height:var(--control-touch);border:1px solid var(--line);background:var(--paper);border-radius:var(--radius-pill);padding:0;cursor:pointer}
-.account-trigger-compact:hover{border-color:var(--brand)}
-.account-trigger-compact:focus-visible{outline:2px solid var(--brand);outline-offset:1px}
-.account-trigger-compact .avatar{width:calc(var(--control-touch) - 8px);height:calc(var(--control-touch) - 8px);border:0}
-
 /* 侧栏：导航区可滚动，账号入口始终固定可见，短窗口不再被裁掉 */
 .sidebar{overflow:hidden}
 .sidebar-heading{flex:none}

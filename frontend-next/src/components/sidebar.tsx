@@ -26,6 +26,6 @@ export function Sidebar({path,open,inert,name,avatar,account,onProfile,onLogout,
     const short=item.short??item.label
     return <Fragment key={item.path}>{collapsed?<Tooltip label={item.label}><span className="nav-item-wrap">{link}<span className="nav-short" aria-hidden="true">{short}</span></span></Tooltip>:link}</Fragment>
   })}</nav>)}</div>
-  <AccountMenu variant="sidebar" account={account} name={name} avatar={avatar} onProfile={onProfile} onLogout={onLogout} loggingOut={loggingOut} logoutError={logoutError}/>
+  <AccountMenu account={account} name={name} avatar={avatar} onProfile={onProfile} onLogout={onLogout} loggingOut={loggingOut} logoutError={logoutError}/>
  </aside>
 }

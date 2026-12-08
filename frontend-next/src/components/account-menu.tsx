@@ -12,14 +12,12 @@ type Props = {
   onLogout: () => void
   loggingOut?: boolean
   logoutError?: string
-  /** sidebar：左下角头像；header：顶栏紧凑按钮，窄屏时侧栏可能被收起，仍要能退出 */
-  variant: 'sidebar' | 'header'
 }
 
 const MENU_WIDTH = 200
 
 /** 账号菜单：portal 渲染到 body，按触发按钮真实坐标定位，四边都夹在视口内。 */
-export default function AccountMenu({account, name, avatar, onProfile, onLogout, loggingOut, logoutError, variant}: Props) {
+export default function AccountMenu({account, name, avatar, onProfile, onLogout, loggingOut, logoutError}: Props) {
   const [open, setOpen] = useState(false)
   const [position, setPosition] = useState<{left: number, top: number} | null>(null)
   const triggerRef = useRef<HTMLButtonElement>(null)
@@ -59,13 +57,12 @@ export default function AccountMenu({account, name, avatar, onProfile, onLogout,
     }
   }, [open])
 
-  const compact = variant === 'header'
   return (
     <>
-      <button ref={triggerRef} type="button" className={compact ? 'account-trigger account-trigger-compact' : 'sidebar-profile'}
+      <button ref={triggerRef} type="button" className="sidebar-profile"
         aria-label="账号与退出登录" aria-haspopup="menu" aria-expanded={open} onClick={() => setOpen(v => !v)}>
         <span className="avatar">{avatar ? <img src={avatar} alt=""/> : name?.slice(0, 1) || '本'}</span>
-        {!compact && <span className="sidebar-label">{name || '账号'}</span>}
+        <span className="sidebar-label">{name || '账号'}</span>
       </button>
       {open && position && typeof document !== 'undefined' && createPortal(
         <div ref={menuRef} className="sidebar-account-menu" role="menu" aria-label="账号菜单"
