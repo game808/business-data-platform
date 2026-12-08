@@ -148,3 +148,5 @@ vm.runInContext(source, context);
 assert.match(dashboardSource,/class='stage-cell' data-refund-stage-cell=/, '退费月龄单元格要可点选钻取');
 assert.match(dashboardSource,/state\.refundFocusStage=\{detailId:focusId,seq:focusSeq\}/, '点选后要定位明细');
 assert.match(dashboardSource,/tr\.is-focused|is-focused/, '定位的明细行要有高亮');
+assert.match(dashboardSource,/function retentionHeatmap\(rows\)/, '留存分析要有衰减热力图');
+assert.match(dashboardSource,/class='num heat-cell heat-/, '热力图单元格要按留存率分档着色');

@@ -512,13 +512,43 @@ var state = {dimensions: [], fixedDashboards: {}, fixedDashboardCache: {}, fixed
         var stageTable="<section class='refund-detail-section'><div class='refund-detail-heading'><strong>M1–M12 分月退费明细</strong><span>M1＝办理当月，M2＝办理次月，各月均除以原办理量</span></div><div class='table-scroll'><table><thead><tr><th>月龄</th><th>退费月份</th><th class='num'>当月退费笔数</th><th class='num'>当月退费率</th><th class='num'>当月退费金额</th><th class='num'>累计退费率</th><th>状态</th></tr></thead><tbody>"+body+"</tbody></table></div></section>";
         return "<tr class='refund-detail-row' id='"+detailId+"' "+(state.refundExpandedRows[detailId]?"":"hidden")+"><td colspan='"+detailColspan+"'><div class='refund-stage-panel'>"+channelTable+stageTable+"</div></td></tr>";
       }
+      // 留存衰减热力图：批次 × 月龄，颜色深浅表示留存率，空值留白
+      function retentionHeatmap(rows){
+        var seqs=[];
+        rows.forEach(function(row){Object.keys(row.stages||{}).forEach(function(key){var seq=parseInt(String(key).replace(/[^0-9]/g,""),10);if(seq>0&&seqs.indexOf(seq)<0)seqs.push(seq);});});
+        if(!seqs.length)return '';
+        seqs.sort(function(a,b){return a-b;});
+        var maxSeq=Math.max.apply(null,seqs);
+        var columns=[];for(var seq=1;seq<=maxSeq;seq++)columns.push(seq);
+        function level(rate){
+          if(rate==null)return -1;
+          var percent=rate*100;
+          if(percent>=80)return 4;if(percent>=60)return 3;if(percent>=40)return 2;if(percent>=20)return 1;return 0;
+        }
+        var head=columns.map(function(seq){return "<th class='num' scope='col'>M"+seq+"</th>";}).join("");
+        var body=rows.map(function(row){
+          var base=Number(row.baseCount)||0;
+          var cells=columns.map(function(seq){
+            var stage=(row.stages||{})["T"+seq]||{};
+            var retained=stage.retainedCount;
+            if(retained==null||!base)return "<td class='num heat-empty' title='M"+seq+" 暂无留存数据'>—</td>";
+            var rate=retained/base,grade=level(rate);
+            return "<td class='num heat-cell heat-"+grade+"' title='M"+seq+" 留存 "+number(retained,false)+" / 办理 "+number(base,false)+" = "+plainPercent(rate)+"'><span>"+plainPercent(rate)+"</span></td>";
+          }).join("");
+          return "<tr><th scope='row'>"+escapeHtml((row.product||'').replace(/^.*-/, ''))+" <small class='muted'>"+escapeHtml(row.cohortMonth||'')+"</small></th><td class='num'>"+number(base,false)+"</td>"+cells+"</tr>";
+        }).join("");
+        return "<details class='retention-heatmap' open><summary>留存衰减热力图<span>颜色越深留存越高；空白表示该月龄尚无数据</span></summary>"+
+          "<div class='table-scroll'><table class='heatmap-table' aria-label='批次与月龄的留存率热力图'><thead><tr><th scope='col'>批次</th><th class='num' scope='col'>办理量</th>"+head+"</tr></thead><tbody>"+body+"</tbody></table></div>"+
+          "<div class='heatmap-legend' aria-hidden='true'><span>低</span>"+[0,1,2,3,4].map(function(grade){return "<i class='heat-cell heat-"+grade+"'></i>";}).join("")+"<span>高</span></div></details>";
+      }
+      var retentionHeat=refundMode?'':retentionHeatmap(displayRows);
       var table;
       if(refundMode){
         var stageHeaders=stageColumns.map(function(seq){return "<th class='num' title='M"+seq+"退费率＝该月龄退费笔数÷原办理量'>M"+seq+"</th>";}).join("");
         var refundBody=displayRows.map(function(row,index){var detailId="refundStageDetail"+index,expanded=!!state.refundExpandedRows[detailId],amountText=row.refundAmount==null?"待导入":number(row.refundAmount,false)+" 元";return "<tr><td><button class='refund-row-toggle' type='button' data-refund-row='"+detailId+"' aria-controls='"+detailId+"' aria-expanded='"+expanded+"'>"+escapeHtml(String(row.product||"").trim()||"未知产品")+"</button></td><td>"+escapeHtml(row.cohortMonth)+"</td><td class='num'>"+number(row.bookingCount,false)+" 笔</td>"+stageColumns.map(function(seq){return stageRateCell(row,seq);}).join("")+"<td class='num'>"+refundValue(row,"refundRate")+(function(){var item=(rightsForecastState.products||{})[String(row.product||"")]||{};var rates=item.refund||[];var values=rates.filter(function(rate){return rate!=null;});if(!values.length)return "";var total=values.reduce(function(sum,rate){return sum+Number(rate);},0);return "<br><small class='forecast-note'>预测 "+total.toFixed(2)+"%</small>";})()+"</td><td class='num'>"+amountText+"</td><td class='num'>"+forecastAmountCell(row)+"</td></tr>"+stageDetail(row,index);}).join("");
         table="<div class='table-scroll'><table class='cohort-table'><thead><tr><th>产品名称</th><th>办理月份</th><th class='num'>原办理量</th>"+stageHeaders+"<th class='num'>累计退费率</th><th class='num'>累计退费金额</th><th class='num'>预测退费金额</th></tr></thead><tbody>"+refundBody+"</tbody></table></div>";
       }else{
-        table="<div class='table-scroll'><table class='cohort-table'><thead><tr><th>分省产品</th><th class='num'>"+escapeHtml(state.rightsCohortMonth)+" 办理量</th><th class='num'>"+escapeHtml(observed)+" 次月留存量</th><th class='num'>次月留存率</th></tr></thead><tbody>"+displayRows.map(function(row){return "<tr><td>"+escapeHtml(String(row.product||"").trim()||"未知产品")+"</td><td class='num'>"+number(row.bookingCount,false)+" 笔</td><td class='num'>"+retentionValue(row,"retainedCount")+"</td><td class='num'>"+retentionValue(row,"retentionRate")+"</td></tr>";}).join("")+"</tbody></table></div>";
+        table=retentionHeat+"<div class='table-scroll'><table class='cohort-table'><thead><tr><th>分省产品</th><th class='num'>"+escapeHtml(state.rightsCohortMonth)+" 办理量</th><th class='num'>"+escapeHtml(observed)+" 次月留存量</th><th class='num'>次月留存率</th></tr></thead><tbody>"+displayRows.map(function(row){return "<tr><td>"+escapeHtml(String(row.product||"").trim()||"未知产品")+"</td><td class='num'>"+number(row.bookingCount,false)+" 笔</td><td class='num'>"+retentionValue(row,"retainedCount")+"</td><td class='num'>"+retentionValue(row,"retentionRate")+"</td></tr>";}).join("")+"</tbody></table></div>";
       }
       var issues=rows.filter(function(row){return row.issues.length;}).map(function(row){return "<span class='warning-badge'>⚠ "+escapeHtml(String(row.product||"").trim()||"未知产品")+"："+escapeHtml(row.issues.join("；"))+"</span>";}).join("");
       var definition=String(refundMode?(data.cohortOverview.definition||""):((data.retention||{}).definition||""));

@@ -730,3 +730,20 @@ h1,h2{text-wrap:balance}
 .stage-cell{border:0;background:transparent;padding:2px 4px;font:inherit;font-variant-numeric:tabular-nums;color:inherit;cursor:pointer;border-radius:var(--radius-sm);text-align:right;min-height:24px}
 .stage-cell:hover,.stage-cell:focus-visible{background:var(--brand-soft);outline:2px solid var(--brand);outline-offset:1px}
 .refund-stage-panel tr.is-focused td{background:var(--brand-soft);box-shadow:inset 3px 0 0 var(--brand)}
+
+/* 留存衰减热力图 */
+.retention-heatmap{margin:0 0 12px}
+.retention-heatmap>summary{cursor:pointer;font-weight:600;display:flex;gap:8px;align-items:baseline;color:var(--ink)}
+.retention-heatmap>summary>span{font-weight:400;color:var(--muted);font-size:var(--text-meta)}
+.heatmap-table{width:100%;border-collapse:separate;border-spacing:2px}
+.heatmap-table th,.heatmap-table td{padding:6px 8px;font-variant-numeric:tabular-nums;white-space:nowrap}
+.heatmap-table tbody th{text-align:left;font-weight:600;color:var(--ink)}
+.heat-cell{text-align:center;border-radius:var(--radius-sm)}
+.heat-0{background:color-mix(in srgb,var(--brand) 6%,transparent)}
+.heat-1{background:color-mix(in srgb,var(--brand) 16%,transparent)}
+.heat-2{background:color-mix(in srgb,var(--brand) 30%,transparent)}
+.heat-3{background:color-mix(in srgb,var(--brand) 48%,transparent);color:var(--paper)}
+.heat-4{background:color-mix(in srgb,var(--brand) 68%,transparent);color:var(--paper)}
+.heat-empty{color:var(--muted)}
+.heatmap-legend{display:flex;align-items:center;gap:6px;margin-top:8px;font-size:var(--text-meta);color:var(--muted)}
+.heatmap-legend i{width:22px;height:12px;display:inline-block;border-radius:var(--radius-sm)}
