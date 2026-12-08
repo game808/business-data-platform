@@ -16,8 +16,10 @@ it('keeps the parameter edit button disabled for read-only accounts',()=>{
 
 it('shows the cycle summary, a compact rules entry and the zero-month toggle',()=>{
  const html=renderToStaticMarkup(<RightsProfit readOnly={false}/>);
- for(const label of ['实际收入','实际成本','实际累计盈利','实际利润率','实际退费','口径说明','隐藏尾随全零月份','盈亏趋势图','单位：元'])expect(html).toContain(label)
+ for(const label of ['首次回本','实际收入','实际成本','实际累计盈利','实际利润率','实际退费','口径说明','隐藏尾随全零月份','单位：元'])expect(html).toContain(label)
  expect(html).not.toContain('每批真实新增从办理当月M1结算至M12')
+ expect(html).not.toContain('盈亏趋势图')
+ expect(html).not.toContain('利润归因瀑布图')
 })
 
 it('shows known downstream expenses with a pending-details control instead of hiding the whole amount',()=>{
