@@ -1,5 +1,5 @@
 import {describe,it,expect} from 'vitest'
-import {worksheet,expenses,productFinance,profitSummary,actualProfitSummary,visibleProfitRows,shiftForecast,combinedBreakeven,type Inputs,type Cohort} from './rights-profit-model'
+import {worksheet,expenses,productFinance,profitSummary,actualProfitSummary,visibleProfitRows,unitEconomics,shiftForecast,combinedBreakeven,type Inputs,type Cohort} from './rights-profit-model'
 const base:Inputs={price:20.25,reward:0,...Object.fromEntries(expenses.map(([k])=>[k,0]))}
 const cohorts:Cohort[]=[{product:'山西A',cohortMonth:'2026-08',baseCount:100,stages:{T1:{retainedCount:80,retentionMonth:'2026-09'}}},{product:'山西A',cohortMonth:'2026-09',baseCount:50,stages:{}}]
 describe('rights profit worksheet',()=>{
@@ -80,4 +80,15 @@ it('reports combined breakeven across products',()=>{
   const result=combinedBreakeven([a,b])
   expect(result.breakEven).toBe('2026-10')
   expect(result.finalProfit).toBe(50)
+})
+
+it('computes CAC, LTV and payback from completed months',()=>{
+  const make=(month:string,extra:Record<string,unknown>)=>({month,actualPeriod:true,income:1000,refundCost:100,newUsers:10,
+    effectiveCosts:{accountCost:200,advertisingCost:100,unlockCost:0,trafficCost:0},...extra}) as never
+  const rows=[make('2026-08',{}),make('2026-09',{})]
+  const units=unitEconomics(rows,'2026-10')
+  expect(units.cac).toBe(30)
+  expect(units.ltv).toBe(90)
+  expect(units.ratio).toBe(3)
+  expect(units.paybackMonths).toBe(2)
 })

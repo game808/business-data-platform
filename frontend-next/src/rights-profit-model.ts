@@ -196,3 +196,59 @@ export function combinedBreakeven(rowsByProduct:WorksheetRow[][],months?:string[
  }
  return {breakEven,finalProfit:sawAny?round(cumulative):null}
 }
+
+/** 获取类成本：随新增办理量变化的费用，用于计算 CAC。 */
+const ACQUISITION_KEYS = ['accountCost', 'advertisingCost', 'unlockCost', 'trafficCost']
+
+export type UnitEconomics = {
+  /** 单个新增办理的获取成本 */
+  cac: number | null
+  /** 单笔办理在结算期内带来的净收入（收入 − 退费成本） */
+  ltv: number | null
+  /** LTV ÷ CAC，≥3 通常认为健康 */
+  ratio: number | null
+  /** 从首个到期批次到累计转正相隔的月数 */
+  paybackMonths: number | null
+  totalNewUsers: number
+  totalBookings: number
+}
+
+/**
+ * 单位经济模型：CAC 用真实月份的新增与获取类成本计算；LTV 用整段结算期的
+ * 收入减退费成本，再按办理量摊到单笔。数据不全时返回 null 而不是猜测。
+ */
+export function unitEconomics(rows: WorksheetRow[], breakEven: string | null): UnitEconomics {
+  const actual = rows.filter(row => row.actualPeriod)
+  const acquisition = actual.reduce((sum, row) => {
+    let cost = 0
+    let complete = true
+    for (const key of ACQUISITION_KEYS) {
+      const value = row.effectiveCosts[key as keyof typeof row.effectiveCosts]
+      if (value == null) { complete = false; break }
+      cost += value
+    }
+    return complete ? sum + cost : sum
+  }, 0)
+  const totalNewUsers = actual.reduce((sum, row) => sum + (row.newUsers ?? 0), 0)
+  const completeAcquisition = actual.every(row =>
+    ACQUISITION_KEYS.every(key => row.effectiveCosts[key as keyof typeof row.effectiveCosts] != null))
+  const cac = completeAcquisition && totalNewUsers > 0 ? round(acquisition / totalNewUsers) : null
+
+  const incomeRows = rows.filter(row => row.income != null && row.refundCost != null)
+  const totalIncome = incomeRows.reduce((sum, row) => sum + (row.income ?? 0), 0)
+  const totalRefund = incomeRows.reduce((sum, row) => sum + (row.refundCost ?? 0), 0)
+  const totalBookings = totalNewUsers
+  const ltv = totalBookings > 0 && incomeRows.length ? round((totalIncome - totalRefund) / totalBookings) : null
+
+  const ratio = cac != null && ltv != null && cac > 0 ? round(ltv / cac) : null
+  const firstMonth = rows[0]?.month
+  const paybackMonths = breakEven && firstMonth
+    ? monthIndex(breakEven) - monthIndex(firstMonth)
+    : null
+  return { cac, ltv, ratio, paybackMonths, totalNewUsers, totalBookings }
+}
+
+function monthIndex(month: string): number {
+  const [year, value] = month.split('-').map(Number)
+  return year * 12 + value
+}
