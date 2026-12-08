@@ -926,3 +926,15 @@ body:has(.workspace,.account-entry) {background:var(--shell-glass-canvas) fixed}
 .profit-sheet tbody tr{cursor:pointer}
 .profit-sheet tbody tr.is-active td,.profit-sheet tbody tr.is-active th:first-child{background:var(--brand-soft);box-shadow:inset 0 0 0 1px var(--brand)}
 .profit-pinned-note{font-style:normal;margin-left:8px;padding:1px 8px;border-radius:999px;background:var(--brand-soft);color:var(--ink);font-size:var(--text-meta);font-weight:var(--weight-medium)}
+
+/* 利润归因瀑布图 */
+.profit-waterfall-panel{margin:12px 0 0;border:1px solid var(--line);border-radius:var(--radius-md);background:var(--paper);padding:10px 14px}
+.profit-waterfall-panel>summary{cursor:pointer;font-weight:var(--weight-strong);color:var(--ink);display:flex;gap:10px;align-items:baseline;list-style:none}
+.profit-waterfall-panel>summary::-webkit-details-marker{display:none}
+.profit-waterfall-panel>summary>span{font-weight:var(--weight-medium);color:var(--muted);font-size:var(--text-meta)}
+.profit-waterfall{height:260px;margin-top:8px}
+.profit-waterfall svg{display:block;width:100%;height:100%}
+.waterfall-up{fill:var(--trend-up)}
+.waterfall-down{fill:var(--trend-down)}
+.waterfall-value{font-size:11px;fill:var(--ink2);font-variant-numeric:tabular-nums}
+.waterfall-label{font-size:11px;fill:var(--muted)}
