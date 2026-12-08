@@ -926,8 +926,8 @@ body:has(.workspace,.account-entry) {background:var(--shell-glass-canvas) fixed}
 .profit-margin-loss{background:var(--danger-soft);color:var(--danger)}
 .profit-margin-deep-loss{background:var(--danger-soft);color:var(--danger-strong);font-weight:800}
 
-.profit-threshold-legend{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:10px 0 0;font-size:var(--text-meta);color:var(--muted)}
-.profit-threshold-legend .profit-margin{font-size:var(--text-meta);font-weight:var(--weight-medium);padding:2px 8px;min-width:0}
+
+
 
 /* 交叉过滤：表格行联动状态 */
 .profit-sheet tbody tr{cursor:pointer}
