@@ -5,7 +5,7 @@ import type {ReactNode} from 'react'
 vi.mock('@tanstack/react-router',()=>({
  Link:({to,search:_search,children,...rest}:{to:string,search?:unknown,children?:ReactNode}&Record<string,any>)=><a href={to} {...rest}>{children}</a>,
 }))
-vi.mock('../period',()=>({usePeriod:()=>({year:'2026',month:'2026-11'})}))
+vi.mock('../period',()=>({usePeriod:()=>({year:'2026',month:'2026-11'}),periodForPath:()=>({year:'2026',month:'2026-11'})}))
 
 import {Sidebar} from './sidebar'
 import {TooltipProvider} from './ui'

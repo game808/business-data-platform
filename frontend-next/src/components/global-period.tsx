@@ -1,7 +1,7 @@
 import {useNavigate,useRouterState} from '@tanstack/react-router'
 import {useQueries} from '@tanstack/react-query'
 import {getOverview,type BusinessType} from '../api'
-import {dashboardRoutes,useDashboard,useFinanceMonth,usePeriod} from '../period'
+import {dashboardRoutes,rememberPeriod,useDashboard,useFinanceMonth,usePeriod} from '../period'
 import {useOwnerOptions} from '../owners'
 
 export function GlobalPeriod({types}:{types:BusinessType[]}){
@@ -15,6 +15,7 @@ function PeriodSelects({years,months,year,month}:{years:string[],months:string[]
  const navigate=useNavigate(),period=usePeriod()
  const path=useRouterState({select:s=>s.location.pathname}) as '/'|'/business'|'/rights'|'/qinghai'|'/micro'|'/manager'
  function change(nextYear:string,nextMonth?:string){
+  rememberPeriod(path,{year:nextYear||undefined,month:nextMonth})
   void navigate({to:path,search:{...period,year:nextYear||undefined,month:nextMonth,entity:undefined}})
  }
  const roster=useOwnerOptions()

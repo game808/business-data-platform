@@ -138,9 +138,15 @@ function connect(wsUrl){
 
 def prepare_data_dir() -> Path:
     temp = Path(tempfile.mkdtemp(prefix='smoke-ui-'))
-    source = Path(os.path.expanduser('~/Library/Application Support/数据分析平台/dashboard.db'))
+    folder = Path(os.path.expanduser('~/Library/Application Support/数据分析平台'))
+    source = folder / 'dashboard.db'
     if source.is_file():
+        # 连同 WAL/SHM 一起复制，否则最近写入的数据可能还留在 wal 里，冒烟会看到旧数据
         shutil.copy2(source, temp / 'dashboard.db')
+        for suffix in ('-wal', '-shm'):
+            sidecar = folder / ('dashboard.db' + suffix)
+            if sidecar.is_file():
+                shutil.copy2(sidecar, temp / ('dashboard.db' + suffix))
     os.environ['DASHBOARD_DATA_DIR'] = str(temp)
     sys.path.insert(0, str(ROOT))
     import storage
