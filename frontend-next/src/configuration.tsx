@@ -172,11 +172,78 @@ function HistoryPanel(){
  </Card>
 }
 
+
+type PenaltyRow={id:string,version:number,month:string,date:string,product:string,channel:string,kind:'upstream'|'channel',amount:string,reason:string,deleted:boolean,updatedAt:string}
+type PenaltiesPayload={records:PenaltyRow[],products:string[],channels:string[]}
+
+/** 权益与渠道扣罚记录：按业务月份登记，删除后可恢复，版本号做并发校验。 */
+function PenaltiesPanel(){
+ const client=useQueryClient()
+ const [year,setYear]=useState(()=>String(new Date().getFullYear()))
+ const [month,setMonth]=useState('')
+ const [date,setDate]=useState('')
+ const [product,setProduct]=useState('')
+ const [channel,setChannel]=useState('')
+ const [kind,setKind]=useState<'upstream'|'channel'>('upstream')
+ const [amount,setAmount]=useState('')
+ const [reason,setReason]=useState('')
+ const [notice,setNotice]=useState('')
+ const [busy,setBusy]=useState(false)
+ const query=useQuery({queryKey:['penalties',year],queryFn:({signal})=>request<PenaltiesPayload>('/api/settlement/penalties?year='+year+'&lists=0',signal)})
+ const data=query.data
+ const active=(data?.records||[]).filter(row=>!row.deleted)
+ const removed=(data?.records||[]).filter(row=>row.deleted)
+ async function submit(body:Record<string,unknown>){
+  setBusy(true);setNotice('')
+  try{
+   const saved=await request<PenaltiesPayload>('/api/settlement/penalties',undefined,body)
+   client.setQueryData(['penalties',year],saved);return true
+  }catch(error){setNotice((error as Error).message);return false}finally{setBusy(false)}
+ }
+ async function add(){
+  if(!month||!product||!date||!amount){setNotice('请填写业务月份、产品、日期与金额');return}
+  const ok=await submit({action:'save',month,date,product,channel:kind==='channel'?channel:'',kind,amount,reason,version:0})
+  if(ok){setNotice('扣罚记录已保存');setAmount('');setReason('')}
+ }
+ async function remove(row:PenaltyRow){
+  const ok=await submit({action:'delete',id:row.id,version:row.version})
+  if(ok)setNotice('已删除，可在下方恢复')
+ }
+ async function restore(row:PenaltyRow){
+  const ok=await submit({action:'restore',id:row.id,version:row.version})
+  if(ok)setNotice('已恢复该记录')
+ }
+ if(query.isPending)return <p>正在读取扣罚记录…</p>
+ if(query.isError)return <p role="alert">{query.error.message}</p>
+ return <Card>
+  <div className="section-heading"><div><h2>权益与渠道扣罚记录</h2><p>按业务月份登记产品及渠道扣罚，此处单独保存；已保存账本需在结算页「同步扣罚记录」后保存。</p></div></div>
+  <div className="filters">
+   <label>数据年度<input aria-label="数据年度" type="number" min="2000" max="2100" value={year} onChange={event=>setYear(event.target.value)}/></label>
+   <label>业务月份<input aria-label="业务月份" type="month" value={month} onChange={event=>setMonth(event.target.value)}/></label>
+   <label>发生日期<input aria-label="发生日期" type="date" value={date} onChange={event=>setDate(event.target.value)}/></label>
+   <label>扣罚类型<select aria-label="扣罚类型" value={kind} onChange={event=>setKind(event.target.value as 'upstream'|'channel')}><option value="upstream">上游扣罚</option><option value="channel">渠道扣罚</option></select></label>
+   <label>产品<input aria-label="产品" list="penalty-products" value={product} onChange={event=>setProduct(event.target.value)} placeholder="输入或选择产品"/><datalist id="penalty-products">{(data?.products||[]).map(name=><option key={name} value={name}/>)}</datalist></label>
+   {kind==='channel'&&<label>渠道<input aria-label="渠道" list="penalty-channels" value={channel} onChange={event=>setChannel(event.target.value)} placeholder="输入或选择渠道"/><datalist id="penalty-channels">{(data?.channels||[]).map(name=><option key={name} value={name}/>)}</datalist></label>}
+   <label>金额（元）<input aria-label="金额" type="number" min="0" step="0.01" value={amount} onChange={event=>setAmount(event.target.value)}/></label>
+   <label>原因<input aria-label="原因" value={reason} onChange={event=>setReason(event.target.value)}/></label>
+   <Button disabled={busy} onClick={()=>void add()}>新增扣罚</Button>
+  </div>
+  {notice&&<p className="operation-notice" role="status">{notice}</p>}
+  <div className="table-scroll"><table><thead><tr><th>业务月份</th><th>发生日期</th><th>产品</th><th>渠道</th><th>类型</th><th className="numeric">金额（元）</th><th>原因</th><th>操作</th></tr></thead>
+   <tbody>{active.length===0?<tr><td colSpan={8}>该年度还没有扣罚记录</td></tr>:active.map(row=><tr key={row.id}><td>{row.month}</td><td>{row.date}</td><td>{row.product}</td><td>{row.channel||'—'}</td><td>{row.kind==='channel'?'渠道扣罚':'上游扣罚'}</td><td className="numeric">{row.amount}</td><td>{row.reason||'—'}</td><td><Button variant="ghost" disabled={busy} onClick={()=>void remove(row)}>删除</Button></td></tr>)}</tbody></table></div>
+  {removed.length>0&&<details className="report-section"><summary>已删除的扣罚记录（{removed.length} 条）</summary>
+   <div className="table-scroll"><table><thead><tr><th>业务月份</th><th>产品</th><th className="numeric">金额（元）</th><th>原因</th><th>操作</th></tr></thead>
+    <tbody>{removed.map(row=><tr key={row.id}><td>{row.month}</td><td>{row.product}</td><td className="numeric">{row.amount}</td><td>{row.reason||'—'}</td><td><Button variant="ghost" disabled={busy} onClick={()=>void restore(row)}>恢复</Button></td></tr>)}</tbody></table></div>
+  </details>}
+ </Card>
+}
+
 export default function ConfigurationPage(){
  const search=useRouterState({select:state=>state.location.search}) as {tab?:string}
  const tab=configurationTab(search.tab)
  if(!isReactConfiguration(tab))return null
  if(tab==='forecast')return <ForecastPanel/>
  if(tab==='history')return <HistoryPanel/>
+ if(tab==='penalties')return <PenaltiesPanel/>
  return <DownstreamPanel/>
 }

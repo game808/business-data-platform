@@ -147,7 +147,9 @@ def handle_settlement_get(handler, parsed) -> bool:
     if parsed.path == '/api/settlement/penalties':
         records = app.rights_penalties.list_records()
         year = int(app.parse_qs(parsed.query).get('year', [str(app.date.today().year)])[0])
-        dashboard = app._cached_latest_dashboard('rights_product', year) or {}
+        # lists=0 时不重算看板，产品/渠道仅来自已有记录与价格表（毫秒级）
+        want_lists = app.parse_qs(parsed.query).get('lists', ['1'])[0] != '0'
+        dashboard = (app._cached_latest_dashboard('rights_product', year) or {}) if want_lists else {}
         rows = dashboard.get('rightsDailyFilterRows', [])
         handler._json(200, {'records': records, 'products': sorted(set(app.product_names().values()) | {r['product'] for r in records} | {r['product'] for r in rows} | {r['product'] for r in app.settlement.list_prices()}),
                          'channels': sorted({r['distributor'] for r in rows if r['distributor'] != '其他'} | {r['channel'] for r in app.settlement.list_prices()})})
