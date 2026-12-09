@@ -971,3 +971,10 @@ body:has(.workspace,.account-entry) {background:var(--shell-glass-canvas) fixed}
 .sidebar-account{flex:none;margin-top:auto}
 .sidebar:has(+ .workspace .home-overview) > *{flex-shrink:0}
 .sidebar:has(+ .workspace .home-overview) > .sidebar-groups{flex-shrink:1}
+
+/* 结算中心 React 页：上游应收汇总卡片 */
+.finance-kpis{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin:0 0 12px}
+.finance-kpi{padding:12px 14px;border:1px solid var(--line);border-radius:var(--radius-md);background:var(--paper);display:flex;flex-direction:column;gap:4px}
+.finance-kpi span{color:var(--muted);font-size:var(--text-meta)}
+.finance-kpi strong{font-size:var(--text-card);font-variant-numeric:tabular-nums;color:var(--ink)}
+@media(max-width:900px){.finance-kpis{grid-template-columns:repeat(1,minmax(0,1fr))}}

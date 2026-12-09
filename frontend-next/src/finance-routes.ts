@@ -9,5 +9,6 @@ export function financeTab(tab:string|undefined):FinanceTab {
  return financeTabs.find(item=>item.value===tab)?.value||'upstream'
 }
 export function isReactFinance(tab:FinanceTab) {
- return false
+ // 已迁到 React 的页签；其余仍由旧结算页（iframe）承载
+ return tab==='upstream'||tab==='statements'
 }
