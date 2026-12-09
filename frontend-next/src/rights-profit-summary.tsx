@@ -16,10 +16,9 @@ export function productLabel(product:string):string|null{
  return region+'·'+token
 }
 
-/** 首页卡片挑选规则：河北固定保留，其余按收入从高到低补齐。 */
+/** 首页卡片挑选规则：按实际收入从高到低取前几个，其余折叠。 */
 export function topProducts<T extends {label:string,income:number|null}>(items:T[],limit:number):T[]{
- const hebei=(label:string)=>label.includes('河北')?0:1
- return [...items].sort((a,b)=>hebei(a.label)-hebei(b.label)||(b.income??-1)-(a.income??-1)).slice(0,limit)
+ return [...items].sort((a,b)=>(b.income??-1)-(a.income??-1)).slice(0,limit)
 }
 
 export function productSummaries(data:ProfitData):ProductSummary[]{
@@ -47,7 +46,7 @@ export default function RightsProfitSummary({year}:{year?:string}){
  if(query.isError)return <div className="rights-product-list" role="alert"><div className="rights-product-row"><span className="rights-product-name">成本盈利</span><span className="rights-product-metric">读取失败</span><Button variant="outline" onClick={()=>void query.refetch()}>重新加载</Button></div></div>
  if(!query.data||query.data.cohorts.length===0)return <div className="rights-product-list" role="status">{SKELETON_ROWS.map(label=><div className="rights-product-row" key={label}><span className="rights-product-name">{label}</span><span className="rights-product-metric">收入 —</span><span className="rights-product-metric">成本 —</span><span className="rights-product-metric">利润 —</span></div>)}</div>
  const all=productSummaries(query.data)
- // 首页卡片只展示 4 个产品：河北固定保留，其余按收入从高到低补齐，避免拉高整行栅格
+ // 首页卡片只展示收入最高的 4 个产品，其余折叠成一行提示，避免拉高整行栅格
  const limit=4
  const summaries=topProducts(all,limit)
  const hidden=all.length-summaries.length
