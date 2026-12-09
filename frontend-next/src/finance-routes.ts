@@ -10,5 +10,5 @@ export function financeTab(tab:string|undefined):FinanceTab {
 }
 export function isReactFinance(tab:FinanceTab) {
  // 已迁到 React 的页签；其余仍由旧结算页（iframe）承载
- return tab==='upstream'||tab==='statements'
+ return tab!=='downstream'
 }
