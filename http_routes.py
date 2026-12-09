@@ -136,8 +136,12 @@ def handle_settlement_get(handler, parsed) -> bool:
         return True
     if parsed.path == '/api/settlement/prices':
         year = int(app.parse_qs(parsed.query).get('year', [str(app.date.today().year)])[0])
-        dashboard = app._cached_latest_dashboard('rights_product', year) or {}
-        pairs = sorted({(r['distributor'], r['product']) for r in dashboard.get('rightsDailyFilterRows', []) if r['distributor'] != '其他'})
+        # pairs 需要重算当年看板（毫秒级缓存命中、冷缓存十几秒）；调用方不需要时用 pairs=0 跳过
+        want_pairs = app.parse_qs(parsed.query).get('pairs', ['1'])[0] != '0'
+        pairs = []
+        if want_pairs:
+            dashboard = app._cached_latest_dashboard('rights_product', year) or {}
+            pairs = sorted({(r['distributor'], r['product']) for r in dashboard.get('rightsDailyFilterRows', []) if r['distributor'] != '其他'})
         handler._json(200, {'prices': app.settlement.list_prices(), 'deletedPrices': app.settlement.deleted_prices(), 'pairs': pairs})
         return True
     if parsed.path == '/api/settlement/penalties':

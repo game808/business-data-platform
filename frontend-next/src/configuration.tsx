@@ -86,9 +86,77 @@ function ForecastPanel(){
  </Card>
 }
 
+
+type PriceRow={id:string,channel:string,product:string,effective:string,amount:string,note:string,created_at:string}
+type PricesPayload={prices:PriceRow[],deletedPrices:PriceRow[],pairs?:[string,string][]}
+
+/** 下游结算价与调价记录：按渠道/产品/北京时间维护生效价格，历史不覆盖。 */
+function DownstreamPanel(){
+ const client=useQueryClient()
+ const [year,setYear]=useState(()=>String(new Date().getFullYear()))
+ const [channel,setChannel]=useState('')
+ const [product,setProduct]=useState('')
+ const [effective,setEffective]=useState('')
+ const [amount,setAmount]=useState('')
+ const [note,setNote]=useState('')
+ const [search,setSearch]=useState('')
+ const [notice,setNotice]=useState('')
+ const [busy,setBusy]=useState(false)
+ const query=useQuery({queryKey:['settlement-prices',year],queryFn:({signal})=>request<PricesPayload>('/api/settlement/prices?year='+year+'&pairs=0',signal)})
+ const data=query.data
+ // 渠道与产品选项只来自已有价格记录，避免为了拉 pairs 而重算整个看板
+ const channels=[...new Set((data?.prices||[]).map(row=>row.channel))].sort((a,b)=>a.localeCompare(b,'zh-CN'))
+ const products=[...new Set((data?.prices||[]).filter(row=>row.channel===channel).map(row=>row.product))].sort((a,b)=>a.localeCompare(b,'zh-CN'))
+ const visible=(data?.prices||[]).filter(row=>!search.trim()||(row.channel+row.product).includes(search.trim()))
+ async function savePrice(){
+  if(!channel||!product||!effective||!amount){setNotice('请填写渠道、产品、生效时间与单价');return}
+  setBusy(true);setNotice('')
+  try{
+   const saved=await request<PricesPayload>('/api/settlement/prices?pairs=0',undefined,{year,channel,product,effective,amount,note})
+   client.setQueryData(['settlement-prices',year],saved);setNotice('已保存新的生效价格');setAmount('');setNote('')
+  }catch(error){setNotice((error as Error).message)}finally{setBusy(false)}
+ }
+ async function removePrice(row:PriceRow){
+  setBusy(true);setNotice('')
+  try{
+   const saved=await request<PricesPayload>('/api/settlement/prices/delete',undefined,{id:row.id,createdAt:row.created_at})
+   client.setQueryData(['settlement-prices',year],saved);setNotice('已删除该条调价记录，可在已删除列表恢复')
+  }catch(error){setNotice((error as Error).message)}finally{setBusy(false)}
+ }
+ async function restorePrice(row:PriceRow){
+  setBusy(true);setNotice('')
+  try{
+   const saved=await request<PricesPayload>('/api/settlement/prices/restore',undefined,{id:row.id})
+   client.setQueryData(['settlement-prices',year],saved);setNotice('已恢复该条价格')
+  }catch(error){setNotice((error as Error).message)}finally{setBusy(false)}
+ }
+ if(query.isPending)return <p>正在读取下游结算价…</p>
+ if(query.isError)return <p role="alert">{query.error.message}</p>
+ return <Card>
+  <div className="section-heading"><div><h2>下游结算价与调价记录</h2><p>按渠道、产品与北京时间设置生效时刻；新价格从该时刻起计算，历史规则不覆盖。已保存账本需要重新核算后保存。</p></div></div>
+  <div className="filters">
+   <label>数据年度<input aria-label="数据年度" type="number" min="2000" max="2100" value={year} onChange={event=>setYear(event.target.value)}/></label>
+   <label>渠道<input aria-label="渠道" list="price-channels" value={channel} onChange={event=>{setChannel(event.target.value);setProduct('')}} placeholder="输入或选择渠道"/><datalist id="price-channels">{channels.map(name=><option key={name} value={name}/>)}</datalist></label>
+   <label>产品<input aria-label="产品" list="price-products" value={product} onChange={event=>setProduct(event.target.value)} placeholder="输入或选择产品"/><datalist id="price-products">{products.map(name=><option key={name} value={name}/>)}</datalist></label>
+   <label>生效时间<input aria-label="生效时间" type="datetime-local" value={effective} onChange={event=>setEffective(event.target.value)}/></label>
+   <label>单价（元）<input aria-label="单价" type="number" min="0" step="0.01" value={amount} onChange={event=>setAmount(event.target.value)}/></label>
+   <label>备注<input aria-label="备注" value={note} onChange={event=>setNote(event.target.value)}/></label>
+   <Button disabled={busy} onClick={()=>void savePrice()}>保存价格</Button>
+  </div>
+  {notice&&<p className="operation-notice" role="status">{notice}</p>}
+  <div className="filters"><label>搜索渠道或产品<input aria-label="搜索渠道或产品" value={search} onChange={event=>setSearch(event.target.value)} placeholder="输入渠道或产品名称"/></label></div>
+  <div className="table-scroll"><table><thead><tr><th>渠道</th><th>产品</th><th>生效时间</th><th className="numeric">单价（元）</th><th>备注</th><th>操作</th></tr></thead>
+   <tbody>{visible.length===0?<tr><td colSpan={6}>没有匹配的价格记录</td></tr>:visible.map(row=><tr key={row.id}><td>{row.channel}</td><td>{row.product}</td><td>{row.effective}</td><td className="numeric">{row.amount}</td><td>{row.note||'—'}</td><td><Button variant="ghost" disabled={busy} onClick={()=>void removePrice(row)}>删除</Button></td></tr>)}</tbody></table></div>
+  {(data?.deletedPrices||[]).length>0&&<details className="report-section"><summary>已删除的调价记录（{(data?.deletedPrices||[]).length} 条）</summary>
+   <div className="table-scroll"><table><thead><tr><th>渠道</th><th>产品</th><th>生效时间</th><th className="numeric">单价（元）</th><th>操作</th></tr></thead>
+    <tbody>{(data?.deletedPrices||[]).map(row=><tr key={row.id}><td>{row.channel}</td><td>{row.product}</td><td>{row.effective}</td><td className="numeric">{row.amount}</td><td><Button variant="ghost" disabled={busy} onClick={()=>void restorePrice(row)}>恢复</Button></td></tr>)}</tbody></table></div>
+  </details>}
+ </Card>
+}
+
 export default function ConfigurationPage(){
  const search=useRouterState({select:state=>state.location.search}) as {tab?:string}
  const tab=configurationTab(search.tab)
  if(!isReactConfiguration(tab))return null
- return <ForecastPanel/>
+ return tab==='forecast'?<ForecastPanel/>:<DownstreamPanel/>
 }
