@@ -982,3 +982,7 @@ body:has(.workspace,.account-entry) {background:var(--shell-glass-canvas) fixed}
 /* 下游应付费用行：幽灵渠道提示 */
 .profit-sheet tr.is-stale td,.faces-card tr.is-stale td{background:var(--warning-bg)}
 .finance-kpi+.finance-kpi{margin-left:0}
+
+/* 首页权益卡片：产品行数受限，避免把整行栅格拉高 */
+.rights-product-list{max-height:240px;overflow:hidden}
+.rights-product-more{padding:6px 0 0;color:var(--muted);font-size:var(--text-meta)}
