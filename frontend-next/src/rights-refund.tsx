@@ -19,7 +19,7 @@ export default function RightsRefund(){
  const [product,setProduct]=useState('')
  const [onlyOver,setOnlyOver]=useState(false)
  const [expanded,setExpanded]=useState<string>('')
- const query=useQuery({queryKey:['rights-refund',year],queryFn:({signal})=>request<Payload>('/api/fixed-dashboards?businessType=rights_product&year='+year,signal)})
+ const query=useQuery({queryKey:['rights-refund',year],queryFn:async({signal})=>{const payload=await request<{dashboards?:Record<string,Payload>}>('/api/fixed-dashboards?businessType=rights_product&year='+year,signal);return payload.dashboards?.rights_product||{}}})
  const forecast=useQuery({queryKey:['rights-forecast'],queryFn:({signal})=>request<Forecast>('/api/rights-forecast',signal)})
  const rows=(query.data?.cohortOverview?.rows||[]).filter(row=>row.product.includes('山西'))
  const products=useMemo(()=>Array.from(new Set(rows.map(row=>row.product))).sort(),[rows])

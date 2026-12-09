@@ -11,7 +11,7 @@ const percent=(value:number|null|undefined)=>value==null?'—':(value*100).toFix
 /** 权益概览：按产品与办理批次看办理量、留存、退费与退费率。 */
 export default function RightsOverview(){
  const [product,setProduct]=useState('')
- const query=useQuery({queryKey:['rights-overview',new Date().getFullYear()],queryFn:({signal})=>request<RightsPayload>('/api/fixed-dashboards?businessType=rights_product&year='+new Date().getFullYear(),signal)})
+ const query=useQuery({queryKey:['rights-overview',new Date().getFullYear()],queryFn:async({signal})=>{const payload=await request<{dashboards?:Record<string,RightsPayload>}>('/api/fixed-dashboards?businessType=rights_product&year='+new Date().getFullYear(),signal);return payload.dashboards?.rights_product||{}}})
  const rows=query.data?.cohortOverview?.rows||[]
  const products=useMemo(()=>Array.from(new Set(rows.map(row=>row.product))).sort(),[rows])
  const visible=rows.filter(row=>!product||row.product===product).sort((a,b)=>a.cohortMonth.localeCompare(b.cohortMonth)||a.product.localeCompare(b.product,'zh-CN'))
