@@ -154,9 +154,29 @@ function DownstreamPanel(){
  </Card>
 }
 
+
+type HistoryRow={version:number,note:string,created_at:string,effective_from:string|null}
+
+/** 配置修改记录：每次保存的完整快照版本、生效月份与修改说明。 */
+function HistoryPanel(){
+ const [search,setSearch]=useState('')
+ const query=useQuery({queryKey:['configuration-history'],queryFn:({signal})=>request<{version:number,history:HistoryRow[]}>('/api/configuration',signal).then(payload=>({version:payload.version,history:(payload as unknown as {history:HistoryRow[]}).history||[]}))})
+ if(query.isPending)return <p>正在读取配置修改记录…</p>
+ if(query.isError)return <p role="alert">{query.error.message}</p>
+ const rows=query.data.history.filter(row=>!search.trim()||`${row.version} ${row.note}`.includes(search.trim()))
+ return <Card>
+  <div className="section-heading"><div><h2>配置修改记录</h2><p>每次保存都会保留完整配置快照与修改说明，共 {query.data.history.length} 个版本；当前 V{query.data.version}</p></div>
+   <label>搜索版本或说明<input aria-label="搜索版本或说明" value={search} onChange={event=>setSearch(event.target.value)} placeholder="输入版本号或说明关键字"/></label></div>
+  <div className="table-scroll"><table><thead><tr><th>版本</th><th>生效月份</th><th>保存时间</th><th>修改说明</th></tr></thead>
+   <tbody>{rows.length===0?<tr><td colSpan={4}>没有匹配的记录</td></tr>:rows.map(row=><tr key={row.version}><td>v{row.version}</td><td>{row.effective_from?row.effective_from.slice(0,7):'历史基线'}</td><td>{row.created_at}</td><td>{row.note||'—'}</td></tr>)}</tbody></table></div>
+ </Card>
+}
+
 export default function ConfigurationPage(){
  const search=useRouterState({select:state=>state.location.search}) as {tab?:string}
  const tab=configurationTab(search.tab)
  if(!isReactConfiguration(tab))return null
- return tab==='forecast'?<ForecastPanel/>:<DownstreamPanel/>
+ if(tab==='forecast')return <ForecastPanel/>
+ if(tab==='history')return <HistoryPanel/>
+ return <DownstreamPanel/>
 }
