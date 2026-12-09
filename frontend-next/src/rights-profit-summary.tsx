@@ -11,8 +11,11 @@ type ProductSummary={label:string,cost:number|null,income:number|null,profit:num
 export function productLabel(product:string):string|null{
  const [regionPart,productPart]=product.split('-')
  if(!regionPart)return null
- // 没有「地区-产品」结构时，直接用名称前 6 个字，避免挤占行内空间
- if(!productPart)return Array.from(regionPart.replace(/(移动|电信|联通)$/,'').trim()).slice(0,6).join('')
+ // 没有「地区-产品」结构时，去掉通用后缀后最多取 8 个字
+ if(!productPart){
+  const base=regionPart.replace(/(移动|电信|联通)$/,'').replace(/(产品|成品|套餐|会员)$/,'').trim()
+  return Array.from(base).slice(0,8).join('')
+ }
  const region=regionPart.replace(/(移动|电信|联通)$/,'').trim()||regionPart.trim()
  const token=Array.from(productPart.trim()).slice(0,2).join('')
  return region+'·'+token
