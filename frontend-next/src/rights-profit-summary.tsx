@@ -57,8 +57,6 @@ export default function RightsProfitSummary({year}:{year?:string}){
  // 首页卡片：河北固定折叠，其余按收入取前 4 个，避免拉高整行栅格
  const limit=4
  const summaries=topProducts(all,limit)
- const hidden=all.length-summaries.length
- const hiddenNames=all.filter(item=>!summaries.includes(item)).map(item=>item.label).slice(0,3).join('、')
  return <div className="rights-product-list" role="status">
   {summaries.map(s=><div className="rights-product-row" key={s.label} title={s.throughMonth?`统计截至 ${s.throughMonth}`:undefined}>
    <span className="rights-product-name">{s.label}</span>
@@ -66,6 +64,5 @@ export default function RightsProfitSummary({year}:{year?:string}){
    <span className="rights-product-metric" title={s.cost==null?'待补充':`实际成本：${money(s.cost)} 元`}><em>成本</em>{amount(s.cost)}</span>
    <span className="rights-product-metric is-profit" title={s.profit==null?'待补充':`实际累计盈利：${money(s.profit)} 元`}><em>利润</em><b className={profitClass(s.profit)}>{amount(s.profit)}</b></span>
   </div>)}
-  {hidden>0&&<div className="rights-product-more" title={hiddenNames}>另有 {hidden} 个产品，点右上角「查看详情」</div>}
  </div>
 }
