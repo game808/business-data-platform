@@ -238,6 +238,66 @@ function PenaltiesPanel(){
  </Card>
 }
 
+
+type Changchuan={distributor:string,directChannels:string[],phoneChannels:string[],managerChannel:string,leafManager:string,leafChannel:string,matchToleranceSeconds:number}
+type Settings={rules:Record<string,unknown>&{changchuan?:Changchuan},ownerAssignments?:Record<string,unknown>,whitelist?:Record<string,unknown>}
+type ConfigurationView={version:number,settings:Settings,editingMonth?:string,effectiveFrom?:string}
+
+const list=(value:string)=>value.split(/[\n、,]+/).map(item=>item.trim()).filter(Boolean)
+
+/** 青海畅传渠道分配：维护渠道拆分口径，按生效月份保存为新配置版本。 */
+function AllocationPanel(){
+ const client=useQueryClient()
+ const query=useQuery({queryKey:['configuration'],queryFn:({signal})=>request<ConfigurationView>('/api/configuration',signal)})
+ const [draft,setDraft]=useState<Changchuan|null>(null)
+ const [note,setNote]=useState('')
+ const [effectiveFrom,setEffectiveFrom]=useState('')
+ const [notice,setNotice]=useState('')
+ const [busy,setBusy]=useState(false)
+ const current=query.data?.settings.rules.changchuan
+ useEffect(()=>{
+  if(current)setDraft(current)
+  if(query.data?.effectiveFrom)setEffectiveFrom(query.data.effectiveFrom)
+ },[current,query.data?.effectiveFrom])
+ if(query.isPending)return <p>正在读取渠道分配配置…</p>
+ if(query.isError)return <p role="alert">{query.error.message}</p>
+ if(!draft||!current)return <p>当前配置里没有渠道分配规则。</p>
+ function patch(part:Partial<Changchuan>){setDraft(value=>value?{...value,...part}:value)}
+ async function save(){
+  if(!query.data)return
+  if(!note.trim()){setNotice('请填写修改说明，便于在配置历史里追溯');return}
+  setBusy(true);setNotice('')
+  try{
+   const saved=await request<ConfigurationView>('/api/configuration',undefined,{version:query.data.version,note,effectiveFrom,settings:{...query.data.settings,rules:{...query.data.settings.rules,changchuan:draft}}})
+   client.setQueryData(['configuration'],saved);setNotice(`已保存为新版本 V${saved.version}`);setNote('')
+  }catch(error){setNotice((error as Error).message)}finally{setBusy(false)}
+ }
+ const rows:[keyof Changchuan,string,string][]=[
+  ['distributor','归集分销商','属于青海畅传口径的分销商名称'],
+  ['directChannels','直充渠道（每行一个）','直接计入畅传的渠道'],
+  ['phoneChannels','话费渠道（每行一个）','按号码匹配的渠道，须包含直充渠道'],
+  ['managerChannel','客户经理渠道','在该渠道下按客户经理归集'],
+  ['leafManager','叶子客户经理','归属到叶子节点的客户经理'],
+  ['leafChannel','叶子渠道','归属到叶子节点的渠道，须在话费渠道内'],
+ ]
+ return <Card>
+  <div className="section-heading"><div><h2>青海畅传渠道分配</h2><p>维护现有渠道拆分口径；修改前请核对业务含义，按生效月份保存后之前月份保留原口径。</p></div></div>
+  <div className="table-scroll"><table><tbody>{rows.map(([key,label,hint])=><tr key={key}>
+   <th scope="row" title={hint}>{label}</th>
+   <td>{key.endsWith('Channels')?<textarea aria-label={label} rows={2} value={(draft[key] as string[]).join('\n')} onChange={event=>patch({[key]:list(event.target.value)} as Partial<Changchuan>)}/>:<input aria-label={label} value={String(draft[key])} onChange={event=>patch({[key]:key==='matchToleranceSeconds'?Number(event.target.value):event.target.value} as Partial<Changchuan>)}/>}
+    <small className="muted"> {hint}</small></td></tr>)}
+   <tr><th scope="row">匹配容差（秒）</th><td><input aria-label="匹配容差" type="number" min="0" max="60" value={draft.matchToleranceSeconds} onChange={event=>patch({matchToleranceSeconds:Number(event.target.value)})}/></td></tr>
+  </tbody></table></div>
+  <div className="filters" style={{marginTop:12}}>
+   <label>生效月份<input aria-label="生效月份" type="month" value={effectiveFrom} onChange={event=>setEffectiveFrom(event.target.value)}/></label>
+   <label>修改说明<input aria-label="修改说明" value={note} onChange={event=>setNote(event.target.value)} placeholder="例如：新增渠道到畅传口径"/></label>
+   <Button disabled={busy} onClick={()=>void save()}>保存配置</Button>
+   <span className="muted">当前版本 V{query.data.version}</span>
+  </div>
+  {notice&&<p className="operation-notice" role="status">{notice}</p>}
+ </Card>
+}
+
 export default function ConfigurationPage(){
  const search=useRouterState({select:state=>state.location.search}) as {tab?:string}
  const tab=configurationTab(search.tab)
@@ -245,5 +305,6 @@ export default function ConfigurationPage(){
  if(tab==='forecast')return <ForecastPanel/>
  if(tab==='history')return <HistoryPanel/>
  if(tab==='penalties')return <PenaltiesPanel/>
+ if(tab==='allocation')return <AllocationPanel/>
  return <DownstreamPanel/>
 }
