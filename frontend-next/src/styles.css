@@ -978,3 +978,7 @@ body:has(.workspace,.account-entry) {background:var(--shell-glass-canvas) fixed}
 .finance-kpi span{color:var(--muted);font-size:var(--text-meta)}
 .finance-kpi strong{font-size:var(--text-card);font-variant-numeric:tabular-nums;color:var(--ink)}
 @media(max-width:900px){.finance-kpis{grid-template-columns:repeat(1,minmax(0,1fr))}}
+
+/* 下游应付费用行：幽灵渠道提示 */
+.profit-sheet tr.is-stale td,.faces-card tr.is-stale td{background:var(--warning-bg)}
+.finance-kpi+.finance-kpi{margin-left:0}

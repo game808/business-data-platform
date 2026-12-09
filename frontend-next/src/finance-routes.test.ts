@@ -14,5 +14,5 @@ it('defaults to upstream and only migrates finished tabs to React',()=>{
  expect(isReactFinance(financeTab('upstream'))).toBe(true)
  expect(isReactFinance(financeTab('statements'))).toBe(true)
  expect(isReactFinance(financeTab('preview'))).toBe(true)
- expect(isReactFinance(financeTab('downstream'))).toBe(false)
+ expect(isReactFinance(financeTab('downstream'))).toBe(true)
 })
