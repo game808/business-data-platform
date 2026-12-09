@@ -262,19 +262,7 @@ def _xlsx_sheet_rows(archive, path, shared_strings, date_styles, epoch):
                 break
 
 
-RIGHTS_SHEET_PRODUCTS = {
-    '山西龙腾': '山西移动-龙腾出行机场随心行联合会员',
-    '山西锦江': '山西移动-锦江荟金卡会员联合会员',
-    '广西电信': '广西电信-龙腾出行机场随心行联合会员',
-    '上海移动': '上海移动-航旅卡锦江荟组合包',
-    '河北移动': '河北移动-高铁随心行',
-}
-
-RIGHTS_PRODUCT_CANONICAL = (
-    '山西移动-龙腾出行机场随心行联合会员',
-    '山西移动-锦江荟金卡会员联合会员',
-)
-RIGHTS_PRODUCT_EXCLUDED = frozenset({'山西移动测试', '山西移动-测试'})
+import business_rules
 _RIGHTS_MONTH_SUFFIX = re.compile(r'\s*[（(]\d{6}[)）]\s*$')
 
 
@@ -288,12 +276,12 @@ def normalize_rights_product(value):
     """权益产品统计口径：带 (YYYYMM) 后缀的山西产品并回标准产品名。"""
     text = str(value or '').strip()
     base = _RIGHTS_MONTH_SUFFIX.sub('', text)
-    return base if base in RIGHTS_PRODUCT_CANONICAL else text
+    return base if base in business_rules.rights_product_config()['canonical'] else text
 
 
 def excluded_rights_product(value):
     """测试产品只保留原始记录，不进入看板和报表统计。"""
-    return _rights_product_base(value) in RIGHTS_PRODUCT_EXCLUDED
+    return _rights_product_base(value) in business_rules.rights_product_config()['excluded']
 
 
 def rights_statistics_records(records, product_field):
@@ -314,7 +302,7 @@ def rights_statistics_records(records, product_field):
 
 def _rights_sheet_fields(rows, sheet_name):
     """Known rights sheets identify the product; retain original status and timestamp."""
-    product = RIGHTS_SHEET_PRODUCTS.get(sheet_name.strip())
+    product = business_rules.rights_product_config()['sheetNames'].get(sheet_name.strip())
     if product:
         for row in rows:
             if '手机号' in row and '办理时间' in row and '分销商' in row:

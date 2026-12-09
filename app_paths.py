@@ -8,8 +8,15 @@ def resource_root() -> Path:
 
 
 def resource_path(name: str) -> Path:
-    """资源根下的只读文件，如 resource_path('business_rules.json')。"""
-    return resource_root() / name
+    """资源根下的只读文件；本地真实配置优先，缺少时回退到仓库里的 *.sample.json。
+
+    真实配置（含渠道/人员名单）不进版本库，公开仓库只带脱敏样例。
+    """
+    path = resource_root() / name
+    if path.exists():
+        return path
+    sample = path.with_name(path.stem + '.sample' + path.suffix)
+    return sample if sample.exists() else path
 
 
 def web_root() -> Path:

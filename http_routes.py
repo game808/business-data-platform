@@ -145,7 +145,7 @@ def handle_settlement_get(handler, parsed) -> bool:
         year = int(app.parse_qs(parsed.query).get('year', [str(app.date.today().year)])[0])
         dashboard = app._cached_latest_dashboard('rights_product', year) or {}
         rows = dashboard.get('rightsDailyFilterRows', [])
-        handler._json(200, {'records': records, 'products': sorted(set(app.PRODUCT_NAMES.values()) | {r['product'] for r in records} | {r['product'] for r in rows} | {r['product'] for r in app.settlement.list_prices()}),
+        handler._json(200, {'records': records, 'products': sorted(set(app.product_names().values()) | {r['product'] for r in records} | {r['product'] for r in rows} | {r['product'] for r in app.settlement.list_prices()}),
                          'channels': sorted({r['distributor'] for r in rows if r['distributor'] != '其他'} | {r['channel'] for r in app.settlement.list_prices()})})
         return True
     if parsed.path == '/api/settlement':

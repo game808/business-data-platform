@@ -71,3 +71,10 @@ coverage/
 
 # 一次性核对与修正产物（业务数据，不入库）
 /outputs/
+
+# 真实业务配置（含渠道/人员名单）不进仓库，只提交 *.sample.json
+/business_rules.json
+/channel_whitelist.json
+
+# 测试含真实业务样例数据，仅在本地运行，不随公开仓库发布
+/tests/

@@ -28,7 +28,7 @@ from zoneinfo import ZoneInfo
 
 from analytics import ROW_COUNT_METRIC, TOPUP_BUSINESS_TYPES, business_report, infer_business_mapping, infer_schema, parse_date, parse_number, read_table
 from channel_filter import FILTERED_TYPES, MIXED_TOPUP_TYPE, WHITELIST_PATH, filter_channels
-from refund_sync import PRODUCT_NAMES, build_cohort_overview, build_refund_summary, phone_key
+from refund_sync import build_cohort_overview, build_refund_summary, phone_key, product_names
 from storage import delete_dataset, find_dataset_by_hash, get_dataset, get_dataset_revision, init_storage, list_datasets, save_dataset, update_dataset_hashes
 from storage import delete_datasets, list_deletion_backups, restore_deletion_backup
 from storage import list_refund_reviews, save_refund_review
@@ -345,7 +345,7 @@ class DashboardHandler(AccountAccess, BaseHTTPRequestHandler):
                 schema["mappingVersion"] = MAPPING_VERSION
                 if business_type == "rights_refund":
                     schema["sourceProvince"] = "山西"
-                    schema["productAliases"] = PRODUCT_NAMES
+                    schema["productAliases"] = product_names()
                 suffix = Path(filename).suffix.lower() or ".data"
                 schema["contentHash"] = content_hash
                 schema["recordHash"] = record_hash

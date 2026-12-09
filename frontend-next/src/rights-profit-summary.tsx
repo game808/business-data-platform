@@ -7,14 +7,13 @@ type ProfitData={year:string,latestMonth:string,cohorts:Cohort[],products:Produc
 
 type ProductSummary={label:string,cost:number|null,income:number|null,profit:number|null,throughMonth:string}
 
-const PRODUCT_ORDER=[['上海','上海'],['广西','广西'],['山西锦江','山西锦江'],['山西龙腾','山西龙腾']] as const
-
-function productLabel(product:string):string|null{
- if(product.includes('上海'))return '上海'
- if(product.includes('广西'))return '广西'
- if(product.includes('山西')&&product.includes('锦江'))return '山西锦江'
- if(product.includes('山西')&&product.includes('龙腾'))return '山西龙腾'
- return null
+/** 产品简称：地区（去掉运营商后缀）+ 产品名首两字，避免在代码里写死具体产品。 */
+export function productLabel(product:string):string|null{
+ const [regionPart,productPart]=product.split('-')
+ if(!regionPart||!productPart)return regionPart?regionPart.replace(/(移动|电信|联通)$/,''):null
+ const region=regionPart.replace(/(移动|电信|联通)$/,'').trim()||regionPart.trim()
+ const token=Array.from(productPart.trim()).slice(0,2).join('')
+ return region+'·'+token
 }
 
 export function productSummaries(data:ProfitData):ProductSummary[]{
@@ -28,17 +27,19 @@ export function productSummaries(data:ProfitData):ProductSummary[]{
   const summary=actualProfitSummary(rows)
   byLabel.set(label,{income:summary.income,cost:summary.cost,throughMonth:summary.throughMonth})
  }
- return PRODUCT_ORDER.map(([label])=>{const s=byLabel.get(label);return{label,cost:s?.cost??null,income:s?.income??null,profit:s?.income==null||s?.cost==null?null:Math.round((s.income-s.cost+Number.EPSILON)*100)/100,throughMonth:s?.throughMonth||''}})
+ return [...byLabel.entries()].map(([label,s])=>({label,cost:s.cost??null,income:s.income??null,profit:s.income==null||s.cost==null?null:Math.round((s.income-s.cost+Number.EPSILON)*100)/100,throughMonth:s.throughMonth||''}))
 }
 
 const amount=(value:number|null)=>value==null?'待补充':money(value/10_000)+' 万'
 const profitClass=(value:number|null)=>value==null?'':value>0?'positive':value<0?'negative':''
 
+const SKELETON_ROWS=['产品一','产品二','产品三','产品四']
+
 export default function RightsProfitSummary({year}:{year?:string}){
  const query=useQuery({queryKey:['rights-profit',year],queryFn:({signal})=>request<ProfitData>('/api/rights-profit'+(year?'?year='+year:''),signal)})
- if(query.isPending)return <div className="rights-product-list" role="status">{PRODUCT_ORDER.map(([label])=><div className="rights-product-row" key={label}><span className="rights-product-name">{label}</span><span className="rights-product-metric">收入 —</span><span className="rights-product-metric">成本 —</span><span className="rights-product-metric">利润 —</span></div>)}</div>
+ if(query.isPending)return <div className="rights-product-list" role="status">{SKELETON_ROWS.map(label=><div className="rights-product-row" key={label}><span className="rights-product-name">{label}</span><span className="rights-product-metric">收入 —</span><span className="rights-product-metric">成本 —</span><span className="rights-product-metric">利润 —</span></div>)}</div>
  if(query.isError)return <div className="rights-product-list" role="alert"><div className="rights-product-row"><span className="rights-product-name">成本盈利</span><span className="rights-product-metric">读取失败</span><Button variant="outline" onClick={()=>void query.refetch()}>重新加载</Button></div></div>
- if(!query.data||query.data.cohorts.length===0)return <div className="rights-product-list" role="status">{PRODUCT_ORDER.map(([label])=><div className="rights-product-row" key={label}><span className="rights-product-name">{label}</span><span className="rights-product-metric">收入 —</span><span className="rights-product-metric">成本 —</span><span className="rights-product-metric">利润 —</span></div>)}</div>
+ if(!query.data||query.data.cohorts.length===0)return <div className="rights-product-list" role="status">{SKELETON_ROWS.map(label=><div className="rights-product-row" key={label}><span className="rights-product-name">{label}</span><span className="rights-product-metric">收入 —</span><span className="rights-product-metric">成本 —</span><span className="rights-product-metric">利润 —</span></div>)}</div>
  const summaries=productSummaries(query.data)
  return <div className="rights-product-list" role="status">
   {summaries.map(s=><div className="rights-product-row" key={s.label} title={s.throughMonth?`统计截至 ${s.throughMonth}`:undefined}>

@@ -39,6 +39,15 @@ def _validated(payload):
         assert set(rule['directChannels']) <= set(rule['phoneChannels'])
         assert rule['leafChannel'] in rule['phoneChannels']
         assert type(rule['matchToleranceSeconds']) is int and 0 <= rule['matchToleranceSeconds'] <= 60
+        products = data.get('rightsProducts') or {}
+        assert isinstance(products, dict)
+        for field in ('sheetNames', 'aliases'):
+            mapping = products.get(field) or {}
+            assert isinstance(mapping, dict)
+            assert all(isinstance(k, str) and k.strip() and isinstance(v, str) and v.strip() for k, v in mapping.items())
+        for field in ('canonical', 'excluded'):
+            values = products.get(field) or []
+            assert isinstance(values, list) and all(isinstance(v, str) and v.strip() for v in values)
         aliases = data.get('channelAliases') or {}
         assert isinstance(aliases, dict)
         for alias, canonical in aliases.items():
@@ -55,6 +64,27 @@ def _validated(payload):
         return data
     except (KeyError, TypeError, ValueError, AssertionError, InvalidOperation) as exc:
         raise ValueError('business_rules.json 业务规则配置无效，请检查后重试') from exc
+
+
+_rights_config_cache: dict = {}
+
+
+def rights_product_config():
+    """权益产品映射（表名、正式名、排除名单、写法别名），配置变更后自动刷新。"""
+    import configuration_store
+    version = configuration_store.current().get('version')
+    cached = _rights_config_cache.get('value')
+    if cached is not None and _rights_config_cache.get('version') == version:
+        return cached
+    products = effective_rules().get('rightsProducts') or {}
+    value = {
+        'sheetNames': products.get('sheetNames') or {},
+        'canonical': tuple(products.get('canonical') or ()),
+        'excluded': frozenset(products.get('excluded') or ()),
+        'aliases': products.get('aliases') or {},
+    }
+    _rights_config_cache.update({'version': version, 'value': value})
+    return value
 
 
 def load_rules(business_date=None):
@@ -113,7 +143,7 @@ def rules_revision(business_date=None):
 
 
 def manager_excluded(name, business_date, rules=None):
-    """客户经理排除：名单项为关键字，名称完全相等或包含该关键字即排除（如「中益万雪茹」含「中益」）。"""
+    """客户经理排除：名单项为关键字，名称完全相等或包含该关键字即排除（如「示例门店甲」含「示例门店」）。"""
     rules = rules if rules is not None else load_rules()
     text = str(name or '').strip()
     if not text:

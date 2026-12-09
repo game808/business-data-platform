@@ -1,5 +1,8 @@
 {
-  "managerWhitelist": [],
+  "managerWhitelist": [
+    "示例经理甲",
+    "示例经理乙"
+  ],
   "profitRules": {
     "deductionRate": "0.06",
     "directDistributors": [
@@ -16,34 +19,17 @@
   },
   "managerExclusions": [
     {
-      "name": "刘述伟",
-      "effective": "2026-10-01"
-    },
-    {
-      "name": "中益",
-      "effective": "2026-01-01"
-    },
-    {
-      "name": "绿叶",
-      "effective": "2026-01-01"
-    },
-    {
-      "name": "圆方",
-      "effective": "2026-01-01"
-    },
-    {
-      "name": "终端公司",
-      "effective": "2026-01-01"
-    },
-    {
-      "name": "门店",
+      "name": "示例门店",
       "effective": "2026-01-01"
     }
   ],
+  "managerStoreKeywords": [
+    "门店",
+    "商家"
+  ],
   "purchaseChannelKeywords": {
     "qinghai_topup": [
-      "青海",
-      "文航"
+      "示例进货渠道"
     ]
   },
   "changchuan": {
@@ -68,14 +54,23 @@
     "河北": "13.88",
     "上海": "20.00"
   },
-  "managerStoreKeywords": [
-    "中益",
-    "绿叶",
-    "圆方",
-    "终端公司",
-    "门店"
-  ],
   "channelAliases": {
-    "山东文元数字(山东桔梗)": "山东文元"
+    "示例渠道别名": "示例渠道"
+  },
+  "rightsProducts": {
+    "sheetNames": {
+      "示例产品甲": "示例产品-甲",
+      "示例产品乙": "示例产品-乙"
+    },
+    "canonical": [
+      "示例产品-甲",
+      "示例产品-乙"
+    ],
+    "excluded": [
+      "示例测试产品"
+    ],
+    "aliases": {
+      "甲联合会员": "示例产品-甲"
+    }
   }
 }

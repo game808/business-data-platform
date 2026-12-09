@@ -1,0 +1,32 @@
+{
+  "description": "示例渠道白名单：按业务列出允许的下游渠道；上传数据时不会自动扩展。",
+  "aliases": {
+    "manager_topup": {
+      "示例别名": "示例渠道"
+    },
+    "micro_topup": {
+      "示例别名": "示例渠道"
+    },
+    "qinghai_topup": {
+      "示例别名": "示例渠道"
+    }
+  },
+  "rights_product": [
+    "示例渠道A",
+    "其他"
+  ],
+  "micro_topup": [
+    "示例渠道A",
+    "示例渠道B"
+  ],
+  "manager_topup": [
+    "示例地市"
+  ],
+  "qinghai_topup": [
+    "示例渠道A",
+    "示例渠道B"
+  ],
+  "excludedChannels": [
+    "示例排除渠道"
+  ]
+}

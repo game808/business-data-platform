@@ -19,12 +19,12 @@ from storage import get_dataset, init_storage, list_datasets, save_dataset
 from month_math import month_distance, shift_month
 
 SOURCE_URL = "https://docs.qq.com/sheet/DUGZJQWhVZUpiQUxE"
-PRODUCT_NAMES = {
-    "龙腾出行机场随心行联合会员": "山西移动-龙腾出行机场随心行联合会员",
-    "锦江荟金卡会员联合会员": "山西移动-锦江荟金卡会员联合会员",
-    # 退费表里出现过漏字的写法，归到同一产品，避免多出一条产品线
-    "江荟金卡会员联合会员": "山西移动-锦江荟金卡会员联合会员",
-}
+
+
+def product_names() -> dict:
+    """退费表里产品写法 → 正式产品名，来自配置 center 的 rightsProducts.aliases。"""
+    from business_rules import rights_product_config
+    return dict(rights_product_config()['aliases'])
 
 
 
@@ -234,7 +234,7 @@ def sync_export(path):
     mapping = infer_business_mapping(records, "rights_refund")
     schema.update({"businessType": "rights_refund", "sourceUrl": SOURCE_URL,
                    "sourceKey": SOURCE_URL, "sourceHash": digest, "sourceProvince": "山西",
-                   "productAliases": PRODUCT_NAMES, "syncMode": "browser_export_snapshot",
+                   "productAliases": product_names(), "syncMode": "browser_export_snapshot",
                    "syncedAt": datetime.now().astimezone().isoformat(timespec="seconds")})
     if mapping:
         schema.update({"mapping": mapping, "mappingVersion": 2})
@@ -244,7 +244,7 @@ def sync_export(path):
 
 def product_aliases(schema: dict) -> dict:
     """入库时记录的别名 + 内置别名；老文件缺新别名时也能归一。"""
-    return {**PRODUCT_NAMES, **((schema or {}).get('productAliases') or {})}
+    return {**product_names(), **((schema or {}).get('productAliases') or {})}
 
 
 def build_refund_summary(datasets, display_year):
