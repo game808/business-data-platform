@@ -432,6 +432,61 @@ function MicroPanel(){
  </Card>
 }
 
+
+type QinghaiSettings={rules:Record<string,unknown>&{qinghaiAmounts?:Record<string,unknown>,purchaseChannelKeywords?:Record<string,string[]>},whitelist?:Record<string,unknown>&{aliases?:Record<string,Record<string,string>>}}
+
+/** 青海话费：名称映射、金额规则、进货渠道关键词与统计豁免。 */
+function QinghaiPanel(){
+ const client=useQueryClient()
+ const query=useQuery({queryKey:['configuration'],queryFn:({signal})=>request<{version:number,settings:QinghaiSettings,effectiveFrom?:string}>('/api/configuration',signal)})
+ const [aliasText,setAliasText]=useState('')
+ const [keywords,setKeywords]=useState('')
+ const [defaultSource,setDefaultSource]=useState('')
+ const [note,setNote]=useState('')
+ const [effectiveFrom,setEffectiveFrom]=useState('')
+ const [notice,setNotice]=useState('')
+ const [busy,setBusy]=useState(false)
+ const loaded=query.data
+ useEffect(()=>{
+  if(!loaded)return
+  const aliases=loaded.settings.whitelist?.aliases?.qinghai_topup||{}
+  setAliasText(Object.entries(aliases).map(([from,to])=>`${from} = ${to}`).join('\n'))
+  setKeywords((loaded.settings.rules.purchaseChannelKeywords?.qinghai_topup||[]).join('\n'))
+  setDefaultSource(String((loaded.settings.rules.qinghaiAmounts?.defaultSource as string)||''))
+  if(loaded.effectiveFrom)setEffectiveFrom(loaded.effectiveFrom)
+ },[loaded])
+ if(query.isPending)return <p>正在读取青海话费配置…</p>
+ if(query.isError)return <p role="alert">{query.error.message}</p>
+ if(!loaded)return null
+ async function save(current:NonNullable<typeof loaded>){
+  if(!note.trim()){setNotice('请填写修改说明，便于在配置历史里追溯');return}
+  setBusy(true);setNotice('')
+  try{
+   const whitelist={...current.settings.whitelist,aliases:{...(current.settings.whitelist?.aliases||{}),qinghai_topup:Object.fromEntries(pairs(aliasText))}}
+   const settings={...current.settings,whitelist,rules:{...current.settings.rules,
+    qinghaiAmounts:{...(current.settings.rules.qinghaiAmounts||{}),defaultSource:defaultSource.trim()},
+    purchaseChannelKeywords:{...(current.settings.rules.purchaseChannelKeywords||{}),qinghai_topup:lines(keywords)}}}
+   const saved=await request<{version:number,settings:QinghaiSettings,effectiveFrom?:string}>('/api/configuration',undefined,{version:current.version,note,effectiveFrom,settings})
+   client.setQueryData(['configuration'],saved);setNotice(`已保存为新版本 V${saved.version}`);setNote('')
+  }catch(error){setNotice((error as Error).message)}finally{setBusy(false)}
+ }
+ return <Card>
+  <div className="section-heading"><div><h2>青海话费配置</h2><p>青海话费纳入全部分销商；金额规则按映射后的名称匹配，未单独设置的采用默认取数列。</p></div></div>
+  <div className="filters" style={{alignItems:'flex-start'}}>
+   <label>名称映射（每行：原名称 = 标准名称）<textarea aria-label="名称映射" rows={8} value={aliasText} onChange={event=>setAliasText(event.target.value)}/></label>
+   <label>进货渠道关键词（每行一个，命中即视为青海进货）<textarea aria-label="进货渠道关键词" rows={8} value={keywords} onChange={event=>setKeywords(event.target.value)}/></label>
+   <label>默认取数列<input aria-label="默认取数列" value={defaultSource} onChange={event=>setDefaultSource(event.target.value)} placeholder="例如 face_value"/></label>
+  </div>
+  <div className="filters" style={{marginTop:12}}>
+   <label>生效月份<input aria-label="生效月份" type="month" value={effectiveFrom} onChange={event=>setEffectiveFrom(event.target.value)}/></label>
+   <label>修改说明<input aria-label="修改说明" value={note} onChange={event=>setNote(event.target.value)} placeholder="例如：新增分销商名称映射"/></label>
+   <Button disabled={busy} onClick={()=>void save(loaded)}>保存配置</Button>
+   <span className="muted">当前版本 V{loaded.version}</span>
+  </div>
+  {notice&&<p className="operation-notice" role="status">{notice}</p>}
+ </Card>
+}
+
 export default function ConfigurationPage(){
  const search=useRouterState({select:state=>state.location.search}) as {tab?:string}
  const tab=configurationTab(search.tab)
@@ -442,5 +497,6 @@ export default function ConfigurationPage(){
  if(tab==='allocation')return <AllocationPanel/>
  if(tab==='rights')return <RightsPanel/>
  if(tab==='micro')return <MicroPanel/>
+ if(tab==='qinghai')return <QinghaiPanel/>
  return <DownstreamPanel/>
 }
