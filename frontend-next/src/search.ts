@@ -4,7 +4,7 @@ import {financeTabs} from './finance-routes'
 /** 权益产品页签（与 rights 页面内部 tab 保持一致）。 */
 const rightsTabs=['overview','refund','retention','profit']
 /** 迁移期间的新版页面：与旧看板并排对比用 */
-const rightsPreviewTabs=['overview2']
+const rightsPreviewTabs=['overview2','refund2']
 /** 话费类页面页签。 */
 const topupTabs=['month','year']
 
