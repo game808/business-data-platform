@@ -54,7 +54,7 @@ export default function RightsRefund(){
  const months=useMemo(()=>Array.from(new Set(shanxi.map(row=>row.cohortMonth))).sort().reverse(),[shanxi])
  const products=useMemo(()=>Array.from(new Set(shanxi.map(row=>String(row.product||'').trim()))).sort(),[shanxi])
  const visible=shanxi.filter(row=>(!month||row.cohortMonth===month)&&(!product||String(row.product||'').trim()===product))
- const stageSeqs=useMemo(()=>Array.from(new Set(shanxi.flatMap(row=>(row.refundStages||[]).map(stage=>seq(stage.stage))))).filter(v=>v>0).sort((a,b)=>a-b),[shanxi])
+ const stageSeqs=useMemo(()=>Array.from(new Set(visible.flatMap(row=>(row.refundStages||[]).filter(stage=>stage.status!=='not_due').map(stage=>seq(stage.stage))))).filter(v=>v>0).sort((a,b)=>a-b),[visible])
  const trend=useMemo(()=>{
   const buckets=new Map<string,number>()
   for(const row of query.data?.refunds?.rows||[])buckets.set(row.month,(buckets.get(row.month)||0)+(Number(row.amount)||0))
