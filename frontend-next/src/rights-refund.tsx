@@ -1,6 +1,7 @@
 import {useMemo,useState} from 'react'
 import {Link} from '@tanstack/react-router'
 import {useQuery} from '@tanstack/react-query'
+import {CartesianGrid,Line,LineChart,ResponsiveContainer,Tooltip,XAxis,YAxis} from 'recharts'
 import {request,num,money} from './api'
 import {Card} from './components/ui'
 import {usePeriod} from './period'
@@ -8,7 +9,11 @@ import {usePeriod} from './period'
 type Stage={stage:string,refundMonth?:string|null,refundCount?:number|null,refundRate?:number|null,refundAmount?:number|null,cumulativeRefundRate?:number|null,status?:string,refundPhoneCount?:number|null,supplementRegistrationCount?:number|null,issues?:string[]}
 type Channel={channel?:string,bookingCount?:number|null,refundCount?:number|null,refundRate?:number|null,refundAmount?:number|null,issues?:string[]}
 type Row={product:string,cohortMonth:string,bookingCount:number|null,refundCount:number|null,refundAmount:number|null,refundRate:number|null,refundForecastAmount?:number|null,refundStages?:Stage[]|null,refundChannels?:Channel[]|null,refundAsOf?:string|null}
-type Payload={cohortOverview?:{rows?:Row[]},refunds?:{asOfMonth?:string}}
+type AuditMonth={month:string,registrationCount?:number,refundAmount?:string,cumulativeAmount?:string,allowance?:string|null,excessAmount?:string|null}
+type Evidence={fileName?:string,recordNumber?:number,originalDate?:string,refundDate?:string,refundAmount?:string}
+type AuditRow={auditKey:string,phone?:string|null,product:string,cohortMonth?:string|null,bookingDates?:string[],refundMonth?:string|null,registrationCount?:number,totalAmount:string,allowance?:string|null,excessAmount?:string|null,overRefund?:boolean,issues?:string[],review?:{resolved?:boolean,note?:string}|null,evidence?:Evidence[],months?:AuditMonth[]}
+type Audit={checkedGroups?:number,overRefundGroups?:number,pendingGroups?:number,definition?:string,rows?:AuditRow[]}
+type Payload={cohortOverview?:{rows?:Row[]},refunds?:{asOfMonth?:string,rows?:{month:string,amount?:number|string}[],audit?:Audit}}
 type Forecast={products?:Record<string,{refund?:(number|null)[]}>}
 
 const tabs=[
@@ -38,6 +43,7 @@ const forecastAmount=(forecast:Forecast|undefined,row:Row)=>{
 export default function RightsRefund(){
  const search=usePeriod()
  const [month,setMonth]=useState(''),[product,setProduct]=useState(''),[expanded,setExpanded]=useState('')
+ const [status,setStatus]=useState('pending'),[auditSearch,setAuditSearch]=useState(''),[page,setPage]=useState(1)
  const query=useQuery({queryKey:['rights-refund',new Date().getFullYear()],queryFn:async({signal})=>{
   const payload=await request<{dashboards?:Record<string,Payload>}>('/api/fixed-dashboards?businessType=rights_product&year='+new Date().getFullYear(),signal)
   return payload.dashboards?.rights_product||{}
@@ -49,6 +55,28 @@ export default function RightsRefund(){
  const products=useMemo(()=>Array.from(new Set(shanxi.map(row=>String(row.product||'').trim()))).sort(),[shanxi])
  const visible=shanxi.filter(row=>(!month||row.cohortMonth===month)&&(!product||String(row.product||'').trim()===product))
  const stageSeqs=useMemo(()=>Array.from(new Set(shanxi.flatMap(row=>(row.refundStages||[]).map(stage=>seq(stage.stage))))).filter(v=>v>0).sort((a,b)=>a-b),[shanxi])
+ const trend=useMemo(()=>{
+  const buckets=new Map<string,number>()
+  for(const row of query.data?.refunds?.rows||[])buckets.set(row.month,(buckets.get(row.month)||0)+(Number(row.amount)||0))
+  return [...buckets.entries()].sort((a,b)=>a[0].localeCompare(b[0])).map(([label,amount])=>({label,amount}))
+ },[query.data])
+ const audit=query.data?.refunds?.audit
+ const auditRows=audit?.rows||[]
+ const matches=(row:AuditRow,value:string)=>{
+  const resolved=!!row.review?.resolved
+  if(value==='all')return true
+  if(value==='resolved')return resolved
+  if(resolved)return false
+  if(value==='pending')return true
+  if(value==='over')return !!row.overRefund
+  if(value==='missing')return !row.overRefund
+  return true
+ }
+ const statusFilters=[['pending','待处理'],['over','超退'],['missing','资料待核对'],['resolved','已处理'],['all','全部']] as const
+ const keyword=auditSearch.trim().toLowerCase()
+ const filtered=auditRows.filter(row=>matches(row,status)&&(!keyword||`${row.phone||''} ${row.product}`.toLowerCase().includes(keyword)))
+ const pageSize=50,pages=Math.max(1,Math.ceil(filtered.length/pageSize)),current=Math.min(page,pages)
+ const pageRows=filtered.slice((current-1)*pageSize,current*pageSize)
  if(query.isPending)return <Card><p>正在读取退费核对…</p></Card>
  if(query.isError)return <Card><p role="alert">{query.error.message}</p></Card>
  if(shanxi.length===0)return <Card><p role="alert">暂无山西产品原办理数据，请先导入山西产品办理明细。</p></Card>
@@ -56,6 +84,20 @@ export default function RightsRefund(){
   <div className="rights-navigation"><nav className="tabs" aria-label="权益产品视图">
    {tabs.map(item=><Link key={item.value} to="/rights" search={{...search,tab:item.value}} aria-current={item.value==='refund2'?'page':undefined}>{item.label}</Link>)}
   </nav></div>
+  <h2 className="section-title">趋势</h2>
+  <Card>
+   <div className="section-heading"><div><h2>退费登记金额趋势</h2><p>按退费登记月份汇总 · 单位为元</p></div></div>
+   {trend.length===0?<p className="empty-row">暂无退费登记数据</p>:
+    <div className="trend-chart-wrap"><ResponsiveContainer width="100%" height={310}>
+     <LineChart data={trend} margin={{top:12,right:16,bottom:4,left:4}}>
+      <CartesianGrid stroke="var(--line)" vertical={false}/>
+      <XAxis dataKey="label" tick={{fontSize:12,fill:'var(--muted)'}} tickLine={false} axisLine={{stroke:'var(--line)'}}/>
+      <YAxis tick={{fontSize:12,fill:'var(--muted)'}} tickLine={false} axisLine={false}/>
+      <Tooltip/>
+      <Line type="monotone" dataKey="amount" name="退费登记金额" stroke="var(--brand)" strokeWidth={2} dot={{r:2}}/>
+     </LineChart>
+    </ResponsiveContainer></div>}
+  </Card>
   <h2 className="section-title">明细</h2>
   <Card>
    <div className="section-heading"><div><h2>山西产品退费情况</h2><p>退费数据截至 {query.data?.refunds?.asOfMonth||'—'}；M1＝办理当月，各月退费率均除以原办理量，单元格下方为预测退费率。</p></div>
@@ -104,5 +146,36 @@ export default function RightsRefund(){
     })}</tbody></table></div>
    {visible.length===0?<p className="empty-row">所选筛选条件下没有批次</p>:null}
   </Card>
+  {audit?<Card>
+   <div className="refund-audit-controls refund-status-filters" role="group" aria-label="核对状态">
+    {statusFilters.map(([value,label])=><button key={value} type="button" className="refund-status-filter" aria-pressed={status===value} onClick={()=>{setStatus(value);setPage(1)}}>{label} <span>{num(auditRows.filter(row=>matches(row,value)).length,false)}</span></button>)}
+   </div>
+   <div className="refund-audit-controls"><input aria-label="搜索退费核对号码或产品" placeholder="搜索手机号或产品" value={auditSearch} onChange={event=>{setAuditSearch(event.target.value);setPage(1)}}/></div>
+   <div className="table-scroll"><table><thead><tr><th>产品 / 手机号</th><th>原办理月 / 日期</th><th>最后退费月 / 登记条数</th><th className="numeric">已退累计（元）</th><th className="numeric">可退累计（元）</th><th className="numeric">超退金额（元）</th><th>核对状态</th><th>操作</th></tr></thead>
+    <tbody>{pageRows.length===0?<tr><td colSpan={8}>{audit.checkedGroups?'当前筛选下没有记录':'导入退费明细后自动核对，原办理明细需先上传'}</td></tr>:pageRows.map(row=>{
+     const current=Number(row.excessAmount||0)
+     return <tr key={row.auditKey} className={'refund-audit-row'+(row.overRefund?' refund-audit-over':' refund-audit-pending')}>
+      <td><div className="refund-audit-identity"><span className="refund-audit-product">{row.product}</span><span className="refund-audit-phone">{row.phone||'号码无效'}</span></div></td>
+      <td>{row.cohortMonth||'待核对'}<br/><small>{(row.bookingDates||[]).join('、')||'未填写'}</small></td>
+      <td>{row.refundMonth||'待核对'}<br/><small>共 {num(row.registrationCount,false)} 条登记（含补退）</small></td>
+      <td className="numeric">{Number(row.totalAmount).toFixed(2)}</td>
+      <td className="numeric">{row.allowance==null?'待核对':Number(row.allowance).toFixed(2)}</td>
+      <td className="numeric refund-excess">{row.allowance==null?'—':current>0?'+'+current.toFixed(2):'—'}</td>
+      <td>{row.review?.resolved?'已处理':row.overRefund?'超退':'待处理'}{(row.issues||[]).length>0?<><br/><small>{(row.issues||[]).join('；')}</small></>:null}
+       {(row.evidence||[]).length>0?<details className="refund-evidence"><summary>查看核对依据</summary><div>{(row.evidence||[]).map((item,index)=><div className="refund-evidence-record" key={index}><dl>
+        <dt>登记来源</dt><dd>{item.fileName||'来源未提供'}{item.recordNumber?` · 第 ${num(item.recordNumber,false)} 条数据记录`:''}</dd>
+        <dt>登记原办理日期</dt><dd>{item.originalDate||'空值'}</dd><dt>登记退费日期</dt><dd>{item.refundDate||'空值'}</dd>
+        <dt>登记退费金额</dt><dd>{item.refundAmount||'空值'}</dd></dl></div>)}</div></details>:null}
+      </td>
+      <td><details><summary>逐月核对</summary><table><thead><tr><th>退费月</th><th>登记条数</th><th>本月退费</th><th>已退累计</th><th>可退累计</th><th>超退</th></tr></thead>
+       <tbody>{(row.months||[]).map(item=><tr key={item.month}><td>{item.month}</td><td className="numeric">{num(item.registrationCount,false)}</td><td className="numeric">{item.refundAmount??'—'}</td><td className="numeric">{item.cumulativeAmount??'—'}</td><td className="numeric">{item.allowance??'待核对'}</td><td className="numeric">{item.excessAmount??'—'}</td></tr>)}</tbody></table></details></td>
+     </tr>})}</tbody></table></div>
+   <div className="refund-audit-controls">
+    <button type="button" disabled={current===1} onClick={()=>setPage(current-1)}>上一页</button>
+    <span>第 {current} / {pages} 页 · {num(filtered.length,false)} 组记录 · 每页50组</span>
+    <button type="button" disabled={current===pages} onClick={()=>setPage(current+1)}>下一页</button>
+   </div>
+   <p className="kpi-note" style={{padding:'0 20px 16px'}}>{audit.definition}</p>
+  </Card>:null}
  </div>
 }
