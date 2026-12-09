@@ -998,3 +998,9 @@ body:has(.workspace,.account-entry) {background:var(--shell-glass-canvas) fixed}
 .configuration-page .configuration-navigation .tabs a{padding:6px 12px;border:1px solid var(--line);border-radius:var(--radius-pill);font-size:var(--text-meta);color:var(--ink2);background:var(--paper)}
 .configuration-page .configuration-navigation .tabs a[aria-current="page"]{background:var(--brand-soft);border-color:var(--brand);color:var(--ink);font-weight:var(--weight-strong)}
 .configuration-page table input,.configuration-page table select{width:100%}
+
+/* 权益产品页签导航 */
+.rights-navigation{margin:0 0 12px}
+.rights-navigation .tabs{display:flex;gap:6px;flex-wrap:wrap}
+.rights-navigation .tabs a{padding:6px 14px;border:1px solid var(--line);border-radius:var(--radius-pill);font-size:var(--text-meta);color:var(--ink2);background:var(--paper)}
+.rights-navigation .tabs a[aria-current="page"]{background:var(--brand-soft);border-color:var(--brand);color:var(--ink);font-weight:var(--weight-strong)}
