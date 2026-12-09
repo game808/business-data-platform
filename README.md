@@ -10,7 +10,17 @@
 
 ## 启动
 
-安装 Python 3，双击 `启动网页版.command`，或在项目目录运行：
+前端源码在 `frontend-next/`，构建产物 `frontend-next/dist/` **不进版本库**，首次运行前需要构建一次：
+
+```sh
+cd frontend-next
+npm install          # 首次安装依赖
+npm run build        # 生成 dist/，启动脚本依赖它
+```
+
+首次准备也可以直接运行 `./scripts/bootstrap.sh`（缺少依赖时自动安装并构建）。
+
+构建完成后，双击 `启动网页版.command`，或在项目目录运行：
 
 ```sh
 python3 -B start_web_next.py
@@ -22,7 +32,9 @@ python3 -B start_web_next.py
 python3 -B start_web_next.py --port 8766 --no-browser
 ```
 
-项目已包含前端构建结果。修改前端源码后需重新构建。服务器入口也是 `start_web_next.py`，通过 `--host` 和 `--port` 设置监听地址；外网部署需另行配置身份认证、HTTPS 和访问限制。
+
+之后修改前端源码，重新执行 `npm run build` 即可（`web/` 下的旧看板脚本是静态文件，改完刷新页面就生效，不需要构建）。
+服务器入口同样是 `start_web_next.py`，通过 `--host` 和 `--port` 设置监听地址；外网部署需另行配置身份认证、HTTPS 和访问限制。
 
 ## 登录与账号权限
 
@@ -51,7 +63,7 @@ python3 -B start_web_next.py --port 8766 --no-browser
 | 目录或文件 | 用途 |
 | --- | --- |
 | `frontend-next/src/` | 当前网页的 React + TypeScript 源码 |
-| `frontend-next/dist/` | 当前网页的构建结果，运行时需要 |
+| `frontend-next/dist/` | 网页构建产物，运行时需要；由 `npm run build` 生成，不进版本库 |
 | `web/` | 网站使用的权益、结算、配置、凭证和共享样式模块 |
 | `start_web_next.py` | 唯一启动入口 |
 | `app.py`、`web_next.py` | HTTP 服务与网页路由 |

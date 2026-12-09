@@ -24,7 +24,14 @@ def main():
     args=parser.parse_args()
     root=Path(__file__).parent
     if not (root/'frontend-next'/'dist'/'index.html').is_file():
-        raise SystemExit('请先构建 frontend-next，再启动平台。')
+        raise SystemExit(
+            '前端构建产物缺失：frontend-next/dist/index.html 不存在。\n'
+            '请在项目目录执行一次构建后重新启动：\n'
+            '  cd frontend-next\n'
+            '  npm install     # 首次需要\n'
+            '  npm run build\n'
+            '（构建产物不进版本库，克隆或清理后都需要重新构建。）'
+        )
     if frontend_is_stale(root):
         print('提示：frontend-next/src 比 dist 构建产物新，当前打开的是旧界面。',file=sys.stderr,flush=True)
         print('      请先执行 cd frontend-next && npm run build，再重启本服务。',file=sys.stderr,flush=True)
