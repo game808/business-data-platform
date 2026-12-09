@@ -17,8 +17,6 @@ export function configurationTab(tab: string | undefined): ConfigurationTab {
 }
 
 /** 已迁到 React 的配置页签；其余仍由旧配置页（iframe）承载。 */
-export function isReactConfiguration(_tab: ConfigurationTab) {
- // 暂未启用：首次进入 /configuration 时 query 会被丢弃，导致页签判断失效；
- // 待修复路由后再逐个打开 migrated 页签。
- return false
+export function isReactConfiguration(tab: ConfigurationTab) {
+ return tab === 'forecast'
 }

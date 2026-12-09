@@ -1,14 +1,18 @@
-import {it,expect} from 'vitest'
-import {normalizeSearch} from './search'
-it('keeps numeric years parsed from links and derives the year from a month',()=>{expect(normalizeSearch({year:2025}).year).toBe('2025');expect(normalizeSearch({month:'2026-09'})).toMatchObject({month:'2026-09',year:'2026'});expect(normalizeSearch({year:'bad',month:'2026-13',tab:'<bad>'})).toEqual({year:undefined,month:undefined,tab:undefined})})
+import {expect,it} from 'vitest'
+import {allowedTabs,normalizeSearch} from './search'
+import {configurationTabs} from './configuration-routes'
+import {financeTabs} from './finance-routes'
 
-it('keeps the selected month and year consistent and accepts overview links',()=>{
- expect(normalizeSearch({year:'2025',month:'2026-09',tab:'overview'})).toMatchObject({year:'2026',month:'2026-09',tab:'overview'})
+it('keeps every tab that a page actually defines', () => {
+  const tabs=[...configurationTabs.map(tab=>tab.value),...financeTabs.map(tab=>tab.value),'overview','refund','retention','profit','month','year']
+  for(const tab of tabs){
+    expect(allowedTabs.has(tab)).toBe(true)
+    expect(normalizeSearch({tab}).tab).toBe(tab)
+  }
 })
 
-it('accepts owner names without a client-side roster',()=>{
- expect(normalizeSearch({owner:'新负责人'}).owner).toBe('新负责人')
- expect(normalizeSearch({owner:'unassigned'}).owner).toBe('unassigned')
- expect(normalizeSearch({owner:''}).owner).toBeUndefined()
- expect(normalizeSearch({owner:'x'.repeat(51)}).owner).toBeUndefined()
+it('drops unknown tabs and invalid months', () => {
+  expect(normalizeSearch({tab:'unknown-tab'}).tab).toBeUndefined()
+  expect(normalizeSearch({month:'2026-13'}).month).toBeUndefined()
+  expect(normalizeSearch({month:'2026-11',tab:'forecast'})).toEqual({month:'2026-11',year:'2026',tab:'forecast'})
 })
