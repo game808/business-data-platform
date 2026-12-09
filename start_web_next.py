@@ -30,7 +30,8 @@ def warm_dashboards():
         warmed = 0
         time.sleep(3)  # 先让服务能响应健康检查
         try:
-            for business in ('rights_product', 'qinghai_topup', 'micro_topup', 'manager_topup'):
+            # 只预热最常用的权益看板；话费类看板计算很重（青海约 26s），改为首次访问时再算
+            for business in ('rights_product',):
                 try:
                     app._cached_latest_dashboard(business, year)
                     warmed += 1

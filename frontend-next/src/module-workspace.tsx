@@ -1,4 +1,5 @@
 import {financeTab,isReactFinance} from './finance-routes'
+import {configurationTab,isReactConfiguration} from './configuration-routes'
 import {useFinanceMonth} from './period'
 import {useEffect,useRef,useState,lazy,Suspense} from 'react'
 import {createPortal} from 'react-dom'
@@ -16,7 +17,7 @@ const modules:Record<string,{title:string,url:string}>={
 export function ModuleWorkspaces({theme,readOnly,refreshVersion}:{theme:"light"|"dark",readOnly:boolean,refreshVersion:number}){
  const path=useRouterState({select:s=>s.location.pathname}),search=useRouterState({select:s=>s.location.search}) as {year?:string,month?:string,tab?:string,entity?:string},navigate=useNavigate(),client=useQueryClient()
  const financeMonth=useFinanceMonth()
- const showEmbeddedModule=Boolean(modules[path])&&(path!=='/finance'||!isReactFinance(financeTab(search.tab)))&&!(path==='/rights'&&search.tab==='profit')
+ const showEmbeddedModule=Boolean(modules[path])&&(path!=='/finance'||!isReactFinance(financeTab(search.tab)))&&(path!=='/configuration'||!isReactConfiguration(configurationTab(search.tab)))&&!(path==='/rights'&&search.tab==='profit')
  const [visited,setVisited]=useState<Record<string,string>>({}),[ready,setReady]=useState<Record<string,boolean>>({}),[dirty,setDirty]=useState<Record<string,boolean>>({}),[notice,setNotice]=useState(''),[confirm,setConfirm]=useState(false),[stale,setStale]=useState<Record<string,boolean>>({}),[download,setDownload]=useState<{url:string,name:string,key:string}>()
  const unsaved=Object.values(dirty).some(Boolean)
  useBlocker({disabled:!unsaved,shouldBlockFn:()=>{if(window.confirm('当前模块有未保存的修改，离开后将丢失，仍要离开？')){setDirty({});return false}return true}})
