@@ -28,12 +28,14 @@ export default function RightsOverview(){
     <div className="finance-kpi"><span>退费金额合计</span><strong>{money(totals.refund)}</strong></div>
    </div>
    {visible.length===0?<p className="empty-row">所选范围暂无批次数据</p>:
-    <div className="table-scroll"><table><thead><tr><th>产品</th><th>办理批次</th><th className="numeric">办理量</th><th className="numeric">留存量</th><th>留存月份</th><th className="numeric">留存率</th><th className="numeric">退费笔数</th><th className="numeric">退费金额（元）</th><th className="numeric">退费率</th></tr></thead>
-     <tbody>{visible.map(row=><tr key={row.product+row.cohortMonth}>
-      <td>{row.product}</td><td>{row.cohortMonth}</td><td className="numeric">{num(row.bookingCount,true)}</td>
-      <td className="numeric">{num(row.retainedCount,true)}</td><td>{row.retentionMonth||'—'}</td><td className="numeric">{percent(row.retentionRate)}</td>
-      <td className="numeric">{num(row.refundCount,true)}</td><td className="numeric">{money(row.refundAmount)}</td><td className="numeric">{percent(row.refundRate)}</td>
-     </tr>)}</tbody></table></div>}
+    <div className="table-scroll"><table><thead><tr><th>产品</th><th>办理批次</th><th className="numeric">办理量</th><th className="numeric">留存量</th><th className="numeric">留存率</th></tr></thead>
+    <tbody>{visible.map(row=><tr key={row.product+row.cohortMonth}>
+     <td>{row.product}</td><td>{row.cohortMonth}</td>
+     <td className="numeric">{num(row.bookingCount,true)}</td>
+     <td className="numeric">{num(row.retainedCount,true)}</td>
+     <td className="numeric">{percent(row.retentionRate)}</td>
+    </tr>)}</tbody></table></div>}
+   <p className="muted">留存量与留存率为办理次月的观测值；未上传次月留存数据的批次显示「—」。</p>
   </Card>
  </>
 }
