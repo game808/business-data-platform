@@ -984,3 +984,17 @@ body:has(.workspace,.account-entry) {background:var(--shell-glass-canvas) fixed}
 .finance-kpi+.finance-kpi{margin-left:0}
 
 /* 首页权益卡片：产品行数受限，避免把整行栅格拉高 */
+
+/* 配置中心：表单统一为「标签在上、控件在下」的两列网格 */
+.configuration-page .filters{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:14px;align-items:end}
+.configuration-page .filters>label{display:flex;flex-direction:column;gap:6px;font-size:var(--text-meta);color:var(--muted);min-width:0}
+.configuration-page .filters input:not([type="checkbox"]),.configuration-page .filters select{width:100%;min-height:var(--control-touch)}
+.configuration-page .filters textarea{width:100%;min-height:132px;padding:8px 10px;line-height:1.6;font:inherit;font-size:var(--text-meta);border:1px solid var(--line);border-radius:var(--radius-sm);background:var(--paper);color:var(--ink);resize:vertical}
+.configuration-page .filters textarea:focus-visible{outline:2px solid var(--brand);outline-offset:1px}
+.configuration-page .filters .button{justify-self:start;min-height:var(--control-touch)}
+.configuration-page .filters>span.muted{align-self:center}
+.configuration-page .configuration-navigation{margin:0 0 12px}
+.configuration-page .configuration-navigation .tabs{display:flex;gap:6px;flex-wrap:wrap}
+.configuration-page .configuration-navigation .tabs a{padding:6px 12px;border:1px solid var(--line);border-radius:var(--radius-pill);font-size:var(--text-meta);color:var(--ink2);background:var(--paper)}
+.configuration-page .configuration-navigation .tabs a[aria-current="page"]{background:var(--brand-soft);border-color:var(--brand);color:var(--ink);font-weight:var(--weight-strong)}
+.configuration-page table input,.configuration-page table select{width:100%}

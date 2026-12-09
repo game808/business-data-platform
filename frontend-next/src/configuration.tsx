@@ -551,10 +551,10 @@ export default function ConfigurationPage(){
  const search=useRouterState({select:state=>state.location.search}) as {tab?:string}
  const tab=configurationTab(search.tab)
  if(!isReactConfiguration(tab))return null
- return <>
+ return <div className="configuration-page">
   <ConfigurationNavigation/>
   {renderPanel(tab)}
- </>
+ </div>
 }
 
 function renderPanel(tab: ConfigurationTab){
