@@ -380,6 +380,9 @@ function MicroPanel(){
  const [ownerText,setOwnerText]=useState('')
  const [deduction,setDeduction]=useState('')
  const [profitExcluded,setProfitExcluded]=useState('')
+ const [directDistributors,setDirectDistributors]=useState('')
+ const [directKeywords,setDirectKeywords]=useState('')
+ const [qinghaiExempt,setQinghaiExempt]=useState(false)
  const [note,setNote]=useState('')
  const [effectiveFrom,setEffectiveFrom]=useState('')
  const [notice,setNotice]=useState('')
@@ -393,6 +396,10 @@ function MicroPanel(){
   setOwnerText(Object.entries(loaded.settings.ownerAssignments?.micro_topup||{}).map(([channel,owner])=>`${channel} = ${owner}`).join('\n'))
   setDeduction(String((loaded.settings.rules.profitRules?.deductionRate as string)||''))
   setProfitExcluded(((loaded.settings.rules.profitRules?.profitExcludedDistributors as string[])||[]).join('\n'))
+  const profitRules=loaded.settings.rules.profitRules||{}
+  setDirectDistributors(((profitRules.directDistributors as string[])||[]).join('\n'))
+  setDirectKeywords(((profitRules.directChannelKeywords as string[])||[]).join('\n'))
+  setQinghaiExempt(profitRules.qinghaiExempt === true)
   if(loaded.effectiveFrom)setEffectiveFrom(loaded.effectiveFrom)
  },[loaded])
  if(query.isPending)return <p>正在读取小额话费配置…</p>
@@ -407,7 +414,7 @@ function MicroPanel(){
     microExcludedDistributors:lines(excludedText)}
    const settings={...current.settings,whitelist,
     ownerAssignments:{...(current.settings.ownerAssignments||{}),micro_topup:Object.fromEntries(pairs(ownerText))},
-    rules:{...current.settings.rules,profitRules:{...(current.settings.rules.profitRules||{}),deductionRate:deduction.trim(),profitExcludedDistributors:lines(profitExcluded)}}}
+    rules:{...current.settings.rules,profitRules:{...(current.settings.rules.profitRules||{}),deductionRate:deduction.trim(),profitExcludedDistributors:lines(profitExcluded),directDistributors:lines(directDistributors),directChannelKeywords:lines(directKeywords),qinghaiExempt}}}
    const saved=await request<{version:number,settings:MicroSettings,effectiveFrom?:string}>('/api/configuration',undefined,{version:current.version,note,effectiveFrom,settings})
    client.setQueryData(['configuration'],saved);setNotice(`已保存为新版本 V${saved.version}`);setNote('')
   }catch(error){setNotice((error as Error).message)}finally{setBusy(false)}
@@ -422,6 +429,9 @@ function MicroPanel(){
   <div className="filters" style={{alignItems:'flex-start',marginTop:12}}>
    <label>扣减比例（如 0.06）<input aria-label="扣减比例" value={deduction} onChange={event=>setDeduction(event.target.value)}/></label>
    <label>利润排除分销商（每行一个）<textarea aria-label="利润排除分销商" rows={3} value={profitExcluded} onChange={event=>setProfitExcluded(event.target.value)}/></label>
+   <label>直营分销商（每行一个）<textarea aria-label="直营分销商" rows={3} value={directDistributors} onChange={event=>setDirectDistributors(event.target.value)}/></label>
+   <label>直营渠道关键词（每行一个）<textarea aria-label="直营渠道关键词" rows={3} value={directKeywords} onChange={event=>setDirectKeywords(event.target.value)}/></label>
+   <label className="config-checkbox"><input type="checkbox" checked={qinghaiExempt} onChange={event=>setQinghaiExempt(event.target.checked)}/>青海话费计入利润时豁免</label>
   </div>
   <div className="filters" style={{marginTop:12}}>
    <label>生效月份<input aria-label="生效月份" type="month" value={effectiveFrom} onChange={event=>setEffectiveFrom(event.target.value)}/></label>
@@ -443,6 +453,7 @@ function QinghaiPanel(){
  const [aliasText,setAliasText]=useState('')
  const [keywords,setKeywords]=useState('')
  const [defaultSource,setDefaultSource]=useState('')
+ const [distributorRules,setDistributorRules]=useState('')
  const [note,setNote]=useState('')
  const [effectiveFrom,setEffectiveFrom]=useState('')
  const [notice,setNotice]=useState('')
@@ -454,6 +465,8 @@ function QinghaiPanel(){
   setAliasText(Object.entries(aliases).map(([from,to])=>`${from} = ${to}`).join('\n'))
   setKeywords((loaded.settings.rules.purchaseChannelKeywords?.qinghai_topup||[]).join('\n'))
   setDefaultSource(String((loaded.settings.rules.qinghaiAmounts?.defaultSource as string)||''))
+  const overrides=(loaded.settings.rules.qinghaiAmounts?.distributors as {name?:string,source?:string}[])||[]
+  setDistributorRules(overrides.map(item=>`${item.name||''} = ${item.source||''}`).join('\n'))
   if(loaded.effectiveFrom)setEffectiveFrom(loaded.effectiveFrom)
  },[loaded])
  if(query.isPending)return <p>正在读取青海话费配置…</p>
@@ -465,7 +478,7 @@ function QinghaiPanel(){
   try{
    const whitelist={...current.settings.whitelist,aliases:{...(current.settings.whitelist?.aliases||{}),qinghai_topup:Object.fromEntries(pairs(aliasText))}}
    const settings={...current.settings,whitelist,rules:{...current.settings.rules,
-    qinghaiAmounts:{...(current.settings.rules.qinghaiAmounts||{}),defaultSource:defaultSource.trim()},
+    qinghaiAmounts:{...(current.settings.rules.qinghaiAmounts||{}),defaultSource:defaultSource.trim(),distributors:pairs(distributorRules).map(([name,source])=>({name,source}))},
     purchaseChannelKeywords:{...(current.settings.rules.purchaseChannelKeywords||{}),qinghai_topup:lines(keywords)}}}
    const saved=await request<{version:number,settings:QinghaiSettings,effectiveFrom?:string}>('/api/configuration',undefined,{version:current.version,note,effectiveFrom,settings})
    client.setQueryData(['configuration'],saved);setNotice(`已保存为新版本 V${saved.version}`);setNote('')
@@ -477,6 +490,7 @@ function QinghaiPanel(){
    <label>名称映射（每行：原名称 = 标准名称）<textarea aria-label="名称映射" rows={8} value={aliasText} onChange={event=>setAliasText(event.target.value)}/></label>
    <label>进货渠道关键词（每行一个，命中即视为青海进货）<textarea aria-label="进货渠道关键词" rows={8} value={keywords} onChange={event=>setKeywords(event.target.value)}/></label>
    <label>默认取数列<input aria-label="默认取数列" value={defaultSource} onChange={event=>setDefaultSource(event.target.value)} placeholder="例如 face_value"/></label>
+   <label>分销商单独口径（每行：分销商 = 取数列）<textarea aria-label="分销商单独口径" rows={5} value={distributorRules} onChange={event=>setDistributorRules(event.target.value)}/></label>
   </div>
   <div className="filters" style={{marginTop:12}}>
    <label>生效月份<input aria-label="生效月份" type="month" value={effectiveFrom} onChange={event=>setEffectiveFrom(event.target.value)}/></label>
