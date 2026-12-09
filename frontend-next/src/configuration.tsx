@@ -364,6 +364,74 @@ function RightsPanel(){
  </Card>
 }
 
+
+type MicroSettings={rules:Record<string,unknown>&{profitRules?:Record<string,unknown>},whitelist?:Record<string,unknown>&{aliases?:Record<string,Record<string,string>>,microExcludedDistributors?:string[]},ownerAssignments?:Record<string,Record<string,string>>}
+
+const lines=(text:string)=>text.split(/[\n、,]+/).map(item=>item.trim()).filter(Boolean)
+const pairs=(text:string)=>lines(text).map(line=>line.split(/=|:|=>/).map(item=>item.trim())).filter(parts=>parts.length>=2&&parts[0]).map(parts=>[parts[0],parts.slice(1).join('=')] as [string,string])
+
+/** 小额话费：名称映射、排除分销商、负责人归属与利润规则。 */
+function MicroPanel(){
+ const client=useQueryClient()
+ const query=useQuery({queryKey:['configuration'],queryFn:({signal})=>request<{version:number,settings:MicroSettings,effectiveFrom?:string}>('/api/configuration',signal)})
+ const [aliasText,setAliasText]=useState('')
+ const [excludedText,setExcludedText]=useState('')
+ const [ownerText,setOwnerText]=useState('')
+ const [deduction,setDeduction]=useState('')
+ const [profitExcluded,setProfitExcluded]=useState('')
+ const [note,setNote]=useState('')
+ const [effectiveFrom,setEffectiveFrom]=useState('')
+ const [notice,setNotice]=useState('')
+ const [busy,setBusy]=useState(false)
+ const loaded=query.data
+ useEffect(()=>{
+  if(!loaded)return
+  const aliases=loaded.settings.whitelist?.aliases?.micro_topup||{}
+  setAliasText(Object.entries(aliases).map(([from,to])=>`${from} = ${to}`).join('\n'))
+  setExcludedText((loaded.settings.whitelist?.microExcludedDistributors||[]).join('\n'))
+  setOwnerText(Object.entries(loaded.settings.ownerAssignments?.micro_topup||{}).map(([channel,owner])=>`${channel} = ${owner}`).join('\n'))
+  setDeduction(String((loaded.settings.rules.profitRules?.deductionRate as string)||''))
+  setProfitExcluded(((loaded.settings.rules.profitRules?.profitExcludedDistributors as string[])||[]).join('\n'))
+  if(loaded.effectiveFrom)setEffectiveFrom(loaded.effectiveFrom)
+ },[loaded])
+ if(query.isPending)return <p>正在读取小额话费配置…</p>
+ if(query.isError)return <p role="alert">{query.error.message}</p>
+ if(!loaded)return null
+ async function save(current:NonNullable<typeof loaded>){
+  if(!note.trim()){setNotice('请填写修改说明，便于在配置历史里追溯');return}
+  setBusy(true);setNotice('')
+  try{
+   const whitelist={...current.settings.whitelist,
+    aliases:{...(current.settings.whitelist?.aliases||{}),micro_topup:Object.fromEntries(pairs(aliasText))},
+    microExcludedDistributors:lines(excludedText)}
+   const settings={...current.settings,whitelist,
+    ownerAssignments:{...(current.settings.ownerAssignments||{}),micro_topup:Object.fromEntries(pairs(ownerText))},
+    rules:{...current.settings.rules,profitRules:{...(current.settings.rules.profitRules||{}),deductionRate:deduction.trim(),profitExcludedDistributors:lines(profitExcluded)}}}
+   const saved=await request<{version:number,settings:MicroSettings,effectiveFrom?:string}>('/api/configuration',undefined,{version:current.version,note,effectiveFrom,settings})
+   client.setQueryData(['configuration'],saved);setNotice(`已保存为新版本 V${saved.version}`);setNote('')
+  }catch(error){setNotice((error as Error).message)}finally{setBusy(false)}
+ }
+ return <Card>
+  <div className="section-heading"><div><h2>小额话费配置</h2><p>名称映射把上传文件里的不同写法归到同一个分销商；排除名单不参与统计；负责人归属用于看板筛选。</p></div></div>
+  <div className="filters" style={{alignItems:'flex-start'}}>
+   <label>名称映射（每行：原名称 = 标准名称）<textarea aria-label="名称映射" rows={6} value={aliasText} onChange={event=>setAliasText(event.target.value)}/></label>
+   <label>排除分销商（每行一个）<textarea aria-label="排除分销商" rows={6} value={excludedText} onChange={event=>setExcludedText(event.target.value)}/></label>
+   <label>负责人归属（每行：渠道 = 负责人）<textarea aria-label="负责人归属" rows={6} value={ownerText} onChange={event=>setOwnerText(event.target.value)}/></label>
+  </div>
+  <div className="filters" style={{alignItems:'flex-start',marginTop:12}}>
+   <label>扣减比例（如 0.06）<input aria-label="扣减比例" value={deduction} onChange={event=>setDeduction(event.target.value)}/></label>
+   <label>利润排除分销商（每行一个）<textarea aria-label="利润排除分销商" rows={3} value={profitExcluded} onChange={event=>setProfitExcluded(event.target.value)}/></label>
+  </div>
+  <div className="filters" style={{marginTop:12}}>
+   <label>生效月份<input aria-label="生效月份" type="month" value={effectiveFrom} onChange={event=>setEffectiveFrom(event.target.value)}/></label>
+   <label>修改说明<input aria-label="修改说明" value={note} onChange={event=>setNote(event.target.value)} placeholder="例如：新增分销商名称映射"/></label>
+   <Button disabled={busy} onClick={()=>void save(loaded)}>保存配置</Button>
+   <span className="muted">当前版本 V{loaded.version}</span>
+  </div>
+  {notice&&<p className="operation-notice" role="status">{notice}</p>}
+ </Card>
+}
+
 export default function ConfigurationPage(){
  const search=useRouterState({select:state=>state.location.search}) as {tab?:string}
  const tab=configurationTab(search.tab)
@@ -373,5 +441,6 @@ export default function ConfigurationPage(){
  if(tab==='penalties')return <PenaltiesPanel/>
  if(tab==='allocation')return <AllocationPanel/>
  if(tab==='rights')return <RightsPanel/>
+ if(tab==='micro')return <MicroPanel/>
  return <DownstreamPanel/>
 }
