@@ -1,0 +1,17 @@
+<!doctype html>
+<html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>结算中心</title><link rel="icon" type="image/svg+xml" href="/next/platform-icon.svg">
+<link rel="stylesheet" href="/theme.css"><link rel="stylesheet" href="/settlement.css">
+<div id="message" role="status"></div>
+<div id="ledgerStatus" class="ledger-status" role="status" aria-live="polite" hidden></div>
+<div class="toolbar"><div class="actions settlement-period-actions"><input id="month" type="month" aria-label="结算月份"><button id="load">加载月份</button><button id="saveDraft">保存草稿</button><button id="confirmLedger" class="primary">确认本月核算</button></div><label>已保存月份<select id="savedMonths"><option value="">选择已保存月份</option></select></label></div>
+<div id="metrics" class="metrics"></div>
+<section class="card"><div class="toolbar"><h2>上游产品结算与回款</h2><div class="actions"><button id="syncCounts">同步计费人数（新增＋留存）</button><button id="addProduct">添加产品</button></div></div><div id="products" class="scroll"></div>
+<p id="hiddenColumnsNote" class="muted" role="note" hidden></p></section>
+<section class="card"><div class="toolbar"><h2>推广费用与其他费用</h2><button id="addCost"><svg class="ui-icon" aria-hidden="true" focusable="false"><use href="/icons.svg#icon-plus"/></svg> 添加费用</button></div><div id="costs" class="scroll"></div></section>
+<section class="card"><div class="toolbar"><h2>开票与回款记录</h2><button id="addEvent"><svg class="ui-icon" aria-hidden="true" focusable="false"><use href="/icons.svg#icon-plus"/></svg> 登记开票 / 回款</button></div><div id="events" class="scroll"></div></section>
+<dialog id="confirmDialog" aria-labelledby="confirmTitle"><form method="dialog"><h2 id="confirmTitle">确认本月核算</h2><p id="confirmSummary" class="muted"></p><p class="muted">确认后会把本月标记为「已确认核算」并记录确认时间；仍可重新打开修改。</p><div class="actions"><button type="button" id="cancelConfirm">再核对一下</button><button type="submit" class="primary" id="submitConfirm">确认核算</button></div></form></dialog>
+<dialog id="editor"><form id="entryForm"><h2 id="editorTitle"></h2><div id="fields" class="formgrid"></div><div class="actions"><button type="button" id="cancel">取消</button><button type="submit" class="primary">保存到本月草稿</button></div></form></dialog>
+<dialog id="viewer"><div class="toolbar"><h2>凭证预览</h2><button id="closePreview">关闭</button></div><iframe id="preview" title="凭证预览"></iframe><p><a id="download" target="_blank" rel="noopener">在新窗口查看 / 下载</a></p></dialog>
+<script defer src="/settlement-hooks.js"></script><script defer src="/table-a11y.js"></script>
+<script defer src="/settlement-core.js"></script><script defer src="/settlement-enhancements.js"></script><script defer src="/settlement-layout.js"></script><script defer src="/settlement-penalty-hooks.js"></script><script defer src="/settlement-views.js"></script><script defer src="/settlement-start.js"></script></html>

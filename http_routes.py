@@ -22,6 +22,9 @@ from statement_export import upstream_statement_filename
 
 
 def handle_settlement_get(handler, parsed) -> bool:
+    if parsed.path == '/configuration':
+        handler._send(200, (app.WEB_ROOT / 'configuration.html').read_bytes(), 'text/html; charset=utf-8')
+        return True
     if parsed.path == '/api/ui-info':
         from owner_assignments import options as owner_options
         handler._json(200, {'preview': False, 'migratedRoutes': ['home', 'qinghai', 'micro', 'manager', 'rights', 'configuration', 'upload', 'history', 'business'], 'businessTypes': list(app.DASHBOARD_TYPES), 'ownerOptions': owner_options()})
@@ -38,6 +41,15 @@ def handle_settlement_get(handler, parsed) -> bool:
     if parsed.path == '/api/configuration':
         handler._json(200, app.configuration.view(app.parse_qs(parsed.query).get('month', [None])[0]))
         return True
+    if parsed.path == '/finance-center':
+        query = app.parse_qs(parsed.query)
+        if query.get('next') == ['1']:
+            handler._send(200, (app.WEB_ROOT / 'finance-center.html').read_bytes(), 'text/html; charset=utf-8')
+        else:
+            search = app.urlencode({key: query[key][0] for key in ('month', 'tab') if key in query})
+            location = '/next/#/finance' + ('?' + search if search else '')
+            handler._send(302, b'', 'text/plain', {'Location': location})
+        return True
     if parsed.path.startswith('/api/finance/'):
         import finance_center
         q = app.parse_qs(parsed.query)
@@ -49,6 +61,21 @@ def handle_settlement_get(handler, parsed) -> bool:
             handler._json(200, finance_center.version(q.get('month',[''])[0], q.get('version',[''])[0]))
         else:
             handler._error(404, '未找到财务接口')
+        return True
+    if parsed.path == '/settlement':
+        handler._send(200, (app.WEB_ROOT / 'settlement.html').read_bytes(), 'text/html; charset=utf-8')
+        return True
+    if parsed.path == '/settlement-enhancements.js':
+        handler._send(200, (app.WEB_ROOT / 'settlement-enhancements.js').read_bytes(), 'application/javascript; charset=utf-8')
+        return True
+    if parsed.path == '/settlement-layout.js':
+        handler._send(200, (app.WEB_ROOT / 'settlement-layout.js').read_bytes(), 'application/javascript; charset=utf-8')
+        return True
+    if parsed.path == '/settlement-statements':
+        handler._send(200, (app.WEB_ROOT / 'settlement-statements.html').read_bytes(), 'text/html; charset=utf-8')
+        return True
+    if parsed.path == '/settlement-preview':
+        handler._send(200, (app.WEB_ROOT / 'settlement-preview.html').read_bytes(), 'text/html; charset=utf-8')
         return True
     if parsed.path == '/api/settlement/statements':
         selected = app.settlement.valid_month(app.parse_qs(parsed.query).get('month', [app.date.today().strftime('%Y-%m')])[0])
@@ -101,22 +128,22 @@ def handle_settlement_get(handler, parsed) -> bool:
         handler._send(200, content, 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
                    {'Content-Disposition': "attachment; filename=upstream_statement.xlsx; filename*=UTF-8''"+app.quote(upstream_statement_filename(month), safe='')})
         return True
+    if parsed.path == '/settlement-prices':
+        handler._send(200, (app.WEB_ROOT / 'settlement-prices.html').read_bytes(), 'text/html; charset=utf-8')
+        return True
+    if parsed.path == '/settlement-penalties':
+        handler._send(200, (app.WEB_ROOT / 'settlement-penalties.html').read_bytes(), 'text/html; charset=utf-8')
+        return True
     if parsed.path == '/api/settlement/prices':
         year = int(app.parse_qs(parsed.query).get('year', [str(app.date.today().year)])[0])
-        # pairs 需要重算当年看板（毫秒级缓存命中、冷缓存十几秒）；调用方不需要时用 pairs=0 跳过
-        want_pairs = app.parse_qs(parsed.query).get('pairs', ['1'])[0] != '0'
-        pairs = []
-        if want_pairs:
-            dashboard = app._cached_latest_dashboard('rights_product', year) or {}
-            pairs = sorted({(r['distributor'], r['product']) for r in dashboard.get('rightsDailyFilterRows', []) if r['distributor'] != '其他'})
+        dashboard = app._cached_latest_dashboard('rights_product', year) or {}
+        pairs = sorted({(r['distributor'], r['product']) for r in dashboard.get('rightsDailyFilterRows', []) if r['distributor'] != '其他'})
         handler._json(200, {'prices': app.settlement.list_prices(), 'deletedPrices': app.settlement.deleted_prices(), 'pairs': pairs})
         return True
     if parsed.path == '/api/settlement/penalties':
         records = app.rights_penalties.list_records()
         year = int(app.parse_qs(parsed.query).get('year', [str(app.date.today().year)])[0])
-        # lists=0 时不重算看板，产品/渠道仅来自已有记录与价格表（毫秒级）
-        want_lists = app.parse_qs(parsed.query).get('lists', ['1'])[0] != '0'
-        dashboard = (app._cached_latest_dashboard('rights_product', year) or {}) if want_lists else {}
+        dashboard = app._cached_latest_dashboard('rights_product', year) or {}
         rows = dashboard.get('rightsDailyFilterRows', [])
         handler._json(200, {'records': records, 'products': sorted(set(app.product_names().values()) | {r['product'] for r in records} | {r['product'] for r in rows} | {r['product'] for r in app.settlement.list_prices()}),
                          'channels': sorted({r['distributor'] for r in rows if r['distributor'] != '其他'} | {r['channel'] for r in app.settlement.list_prices()})})

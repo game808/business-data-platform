@@ -803,7 +803,7 @@ body:has(.workspace,.account-entry) {background:var(--shell-glass-canvas) fixed}
 .profit-pending-cost{display:inline-block;border:0;background:transparent;padding:0;font:inherit;font-variant-numeric:tabular-nums;color:inherit;text-align:right;cursor:pointer}.profit-sheet .profit-pending-cost small{color:var(--warning-text);font-size:10px}.profit-pending-cost:hover{text-decoration:underline}
 .profit-kpis.profit-actual-kpis{grid-template-columns:repeat(6,minmax(0,1fr))}@media(max-width:1100px){.profit-kpis.profit-actual-kpis{grid-template-columns:repeat(2,minmax(0,1fr))}}
 
-.rights-product-list{display:flex;flex-direction:column;border-top:1px solid var(--line);padding:4px 0}.rights-product-row{display:grid;grid-template-columns:minmax(0,7.5rem) minmax(0,1fr) minmax(0,1fr) minmax(0,1.1fr);gap:10px;align-items:baseline;padding:6px 0}.rights-product-row+.rights-product-row{border-top:1px solid var(--line)}.rights-product-name{min-width:0;font-size:var(--text-body);font-weight:var(--weight-strong);color:var(--ink);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.rights-product-metric{display:inline-flex;align-items:baseline;gap:4px;min-width:0;font-size:var(--text-meta);font-variant-numeric:tabular-nums;color:var(--ink);white-space:nowrap}.rights-product-metric em{font-style:normal;color:var(--muted);font-size:var(--text-meta)}.rights-product-metric b{font-weight:var(--weight-strong);font-size:var(--text-body)}.rights-product-metric b.positive{color:var(--trend-up)}.rights-product-metric b.negative{color:var(--trend-down)}.rights-product-metric.is-profit{text-align:right;justify-content:flex-end}.rights-product-metric.is-profit b{font-size:var(--text-section);letter-spacing:-.02em}
+.rights-product-list{display:flex;flex-direction:column;border-top:1px solid var(--line);padding:4px 0}.rights-product-row{display:grid;grid-template-columns:64px repeat(3,minmax(0,1fr));gap:8px;align-items:baseline;padding:8px 0}.rights-product-row+.rights-product-row{border-top:1px solid var(--line)}.rights-product-name{font-size:var(--text-body);font-weight:var(--weight-strong);color:var(--ink);white-space:nowrap}.rights-product-metric{display:inline-flex;align-items:baseline;gap:4px;min-width:0;font-size:var(--text-meta);font-variant-numeric:tabular-nums;color:var(--ink);white-space:nowrap}.rights-product-metric em{font-style:normal;color:var(--muted);font-size:var(--text-meta)}.rights-product-metric b{font-weight:var(--weight-strong);font-size:var(--text-body)}.rights-product-metric b.positive{color:var(--trend-up)}.rights-product-metric b.negative{color:var(--trend-down)}.rights-product-metric.is-profit{text-align:right;justify-content:flex-end}.rights-product-metric.is-profit b{font-size:var(--text-section);letter-spacing:-.02em}
 .table-scroll{max-height:min(72vh,720px)}
 .table-scroll thead th{position:sticky;top:0;z-index:2;background:var(--paper)}
 
@@ -971,36 +971,3 @@ body:has(.workspace,.account-entry) {background:var(--shell-glass-canvas) fixed}
 .sidebar-account{flex:none;margin-top:auto}
 .sidebar:has(+ .workspace .home-overview) > *{flex-shrink:0}
 .sidebar:has(+ .workspace .home-overview) > .sidebar-groups{flex-shrink:1}
-
-/* 结算中心 React 页：上游应收汇总卡片 */
-.finance-kpis{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin:0 0 12px}
-.finance-kpi{padding:12px 14px;border:1px solid var(--line);border-radius:var(--radius-md);background:var(--paper);display:flex;flex-direction:column;gap:4px}
-.finance-kpi span{color:var(--muted);font-size:var(--text-meta)}
-.finance-kpi strong{font-size:var(--text-card);font-variant-numeric:tabular-nums;color:var(--ink)}
-@media(max-width:900px){.finance-kpis{grid-template-columns:repeat(1,minmax(0,1fr))}}
-
-/* 下游应付费用行：幽灵渠道提示 */
-.profit-sheet tr.is-stale td,.faces-card tr.is-stale td{background:var(--warning-bg)}
-.finance-kpi+.finance-kpi{margin-left:0}
-
-/* 首页权益卡片：产品行数受限，避免把整行栅格拉高 */
-
-/* 配置中心：表单统一为「标签在上、控件在下」的两列网格 */
-.configuration-page .filters{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:14px;align-items:end}
-.configuration-page .filters>label{display:flex;flex-direction:column;gap:6px;font-size:var(--text-meta);color:var(--muted);min-width:0}
-.configuration-page .filters input:not([type="checkbox"]),.configuration-page .filters select{width:100%;min-height:var(--control-touch)}
-.configuration-page .filters textarea{width:100%;min-height:132px;padding:8px 10px;line-height:1.6;font:inherit;font-size:var(--text-meta);border:1px solid var(--line);border-radius:var(--radius-sm);background:var(--paper);color:var(--ink);resize:vertical}
-.configuration-page .filters textarea:focus-visible{outline:2px solid var(--brand);outline-offset:1px}
-.configuration-page .filters .button{justify-self:start;min-height:var(--control-touch)}
-.configuration-page .filters>span.muted{align-self:center}
-.configuration-page .configuration-navigation{margin:0 0 12px}
-.configuration-page .configuration-navigation .tabs{display:flex;gap:6px;flex-wrap:wrap}
-.configuration-page .configuration-navigation .tabs a{padding:6px 12px;border:1px solid var(--line);border-radius:var(--radius-pill);font-size:var(--text-meta);color:var(--ink2);background:var(--paper)}
-.configuration-page .configuration-navigation .tabs a[aria-current="page"]{background:var(--brand-soft);border-color:var(--brand);color:var(--ink);font-weight:var(--weight-strong)}
-.configuration-page table input,.configuration-page table select{width:100%}
-
-/* 权益产品页签导航 */
-.rights-navigation{margin:0 0 12px}
-.rights-navigation .tabs{display:flex;gap:6px;flex-wrap:wrap}
-.rights-navigation .tabs a{padding:6px 14px;border:1px solid var(--line);border-radius:var(--radius-pill);font-size:var(--text-meta);color:var(--ink2);background:var(--paper)}
-.rights-navigation .tabs a[aria-current="page"]{background:var(--brand-soft);border-color:var(--brand);color:var(--ink);font-weight:var(--weight-strong)}

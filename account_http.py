@@ -10,7 +10,8 @@ DASHBOARD_READS = {
     '/api/business-analysis', '/api/calculation-details', '/api/export-summary',
 }
 OPERATOR_READS = {
-        '/api/datasets', '/api/monthly-datasets', '/api/dataset',
+    '/finance-center', '/settlement', '/settlement-statements', '/settlement-prices',
+    '/settlement-penalties', '/settlement-preview', '/api/datasets', '/api/monthly-datasets', '/api/dataset',
     '/api/deletion-backups', '/api/upload-progress',
     '/api/finance/overview', '/api/finance/history', '/api/finance/version',
     '/api/settlement', '/api/settlement/statements', '/api/settlement/statement-export',

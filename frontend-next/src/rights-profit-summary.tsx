@@ -10,23 +10,10 @@ type ProductSummary={label:string,cost:number|null,income:number|null,profit:num
 /** 产品简称：地区（去掉运营商后缀）+ 产品名首两字，避免在代码里写死具体产品。 */
 export function productLabel(product:string):string|null{
  const [regionPart,productPart]=product.split('-')
- if(!regionPart)return null
- // 没有「地区-产品」结构时，去掉通用后缀后最多取 8 个字
- if(!productPart){
-  const base=regionPart.replace(/(移动|电信|联通)$/,'').replace(/(产品|成品|套餐|会员)$/,'').trim()
-  return Array.from(base).slice(0,8).join('')
- }
+ if(!regionPart||!productPart)return regionPart?regionPart.replace(/(移动|电信|联通)$/,''):null
  const region=regionPart.replace(/(移动|电信|联通)$/,'').trim()||regionPart.trim()
  const token=Array.from(productPart.trim()).slice(0,2).join('')
  return region+'·'+token
-}
-
-/** 首页卡片挑选规则：河北固定折叠，其余按实际收入从高到低取前几个。 */
-export function topProducts<T extends {label:string,income:number|null}>(items:T[],limit:number):T[]{
- const folded=(label:string)=>label.includes('河北')
- return items.filter(item=>!folded(item.label))
-  .sort((a,b)=>(b.income??-1)-(a.income??-1))
-  .slice(0,limit)
 }
 
 export function productSummaries(data:ProfitData):ProductSummary[]{
@@ -53,10 +40,7 @@ export default function RightsProfitSummary({year}:{year?:string}){
  if(query.isPending)return <div className="rights-product-list" role="status">{SKELETON_ROWS.map(label=><div className="rights-product-row" key={label}><span className="rights-product-name">{label}</span><span className="rights-product-metric">收入 —</span><span className="rights-product-metric">成本 —</span><span className="rights-product-metric">利润 —</span></div>)}</div>
  if(query.isError)return <div className="rights-product-list" role="alert"><div className="rights-product-row"><span className="rights-product-name">成本盈利</span><span className="rights-product-metric">读取失败</span><Button variant="outline" onClick={()=>void query.refetch()}>重新加载</Button></div></div>
  if(!query.data||query.data.cohorts.length===0)return <div className="rights-product-list" role="status">{SKELETON_ROWS.map(label=><div className="rights-product-row" key={label}><span className="rights-product-name">{label}</span><span className="rights-product-metric">收入 —</span><span className="rights-product-metric">成本 —</span><span className="rights-product-metric">利润 —</span></div>)}</div>
- const all=productSummaries(query.data)
- // 首页卡片：河北固定折叠，其余按收入取前 4 个，避免拉高整行栅格
- const limit=4
- const summaries=topProducts(all,limit)
+ const summaries=productSummaries(query.data)
  return <div className="rights-product-list" role="status">
   {summaries.map(s=><div className="rights-product-row" key={s.label} title={s.throughMonth?`统计截至 ${s.throughMonth}`:undefined}>
    <span className="rights-product-name">{s.label}</span>
