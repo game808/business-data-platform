@@ -978,3 +978,26 @@ body:has(.workspace,.account-entry) {background:var(--shell-glass-canvas) fixed}
 .source-details-dialog h3{margin:0 0 12px;font-size:var(--text-title)}
 .source-details-dialog .manual-actions{margin-top:14px;display:flex;justify-content:flex-end}
 .source-details-dialog .manual-actions button{min-height:var(--control-touch);padding:0 16px;border:1px solid var(--line);border-radius:var(--radius-sm);background:var(--paper);color:var(--ink);cursor:pointer}
+
+/* 权益概览：沿用旧看板 cards / trend / footer 的布局 */
+.rights-overview .kpis.rights-product-kpis{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:16px;margin:8px 0 20px}
+.rights-overview .product-kpi{display:flex;flex-direction:column;min-height:170px;padding:16px 18px;border:1px solid var(--line);border-radius:var(--radius-lg);background:var(--paper)}
+.rights-overview .product-kpi .kpi-label{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--ink);font-size:var(--text-body);font-weight:var(--weight-strong)}
+.rights-overview .product-kpi-values{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0;margin-top:16px;border-top:1px solid var(--line);border-bottom:1px solid var(--line)}
+.rights-overview .product-kpi-metric{min-width:0;padding:16px 16px 16px 0}
+.rights-overview .product-kpi-metric+.product-kpi-metric{padding-left:16px;border-left:1px solid var(--line)}
+.rights-overview .product-kpi-metric span{display:block;color:var(--muted);font-size:var(--text-meta);font-weight:var(--weight-strong)}
+.rights-overview .product-kpi-metric strong{display:block;margin-top:8px;color:var(--ink);font-size:var(--text-kpi);font-weight:var(--weight-strong);line-height:1.05;letter-spacing:-.04em;white-space:nowrap;font-variant-numeric:tabular-nums}
+.rights-overview .product-kpi .kpi-note{margin-top:auto;padding-top:8px;color:var(--muted);font-size:var(--text-meta)}
+.rights-overview .section-title{margin:20px 0 8px;font-size:var(--text-title);color:var(--ink)}
+.rights-overview .trend-card{padding:16px 18px;border:1px solid var(--line);border-radius:var(--radius-lg);background:var(--paper)}
+.rights-overview .chart-legend{display:flex;align-items:center;gap:16px;margin-top:8px;color:var(--muted);font-size:var(--text-meta)}
+.rights-overview .chart-legend span{display:inline-flex;align-items:center;gap:8px}
+.rights-overview .chart-legend i{display:inline-block;width:18px;height:3px;border-radius:var(--radius-pill);background:var(--chart-line)}
+.rights-overview .chart-legend .refund-line{background:var(--warning)}
+.rights-overview .source-status-bar{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-top:16px;padding:10px 2px;color:var(--muted);font-size:var(--text-meta)}
+.rights-overview .source-details-btn{border:0;background:none;color:var(--brand);font:inherit;cursor:pointer}
+.rights-overview .warning-badge{margin-bottom:12px;padding:12px 16px;border:1px solid var(--warning);border-radius:var(--radius-md);background:var(--warning-bg);color:var(--warning-text)}
+.rights-overview .footer-details-grid{display:grid;gap:12px}
+.rights-overview .footer-detail-item{font-size:var(--text-meta);color:var(--ink2)}
+.rights-overview .footer-detail-item strong{display:block;color:var(--ink);font-size:var(--text-meta)}

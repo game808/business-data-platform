@@ -78,7 +78,7 @@ export default function RightsOverview(){
  const filterText=scope.enabled?`白名单 ${num(scope.channelCount||0,true)} 个，未纳入 ${num((scope.unlistedChannelRows||0)+(scope.missingChannelRows||0),true)} 行`:'未启用额外渠道过滤'
  const deferredText=data.cutoffExcludedRows?`今天及未来日期暂缓 ${num(data.cutoffExcludedRows,true)} 行`:'无待处理的未来日期数据'
  const duplicateText=data.skippedDuplicateRowCount?`，已剔除 ${num(data.skippedDuplicateRowCount,true)} 行重复`:'，未发现重复明细'
- return <>
+ return <div className="rights-overview">
   <div className="rights-navigation"><nav className="tabs" aria-label="权益产品视图">
    {tabs.map(item=><Link key={item.value} to="/rights" search={{...search,tab:item.value}} aria-current={item.value==='overview2'?'page':undefined}>{item.label}</Link>)}
   </nav></div>
@@ -131,5 +131,5 @@ export default function RightsOverview(){
    </div>
    <div className="manual-actions"><button type="button" onClick={()=>setOpenDetails(false)}>关闭</button></div>
   </dialog>
- </>
+ </div>
 }
