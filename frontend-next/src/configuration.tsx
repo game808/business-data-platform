@@ -487,6 +487,65 @@ function QinghaiPanel(){
  </Card>
 }
 
+
+type ManagerSettings={rules:Record<string,unknown>&{managerStoreKeywords?:string[],managerExclusions?:{name:string,effective:string}[]},whitelist?:Record<string,unknown>&{aliases?:Record<string,Record<string,string>>},ownerAssignments?:Record<string,Record<string,string>>}
+
+/** 客户经理话费：地市映射、门店排除关键词、负责人归属与带生效日期的排除名单。 */
+function ManagerPanel(){
+ const client=useQueryClient()
+ const query=useQuery({queryKey:['configuration'],queryFn:({signal})=>request<{version:number,settings:ManagerSettings,effectiveFrom?:string}>('/api/configuration',signal)})
+ const [aliasText,setAliasText]=useState('')
+ const [storeText,setStoreText]=useState('')
+ const [ownerText,setOwnerText]=useState('')
+ const [exclusionText,setExclusionText]=useState('')
+ const [note,setNote]=useState('')
+ const [effectiveFrom,setEffectiveFrom]=useState('')
+ const [notice,setNotice]=useState('')
+ const [busy,setBusy]=useState(false)
+ const loaded=query.data
+ useEffect(()=>{
+  if(!loaded)return
+  const aliases=loaded.settings.whitelist?.aliases?.manager_topup||{}
+  setAliasText(Object.entries(aliases).map(([from,to])=>`${from} = ${to}`).join('\n'))
+  setStoreText((loaded.settings.rules.managerStoreKeywords||[]).join('\n'))
+  setOwnerText(Object.entries(loaded.settings.ownerAssignments?.manager_topup||{}).map(([city,owner])=>`${city} = ${owner}`).join('\n'))
+  setExclusionText((loaded.settings.rules.managerExclusions||[]).map(item=>`${item.name} = ${item.effective}`).join('\n'))
+  if(loaded.effectiveFrom)setEffectiveFrom(loaded.effectiveFrom)
+ },[loaded])
+ if(query.isPending)return <p>正在读取客户经理配置…</p>
+ if(query.isError)return <p role="alert">{query.error.message}</p>
+ if(!loaded)return null
+ async function save(current:NonNullable<typeof loaded>){
+  if(!note.trim()){setNotice('请填写修改说明，便于在配置历史里追溯');return}
+  setBusy(true);setNotice('')
+  try{
+   const exclusions=pairs(exclusionText).map(([name,effective])=>({name,effective}))
+   const whitelist={...current.settings.whitelist,aliases:{...(current.settings.whitelist?.aliases||{}),manager_topup:Object.fromEntries(pairs(aliasText))}}
+   const settings={...current.settings,whitelist,
+    ownerAssignments:{...(current.settings.ownerAssignments||{}),manager_topup:Object.fromEntries(pairs(ownerText))},
+    rules:{...current.settings.rules,managerStoreKeywords:lines(storeText),managerExclusions:exclusions}}
+   const saved=await request<{version:number,settings:ManagerSettings,effectiveFrom?:string}>('/api/configuration',undefined,{version:current.version,note,effectiveFrom,settings})
+   client.setQueryData(['configuration'],saved);setNotice(`已保存为新版本 V${saved.version}`);setNote('')
+  }catch(error){setNotice((error as Error).message)}finally{setBusy(false)}
+ }
+ return <Card>
+  <div className="section-heading"><div><h2>客户经理话费配置</h2><p>地市名称使用映射后的完整名称；门店/商家关键词命中即排除；排除名单按生效日期生效。</p></div></div>
+  <div className="filters" style={{alignItems:'flex-start'}}>
+   <label>地市名称映射（每行：原名称 = 标准名称）<textarea aria-label="地市名称映射" rows={6} value={aliasText} onChange={event=>setAliasText(event.target.value)}/></label>
+   <label>门店/商家排除关键词（每行一个）<textarea aria-label="门店排除关键词" rows={6} value={storeText} onChange={event=>setStoreText(event.target.value)}/></label>
+   <label>负责人归属（每行：地市 = 负责人）<textarea aria-label="负责人归属" rows={6} value={ownerText} onChange={event=>setOwnerText(event.target.value)}/></label>
+   <label>排除名单（每行：名称 = 生效日期 YYYY-MM-DD）<textarea aria-label="排除名单" rows={6} value={exclusionText} onChange={event=>setExclusionText(event.target.value)}/></label>
+  </div>
+  <div className="filters" style={{marginTop:12}}>
+   <label>生效月份<input aria-label="生效月份" type="month" value={effectiveFrom} onChange={event=>setEffectiveFrom(event.target.value)}/></label>
+   <label>修改说明<input aria-label="修改说明" value={note} onChange={event=>setNote(event.target.value)} placeholder="例如：新增门店排除关键词"/></label>
+   <Button disabled={busy} onClick={()=>void save(loaded)}>保存配置</Button>
+   <span className="muted">当前版本 V{loaded.version}</span>
+  </div>
+  {notice&&<p className="operation-notice" role="status">{notice}</p>}
+ </Card>
+}
+
 export default function ConfigurationPage(){
  const search=useRouterState({select:state=>state.location.search}) as {tab?:string}
  const tab=configurationTab(search.tab)
@@ -498,5 +557,6 @@ export default function ConfigurationPage(){
  if(tab==='rights')return <RightsPanel/>
  if(tab==='micro')return <MicroPanel/>
  if(tab==='qinghai')return <QinghaiPanel/>
+ if(tab==='manager')return <ManagerPanel/>
  return <DownstreamPanel/>
 }
