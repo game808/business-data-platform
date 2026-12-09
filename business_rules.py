@@ -67,15 +67,25 @@ def _validated(payload):
 
 
 _rights_config_cache: dict = {}
+_RIGHTS_CONFIG_TTL_SECONDS = 5.0
+
+
+def reset_rights_product_config():
+    """配置保存或测试打桩后调用，立即失效缓存。"""
+    _rights_config_cache.clear()
 
 
 def rights_product_config():
-    """权益产品映射（表名、正式名、排除名单、写法别名），配置变更后自动刷新。"""
-    import configuration_store
-    version = configuration_store.current().get('version')
-    cached = _rights_config_cache.get('value')
-    if cached is not None and _rights_config_cache.get('version') == version:
-        return cached
+    """权益产品映射（表名、正式名、排除名单、写法别名）。
+
+    这个函数在逐行处理时会被高频调用（40 万行 × 2 次），因此缓存不能用
+    「读一次 configuration_store 版本号」做判据——那本身就是一次数据库查询。
+    改为内存缓存 + 5 秒 TTL：配置保存后最多 5 秒内生效，代价可忽略。
+    """
+    import time
+    cached = _rights_config_cache
+    if cached.get('value') is not None and time.monotonic() - cached.get('at', 0.0) < _RIGHTS_CONFIG_TTL_SECONDS:
+        return cached['value']
     products = effective_rules().get('rightsProducts') or {}
     value = {
         'sheetNames': products.get('sheetNames') or {},
@@ -83,7 +93,8 @@ def rights_product_config():
         'excluded': frozenset(products.get('excluded') or ()),
         'aliases': products.get('aliases') or {},
     }
-    _rights_config_cache.update({'version': version, 'value': value})
+    _rights_config_cache.clear()
+    _rights_config_cache.update({'at': time.monotonic(), 'value': value})
     return value
 
 

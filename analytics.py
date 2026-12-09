@@ -290,12 +290,21 @@ def rights_statistics_records(records, product_field):
     原始记录不改写；调用方拿到的仍然是完整字段，可继续按原字段做维度统计。
     """
     prepared = []
+    if not product_field:
+        return [dict(row) for row in records]
+    config = business_rules.rights_product_config()
+    canonical, excluded, suffix = config['canonical'], config['excluded'], _RIGHTS_MONTH_SUFFIX
     for row in records:
-        if excluded_rights_product(row.get(product_field)):
+        raw = row.get(product_field)
+        base = suffix.sub('', str(raw or '').strip())
+        if base in excluded:
             continue
         item = dict(row)
-        if product_field:
-            item[product_field] = normalize_rights_product(item.get(product_field))
+        original = str(raw or '').strip()
+        if base in canonical:
+            item[product_field] = base
+        else:
+            item[product_field] = original
         prepared.append(item)
     return prepared
 
