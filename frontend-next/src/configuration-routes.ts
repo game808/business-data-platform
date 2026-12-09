@@ -18,5 +18,5 @@ export function configurationTab(tab: string | undefined): ConfigurationTab {
 
 /** 已迁到 React 的配置页签；其余仍由旧配置页（iframe）承载。 */
 export function isReactConfiguration(tab: ConfigurationTab) {
- return tab === 'forecast' || tab === 'downstream' || tab === 'history' || tab === 'penalties' || tab === 'allocation'
+ return tab === 'forecast' || tab === 'downstream' || tab === 'history' || tab === 'penalties' || tab === 'allocation' || tab === 'rights'
 }

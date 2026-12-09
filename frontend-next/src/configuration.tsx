@@ -298,6 +298,72 @@ function AllocationPanel(){
  </Card>
 }
 
+
+type RightsSettings={rules:Record<string,unknown>&{upstreamPrices?:Record<string,string>,rightsProducts?:Record<string,unknown>},whitelist?:Record<string,unknown>&{excludedChannels?:string[],rights_product?:string[]}}
+
+/** 权益产品上游结算价、排除统计渠道与产品名覆盖。 */
+function RightsPanel(){
+ const client=useQueryClient()
+ const query=useQuery({queryKey:['configuration'],queryFn:({signal})=>request<{version:number,settings:RightsSettings,effectiveFrom?:string}>('/api/configuration',signal)})
+ const [prices,setPrices]=useState<[string,string][]>([])
+ const [excluded,setExcluded]=useState('')
+ const [allow,setAllow]=useState('')
+ const [note,setNote]=useState('')
+ const [effectiveFrom,setEffectiveFrom]=useState('')
+ const [notice,setNotice]=useState('')
+ const [busy,setBusy]=useState(false)
+ const loaded=query.data
+ useEffect(()=>{
+  if(!loaded)return
+  setPrices(Object.entries(loaded.settings.rules.upstreamPrices||{}))
+  setExcluded((loaded.settings.whitelist?.excludedChannels||[]).join('\n'))
+  setAllow((loaded.settings.whitelist?.rights_product||[]).join('\n'))
+  if(loaded.effectiveFrom)setEffectiveFrom(loaded.effectiveFrom)
+ },[loaded])
+ if(query.isPending)return <p>正在读取权益产品配置…</p>
+ if(query.isError)return <p role="alert">{query.error.message}</p>
+ if(!loaded)return null
+ function patchPrice(index:number,key:'product'|'price',value:string){
+  setPrices(rows=>rows.map((row,position)=>position===index?(key==='product'?[value,row[1]]:[row[0],value]):row))
+ }
+ async function save(current:NonNullable<typeof loaded>){
+  if(!note.trim()){setNotice('请填写修改说明，便于在配置历史里追溯');return}
+  const duplicates=prices.map(([product])=>product.trim()).filter(Boolean)
+  if(new Set(duplicates).size!==duplicates.length){setNotice('同一个产品出现了多次上游结算价，请合并后再保存');return}
+  setBusy(true);setNotice('')
+  try{
+   const upstreamPrices=Object.fromEntries(prices.map(([product,price])=>[product.trim(),price.trim()]).filter(([product,price])=>product&&price))
+   const whitelist={...current.settings.whitelist,
+    excludedChannels:excluded.split(/[\n、,]+/).map(item=>item.trim()).filter(Boolean),
+    rights_product:allow.split(/[\n、,]+/).map(item=>item.trim()).filter(Boolean)}
+   const saved=await request<{version:number,settings:RightsSettings,effectiveFrom?:string}>('/api/configuration',undefined,{
+    version:current.version,note,effectiveFrom,
+    settings:{...current.settings,rules:{...current.settings.rules,upstreamPrices},whitelist}})
+   client.setQueryData(['configuration'],saved);setNotice(`已保存为新版本 V${saved.version}`);setNote('')
+  }catch(error){setNotice((error as Error).message)}finally{setBusy(false)}
+ }
+ return <Card>
+  <div className="section-heading"><div><h2>权益产品上游结算价</h2><p>按产品填写上游结算单价（元/单）；排除渠道与允许渠道用于统计口径，已保存账本不会自动重算。</p></div></div>
+  <div className="table-scroll"><table><thead><tr><th>产品</th><th className="numeric">上游结算价（元）</th><th>操作</th></tr></thead>
+   <tbody>{prices.map(([product,price],index)=><tr key={index}>
+    <td><input aria-label="产品" value={product} onChange={event=>patchPrice(index,'product',event.target.value)} placeholder="产品完整名称"/></td>
+    <td className="numeric"><input aria-label="上游结算价" type="number" min="0" step="0.01" value={price} onChange={event=>patchPrice(index,'price',event.target.value)}/></td>
+    <td><Button variant="ghost" onClick={()=>setPrices(rows=>rows.filter((_,position)=>position!==index))}>移除</Button></td></tr>)}</tbody></table></div>
+  <div className="filters" style={{marginTop:8}}><Button variant="outline" onClick={()=>setPrices(rows=>[...rows,['','']])}>新增产品价格</Button></div>
+  <div className="filters" style={{marginTop:12}}>
+   <label>排除统计渠道（每行一个）<textarea aria-label="排除统计渠道" rows={3} value={excluded} onChange={event=>setExcluded(event.target.value)}/></label>
+   <label>允许的权益渠道（每行一个）<textarea aria-label="允许的权益渠道" rows={3} value={allow} onChange={event=>setAllow(event.target.value)}/></label>
+  </div>
+  <div className="filters" style={{marginTop:12}}>
+   <label>生效月份<input aria-label="生效月份" type="month" value={effectiveFrom} onChange={event=>setEffectiveFrom(event.target.value)}/></label>
+   <label>修改说明<input aria-label="修改说明" value={note} onChange={event=>setNote(event.target.value)} placeholder="例如：调整锦江荟上游结算价"/></label>
+   <Button disabled={busy} onClick={()=>void save(loaded)}>保存配置</Button>
+   <span className="muted">当前版本 V{loaded.version}</span>
+  </div>
+  {notice&&<p className="operation-notice" role="status">{notice}</p>}
+ </Card>
+}
+
 export default function ConfigurationPage(){
  const search=useRouterState({select:state=>state.location.search}) as {tab?:string}
  const tab=configurationTab(search.tab)
@@ -306,5 +372,6 @@ export default function ConfigurationPage(){
  if(tab==='history')return <HistoryPanel/>
  if(tab==='penalties')return <PenaltiesPanel/>
  if(tab==='allocation')return <AllocationPanel/>
+ if(tab==='rights')return <RightsPanel/>
  return <DownstreamPanel/>
 }
