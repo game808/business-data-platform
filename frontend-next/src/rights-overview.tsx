@@ -1,4 +1,4 @@
-import {useMemo,useState} from 'react'
+import {useEffect,useMemo,useRef,useState} from 'react'
 import {Link} from '@tanstack/react-router'
 import {useQuery} from '@tanstack/react-query'
 import {CartesianGrid,Line,ComposedChart,ResponsiveContainer,Tooltip,XAxis,YAxis} from 'recharts'
@@ -41,6 +41,13 @@ const clock=(value?:string)=>value?value.replace('T',' ').slice(0,19):'—'
 export default function RightsOverview(){
  const search=usePeriod()
  const [openDetails,setOpenDetails]=useState(false)
+ const dialogRef=useRef<HTMLDialogElement|null>(null)
+ useEffect(()=>{
+  const dialog=dialogRef.current
+  if(!dialog)return
+  if(openDetails&&!dialog.open)dialog.showModal()
+  if(!openDetails&&dialog.open)dialog.close()
+ },[openDetails])
  const query=useQuery({queryKey:['rights-overview',new Date().getFullYear()],queryFn:async({signal})=>{
   const payload=await request<{dashboards?:Record<string,Payload>}>('/api/fixed-dashboards?businessType=rights_product&year='+new Date().getFullYear(),signal)
   return payload.dashboards?.rights_product||{}
@@ -96,6 +103,7 @@ export default function RightsOverview(){
   <article className="card trend-card">
    <div className="trend-card-head"><div className="chart-legend" aria-label="曲线图例">
     <span><i/>山西每日办理量</span><span><i className="refund-line"/>对应办理日退费笔数</span></div></div>
+   {/* U4 待办：旧版在出现极端值（首值 > 次值×4）时显示「聚焦日常 / 完整范围」分段控件，尚未还原 */}
    <p className="muted">仅山西两个产品 · 退费按原办理日回溯{data.refundDailyAsOf?`，截至 ${data.refundDailyAsOf}`:''}</p>
    {trend.length===0?<div className="trend-empty">上传本月明细后自动生成曲线</div>:
     <div className="trend-chart-wrap"><ResponsiveContainer width="100%" height={320}>
@@ -114,12 +122,14 @@ export default function RightsOverview(){
    <span className="source-sync-copy"><span className="source-status"/><strong>数据更新至 {clock(data.syncUpdatedAt)} · 已加载 {num(data.uploadFileCount||1,false)} 份文件</strong></span>
    <button className="source-details-btn" type="button" onClick={()=>setOpenDetails(value=>!value)}>查看同步详情 →</button>
   </div>
-  {openDetails?<Card>
+  <dialog className="source-details-dialog" ref={dialogRef} onClose={()=>setOpenDetails(false)} onCancel={()=>setOpenDetails(false)}>
+   <h3>同步详情</h3>
    <div className="footer-details-grid">
     <div className="footer-detail-item"><strong>纳入统计</strong>{num(data.quality?.validRows,true)} 行{duplicateText}</div>
     <div className="footer-detail-item"><strong>规则过滤</strong>{filterText}</div>
     <div className="footer-detail-item"><strong>暂缓说明</strong>{deferredText}</div>
    </div>
-  </Card>:null}
+   <div className="manual-actions"><button type="button" onClick={()=>setOpenDetails(false)}>关闭</button></div>
+  </dialog>
  </>
 }

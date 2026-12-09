@@ -971,3 +971,10 @@ body:has(.workspace,.account-entry) {background:var(--shell-glass-canvas) fixed}
 .sidebar-account{flex:none;margin-top:auto}
 .sidebar:has(+ .workspace .home-overview) > *{flex-shrink:0}
 .sidebar:has(+ .workspace .home-overview) > .sidebar-groups{flex-shrink:1}
+
+/* 同步详情弹窗（与旧版 sourceDetailsModal 一致的原生 dialog） */
+.source-details-dialog{border:1px solid var(--line);border-radius:var(--radius-lg);box-shadow:var(--shadow-floating);background:var(--paper);color:var(--ink);padding:18px 20px;max-width:32rem;width:calc(100% - 32px)}
+.source-details-dialog::backdrop{background:color-mix(in srgb,var(--ink) 32%,transparent)}
+.source-details-dialog h3{margin:0 0 12px;font-size:var(--text-title)}
+.source-details-dialog .manual-actions{margin-top:14px;display:flex;justify-content:flex-end}
+.source-details-dialog .manual-actions button{min-height:var(--control-touch);padding:0 16px;border:1px solid var(--line);border-radius:var(--radius-sm);background:var(--paper);color:var(--ink);cursor:pointer}
