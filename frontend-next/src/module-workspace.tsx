@@ -11,8 +11,6 @@ const RightsProfit=lazy(()=>import('./rights-profit'))
 const CalculationDetails=lazy(()=>import('./components/calculation-details'))
 const modules:Record<string,{title:string,url:string}>={
  '/rights':{title:'权益产品',url:'/?next=1#/analysis/rights_product/overview'},
- '/finance':{title:'结算中心',url:'/finance-center?next=1'},
- '/configuration':{title:'配置中心',url:'/configuration?embed=1&next=1'}
 }
 export function ModuleWorkspaces({theme,readOnly,refreshVersion}:{theme:"light"|"dark",readOnly:boolean,refreshVersion:number}){
  const path=useRouterState({select:s=>s.location.pathname}),search=useRouterState({select:s=>s.location.search}) as {year?:string,month?:string,tab?:string,entity?:string},navigate=useNavigate(),client=useQueryClient()
