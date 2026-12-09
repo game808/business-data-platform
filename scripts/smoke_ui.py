@@ -145,8 +145,12 @@ def prepare_data_dir() -> Path:
         shutil.copy2(source, temp / 'dashboard.db')
         for suffix in ('-wal', '-shm'):
             sidecar = folder / ('dashboard.db' + suffix)
-            if sidecar.is_file():
-                shutil.copy2(sidecar, temp / ('dashboard.db' + suffix))
+            # WAL/SHM 在写入过程中可能瞬时消失，复制失败时忽略即可
+            try:
+                if sidecar.is_file():
+                    shutil.copy2(sidecar, temp / ('dashboard.db' + suffix))
+            except OSError:
+                pass
     os.environ['DASHBOARD_DATA_DIR'] = str(temp)
     sys.path.insert(0, str(ROOT))
     import storage

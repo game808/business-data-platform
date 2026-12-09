@@ -2,7 +2,8 @@ import {useEffect,useState} from 'react'
 import {useQuery,useQueryClient} from '@tanstack/react-query'
 import {useRouterState} from '@tanstack/react-router'
 import {request} from './api'
-import {configurationTab,isReactConfiguration} from './configuration-routes'
+import {configurationTab,isReactConfiguration,type ConfigurationTab} from './configuration-routes'
+import {ConfigurationNavigation} from './components/configuration-navigation'
 import {Button,Card} from './components/ui'
 
 type Series={retention:(number|null)[],refund:(number|null)[],sharedFrom?:string}
@@ -550,6 +551,13 @@ export default function ConfigurationPage(){
  const search=useRouterState({select:state=>state.location.search}) as {tab?:string}
  const tab=configurationTab(search.tab)
  if(!isReactConfiguration(tab))return null
+ return <>
+  <ConfigurationNavigation/>
+  {renderPanel(tab)}
+ </>
+}
+
+function renderPanel(tab: ConfigurationTab){
  if(tab==='forecast')return <ForecastPanel/>
  if(tab==='history')return <HistoryPanel/>
  if(tab==='penalties')return <PenaltiesPanel/>
