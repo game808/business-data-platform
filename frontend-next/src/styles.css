@@ -1009,3 +1009,18 @@ body:has(.workspace,.account-entry) {background:var(--shell-glass-canvas) fixed}
 .rights-navigation .tabs a{flex:0 0 auto;min-height:38px;padding:8px 16px;border:0;border-radius:0;color:var(--muted);background:transparent;font:inherit;font-size:var(--text-body);font-weight:var(--weight-strong);text-decoration:none;display:inline-flex;align-items:center}
 .rights-navigation .tabs a:hover{color:var(--brand)}
 .rights-navigation .tabs a[aria-current="page"]{background:var(--brand);color:var(--on-brand);border-radius:var(--radius-pill);box-shadow:var(--shadow-raised)}
+
+/* 退费核对：处理弹窗与状态筛选 */
+.manual-dialog{border:1px solid var(--line);border-radius:var(--radius-lg);box-shadow:var(--shadow-floating);background:var(--paper);color:var(--ink);padding:18px 20px;max-width:30rem;width:calc(100% - 32px)}
+.manual-dialog::backdrop{background:color-mix(in srgb,var(--ink) 32%,transparent)}
+.manual-dialog h3{margin:0 0 8px;font-size:var(--text-title)}
+.manual-dialog p{margin:4px 0;color:var(--ink2);font-size:var(--text-meta)}
+.manual-dialog textarea{width:100%;margin-top:6px;padding:8px 10px;border:1px solid var(--line);border-radius:var(--radius-sm);background:var(--paper);color:var(--ink);font:inherit;font-size:var(--text-meta);resize:vertical}
+.manual-dialog .manual-actions{display:flex;justify-content:flex-end;gap:8px;margin-top:12px}
+.manual-dialog .manual-actions button{min-height:var(--control-touch);padding:0 16px;border:1px solid var(--line);border-radius:var(--radius-sm);background:var(--paper);color:var(--ink);cursor:pointer}
+.refund-status-filter{border:1px solid var(--line);border-radius:var(--radius-pill);background:var(--paper);color:var(--ink2);padding:6px 12px;font-size:var(--text-meta);cursor:pointer}
+.refund-status-filter[aria-pressed="true"]{background:var(--brand);color:var(--on-brand);border-color:var(--brand)}
+.refund-status-filter span{font-variant-numeric:tabular-nums}
+.refund-audit-controls{display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:10px 20px}
+.refund-audit-controls input{min-height:var(--control-touch);padding:0 10px;border:1px solid var(--line);border-radius:var(--radius-sm);background:var(--paper);color:var(--ink);font:inherit;font-size:var(--text-meta);min-width:16rem}
+.refund-process-btn{min-height:32px;padding:0 12px;border:1px solid var(--line);border-radius:var(--radius-sm);background:var(--paper);color:var(--brand);cursor:pointer;font-size:var(--text-meta)}

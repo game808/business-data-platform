@@ -1,4 +1,5 @@
-import {useMemo,useState} from 'react'
+import {useEffect,useMemo,useRef,useState} from 'react'
+import {useQueryClient} from '@tanstack/react-query'
 import {Link} from '@tanstack/react-router'
 import {useQuery} from '@tanstack/react-query'
 import {CartesianGrid,Line,LineChart,ResponsiveContainer,Tooltip,XAxis,YAxis} from 'recharts'
@@ -44,6 +45,21 @@ export default function RightsRefund(){
  const search=usePeriod()
  const [month,setMonth]=useState(''),[product,setProduct]=useState(''),[expanded,setExpanded]=useState('')
  const [status,setStatus]=useState('pending'),[auditSearch,setAuditSearch]=useState(''),[page,setPage]=useState(1)
+ const client=useQueryClient()
+ const [review,setReview]=useState<AuditRow|null>(null),[note,setNote]=useState(''),[error,setError]=useState(''),[busy,setBusy]=useState(false)
+ const reviewRef=useRef<HTMLDialogElement|null>(null)
+ useEffect(()=>{const dialog=reviewRef.current;if(!dialog)return;if(review&&!dialog.open)dialog.showModal();if(!review&&dialog.open)dialog.close()},[review])
+ const closeReview=()=>{setReview(null);setNote('');setError('')}
+ async function submitReview(){
+  if(!review)return
+  if(!note.trim()){setError('请填写核对备注');return}
+  setBusy(true);setError('')
+  try{
+   await request('/api/refund-review',undefined,{auditKey:review.auditKey,resolved:!review.review?.resolved,note})
+   await client.invalidateQueries({queryKey:['rights-refund']})
+   closeReview()
+  }catch(err){setError((err as Error).message)}finally{setBusy(false)}
+ }
  const query=useQuery({queryKey:['rights-refund',new Date().getFullYear()],queryFn:async({signal})=>{
   const payload=await request<{dashboards?:Record<string,Payload>}>('/api/fixed-dashboards?businessType=rights_product&year='+new Date().getFullYear(),signal)
   return payload.dashboards?.rights_product||{}
@@ -167,7 +183,7 @@ export default function RightsRefund(){
         <dt>登记原办理日期</dt><dd>{item.originalDate||'空值'}</dd><dt>登记退费日期</dt><dd>{item.refundDate||'空值'}</dd>
         <dt>登记退费金额</dt><dd>{item.refundAmount||'空值'}</dd></dl></div>)}</div></details>:null}
       </td>
-      <td><details><summary>逐月核对</summary><table><thead><tr><th>退费月</th><th>登记条数</th><th>本月退费</th><th>已退累计</th><th>可退累计</th><th>超退</th></tr></thead>
+      <td><button type="button" className="refund-process-btn" onClick={()=>{setReview(row);setNote('')}}>{row.review?.resolved?'撤销处理':'处理'}</button><details><summary>逐月核对</summary><table><thead><tr><th>退费月</th><th>登记条数</th><th>本月退费</th><th>已退累计</th><th>可退累计</th><th>超退</th></tr></thead>
        <tbody>{(row.months||[]).map(item=><tr key={item.month}><td>{item.month}</td><td className="numeric">{num(item.registrationCount,false)}</td><td className="numeric">{item.refundAmount??'—'}</td><td className="numeric">{item.cumulativeAmount??'—'}</td><td className="numeric">{item.allowance??'待核对'}</td><td className="numeric">{item.excessAmount??'—'}</td></tr>)}</tbody></table></details></td>
      </tr>})}</tbody></table></div>
    <div className="refund-audit-controls">
@@ -176,6 +192,19 @@ export default function RightsRefund(){
     <button type="button" disabled={current===pages} onClick={()=>setPage(current+1)}>下一页</button>
    </div>
    <p className="kpi-note" style={{padding:'0 20px 16px'}}>{audit.definition}</p>
+   <dialog className="manual-dialog" ref={reviewRef} onClose={closeReview} onCancel={closeReview}>
+    <h3>{review?.review?.resolved?'撤销核对处理':'处理待核对记录'}</h3>
+    <p>{review?.product} · {review?.phone||'号码无效'}</p>
+    <p>仅更新核对状态，不更改退费金额或匹配结果。明细变化后需要重新核对。</p>
+    <form onSubmit={event=>{event.preventDefault();void submitReview()}}>
+     <label>核对备注<textarea required maxLength={1000} rows={4} value={note} onChange={event=>setNote(event.target.value)} placeholder="填写核实依据或撤销原因"/></label>
+     <p className="review-error" style={{color:'var(--danger-strong)'}}>{error}</p>
+     <div className="manual-actions">
+      <button type="button" onClick={closeReview}>取消</button>
+      <button type="submit" disabled={busy}>{review?.review?.resolved?'撤销处理':'确认已核实'}</button>
+     </div>
+    </form>
+   </dialog>
   </Card>:null}
  </div>
 }
